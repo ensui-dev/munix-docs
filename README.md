@@ -1,0 +1,47 @@
+# MUNIX documentation
+
+MUNIX is a free, modular nanokernel and firmware for the Rockchip **RKNanoD** (dual Cortex-M3, 1 MiB SRAM). Its
+first board is the **Hidizs AP30** music player. This site documents how MUNIX is designed, the specifications it is
+written from, and how each milestone was tested on a real device.
+
+* **Code:** [ensui-dev/munix](https://github.com/ensui-dev/munix) (GPL-2.0-only with the MUNIX module and application
+  exception, a draft; SDK MIT).
+* **The device itself** (hardware, stock firmware, formats, recovery): [ap30.ensui.dev](https://ap30.ensui.dev), a
+  separate project.
+* **Status:** a developer project. Kernel, core B, display, input, storage (read-only) and audio output have passed
+  on an AP30; first playback (M8) is in progress. There is no music player for end users yet.
+
+**Before you flash anything:** MUNIX test images replace the AP30's firmware in its FW1 slot. Have a working recovery
+path first ([AP30 recovery guide](https://ap30.ensui.dev/guides/recovery)). The software comes with no warranty; you
+can brick or damage your device. MUNIX and this site are not affiliated with Hidizs or Rockchip.
+
+## Start here
+* [Overview](overview/README.md): goals, design in one page, the roadmap and where it stands.
+* [Specifications](specs/README.md): architecture, decisions, and one specification per subsystem.
+* [Milestones and tests](milestones/README.md): building MUNIX, and each milestone's test image, procedure and
+  device results.
+
+## Layout
+```
+overview/
+  README.md            goals, design summary, roadmap and status, licence, clean-room rules
+specs/
+  README.md            what the specifications are and how facts are tagged
+  architecture.md      kernel, dual-core model, memory, apps, components, audio engine, roadmap
+  decisions.md         the design decision record
+  platform.md          boot chain, image format, clocks, resets, power
+  memory_map.md        SRAM regions, peripheral map, what the boot loader owns
+  peripherals.md       the RKNanoD blocks MUNIX drives, and the AP30's external parts
+  dualcore.md          core B: power, start, mailbox, shared memory, isolation
+  display_input.md     VOP, panel, backlight, keys, volume wheel
+  storage.md           SD/MMC hosts, internal SD NAND and microSD, partitions, FAT32 / exFAT
+  audio.md             audio clocks, I2S, DMA ring, CS43198 DAC, internal ACODEC
+  test_images.md       the test-image plan: what each image proves on the device
+milestones/            copied from the munix repo's docs/ (tools/sync_munix.py)
+  README.md            index of the milestone pages
+```
+
+## Licence
+Text and diagrams: [CC BY 4.0](LICENSES/CC-BY-4.0.txt). Data tables and snippets, and the site configuration:
+[CC0 1.0](LICENSES/CC0-1.0.txt). The pages in `milestones/` are copies of munix files and keep their licence,
+GPL-2.0-only. Details: [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
