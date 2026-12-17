@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: CC0-1.0
+"""Copy the munix repo's docs/*.md into milestones/ (the master copy stays in munix, next to the code).
+
+Usage: python3 -I tools/sync_munix.py MUNIX_DIR [--check]
+  - each page keeps its text; the leading HTML SPDX comments become one plain-text licence line
+    (the site renders no HTML), and links to files outside munix/docs point to the file on GitHub;
+  - milestones/README.md (the folder index) is generated from the pages' first headings;
+  - --check: change nothing, exit 1 if milestones/ differs from what a sync would write (used by CI).
+"""
+import os
+import posixpath
+import re
+import sys
+
+CODE = "https://github.com/ensui-dev/munix"
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(HERE, "milestones")
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def rank(f):
+    return "0" if f == "building.md" else "1" if f == "t0.md" else "2" + f
+
+
+def convert(name, text):
+    lines = text.split("\n")
+    lic = "GPL-2.0-only"
+    while lines and lines[0].startswith("<!--"):
+        m = re.search(r"SPDX-License-Identifier:\s*(\S+)", lines[0])
+        if m:
+            lic = m.group(1)
+        lines.pop(0)
+    body = "\n".join(lines).lstrip("\n")
+
+    def fix(m):
+        href = m.group(1)
+        if re.match(r"^[a-z]+:|^#|^/", href):
+            return m.group(0)
+        path, _, frag = href.partition("#")
+        target = posixpath.normpath(posixpath.join("docs", path))
+        if target.startswith("docs/") and target.endswith(".md"):
+            return m.group(0)                    # another page: stays relative
+        kind = "tree" if path.endswith("/") or "." not in posixpath.basename(target) else "blob"
+        return "](%s/%s/main/%s%s)" % (CODE, kind, target, "#" + frag if frag else "")
+
+    body = LINK.sub(fix, body)
+    title, _, rest = body.partition("\n")
+    note = ("> Copied from the munix repository, [`docs/%s`](%s/blob/main/docs/%s) (%s); edit it there."
+            % (name, CODE, name, lic))
+    return "%s\n\n%s\n%s" % (title, note, rest if rest.startswith("\n") else "\n" + rest)
+
+
+def index(pages):
+    out = ["# Milestones and test procedures", "",
+           "Each MUNIX milestone ends with a test image and a written procedure: what the image does, how to flash and",
+           "run it on an AP30, what passes, and the record of every device run. The pages are copied from the munix",
+           "repository's `docs/` folder; the run records themselves are in",
+           "[`tests/results/`](%s/tree/main/tests/results)." % CODE, "",
+           "**Before running any of them on a device**, read [Building](building.md) and [T0](t0.md), and have a",
+           "working recovery path (https://ap30.ensui.dev/guides/recovery).", "",
+           "| Page | Title |", "|---|---|"]
+    for name, text in pages:
+        h = re.match(r"#\s+(.+)", text)
+        out.append("| [%s](%s) | %s |" % (name[:-3], name, (h.group(1) if h else name).replace("|", "\\|")))
+    return "\n".join(out) + "\n"
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--check"]
+    check = "--check" in sys.argv[1:]
+    if len(args) != 1:
+        sys.exit(__doc__)
+    src = os.path.join(args[0], "docs")
+    names = sorted((f for f in os.listdir(src) if f.endswith(".md")), key=rank)
+    want = {}
+    pages = []
+    for n in names:
+        with open(os.path.join(src, n), encoding="utf-8") as fh:
+            t = convert(n, fh.read())
+        want[n] = t
+        pages.append((n, t))
+    want["README.md"] = index(pages)
+    have = {f for f in os.listdir(OUT) if f.endswith(".md")} if os.path.isdir(OUT) else set()
+    diff = sorted(n for n in want if n not in have or open(os.path.join(OUT, n), encoding="utf-8").read() != want[n])
+    extra = sorted(have - set(want))
+    if check:
+        for n in diff + extra:
+            print("out of sync: milestones/" + n)
+        sys.exit(1 if diff or extra else 0)
+    os.makedirs(OUT, exist_ok=True)
+    for n in diff:
+        with open(os.path.join(OUT, n), "w", encoding="utf-8") as fh:
+            fh.write(want[n])
+    for n in extra:
+        os.remove(os.path.join(OUT, n))
+    print("milestones/: %d written, %d removed, %d pages" % (len(diff), len(extra), len(names)))
+
+
+if __name__ == "__main__":
+    main()

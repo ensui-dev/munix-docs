@@ -1,0 +1,70 @@
+# Overview
+
+## What MUNIX is
+A firmware for RKNanoD-based music players, written from scratch and released as free software:
+* an **own nanokernel** with microkernel-style interfaces: tasks with fixed priorities, IPC with priority
+  inheritance, tickless timers, a watchdog check-in;
+* a **dual-core design**: core A runs the kernel, the system services and apps; core B runs a small audio executive
+  that hosts codec modules and talks to core A through shared-memory rings;
+* a **component system**: TOML manifests describe each part (SoC drivers, board support, services, test images) and a
+  generator turns a product manifest into the configuration, linker script, memory and licence reports;
+* a strict **split between the SoC layer and board support**, so other RKNanoD boards can follow the AP30 (the
+  Snowsky Echo Mini is the next candidate).
+
+The goals: a gapless music player that is pleasant to use every day, third-party apps and games loaded from the
+microSD card, and an update path that can never brick the device.
+
+## Design in one page
+The full design is in [the architecture specification](../specs/architecture.md); the short version:
+* **Kernel:** a small privileged core (scheduler, IPC, time, interrupts) and privileged drivers. System services are
+  separate tasks that talk only through IPC, so they can later be moved to unprivileged mode without changing their
+  API. Apps run unprivileged behind one versioned system-call ABI.
+* **Core B:** asymmetric multiprocessing. Core A powers, loads, starts and, if needed, kills core B; the mailbox is
+  only a doorbell; data moves through single-producer / single-consumer rings. The hardware gives no isolation between
+  the cores, so the split contains faults (a crashed core B is detected and restarted), it is not a security
+  boundary.
+* **No MPU:** the RKNanoD's Cortex-M3 cores have no memory protection unit (measured with the first test image).
+  Protection therefore rests on unprivileged mode, a checked ABI, watchdogs, and an interpreted tier for untrusted
+  apps.
+* **Memory:** a fixed layout in 1 MiB of SRAM: kernel, app arena and a full frame buffer on core A's side; the audio
+  executive, two codec slots and the rings in the SRAM that core B owns while it is powered.
+* **Audio:** the I2S output never stops between tracks of the same rate: one continuous DMA ring is fed ahead of the
+  play position. Only a sample-rate change re-clocks the output.
+* **Updates:** FW1 holds the current image, FW2 the previous good one; images are written header-last and a new image
+  boots on trial with rollback. The stock boot loader and its loader USB mode stay untouched, so the device is always
+  recoverable.
+
+## Roadmap and status
+Each milestone ends with a test image that shows something on the device. The procedures and the record of every
+device run are in [Milestones and tests](../milestones/README.md).
+
+| M | Name | Status |
+|---|---|---|
+| M0 | Tooling: manifests, generator, image builder, host tests | done |
+| M1 | T0: startup, reset and CPU-feature report | passed on the device |
+| M2 | Kernel core | passed on the device |
+| M3 | Core B: control, rings, executive | passed on the device |
+| M4 | Display: VOP, panel, backlight, console, DMA flushes, 200 MHz clock | passed on the device |
+| M5 | Input and power: key ladder, wheel, power-off, charge screen | passed on the device (two open points: 4.4 mm jack detect, wake from power-off) |
+| M6 | Storage, read-only: internal SD NAND and microSD, FAT32 / exFAT | passed on the device |
+| M7 | Audio out: I2S, DMA ring, CS43198, six sample rates, soak, power cycle | passed on the device (the rate-reading check is redone in M8a) |
+| M8 | First playback: WAV on core A (M8a), FLAC on core B (M8b) | in progress |
+| M9 | Gapless across tracks and codecs | planned |
+| M10 | App runtime: container, loader, system-call ABI, SDK | planned |
+| M11 | Protection without an MPU | planned |
+| M12 | The player: library, UI, settings, FAT32 writes, EQ | planned |
+| M13 | USB mass storage and the updater | planned |
+| M14 | Second board: Snowsky Echo Mini | planned |
+
+## Licence
+* Kernel, SoC layer, drivers, board support, services, tools: **GPL-2.0-only**, with the **MUNIX module and
+  application exception**: separately built apps and codec modules that use only the documented module interface may
+  carry any licence. The exception is a **draft** that has not had a legal review yet; it can only add permissions.
+* SDK (public app headers, system library, app linker script, app packer): **MIT**.
+* Contributions: Developer Certificate of Origin (`Signed-off-by:`), no CLA.
+
+## Clean room
+MUNIX contains no code from the stock firmware or from vendor SDKs. It is written from the
+[specifications](../specs/README.md), which describe behaviour, register sequences, timings and data formats in the
+project's own words, from the public Rockchip TRM and part datasheets, and from the Arm architecture manuals. Each
+fact carries a tag that says where it comes from.

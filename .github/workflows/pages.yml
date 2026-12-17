@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: CC0-1.0
+# Builds the MUNIX documentation site with VitePress and publishes it to GitHub Pages.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # full history for "last updated" dates
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/checkout@v4
+        with:
+          repository: ensui-dev/munix
+          path: .munix
+      - run: python3 -I tools/sync_munix.py .munix --check   # milestones/ must match munix docs/
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run docs:build   # fails on links to missing pages
+      - run: python3 -I .vitepress/check_links.py   # fails on missing #anchors
+      - if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .vitepress/dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

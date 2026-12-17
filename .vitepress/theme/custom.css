@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: CC0-1.0 */
+/* Photos: keep close-ups to a readable size; board overviews may be taller. */
+.vp-doc img { display: block; margin: 0 auto; max-height: 30rem; width: auto; max-width: 100%; }
+.vp-doc img[src*="annotated"] { max-height: 56rem; }
+
+/* Mermaid diagrams (see mermaid.ts) */
+.vp-doc .mermaid-diagram { margin: 16px 0; overflow-x: auto; line-height: 1.5; }
+/* Mermaid 12 puts labels in <p>; keep the page's paragraph spacing out of them, or text gets clipped. */
+.vp-doc .mermaid-diagram.rendered p { margin: 0; line-height: 1.5; }
+.vp-doc .mermaid-diagram.rendered { text-align: center; }
+.vp-doc .mermaid-diagram.rendered svg { max-width: 100%; height: auto; }
+.vp-doc .mermaid-diagram .mermaid-source { font-size: 13px; }
+/* Phones: scroll wide diagrams sideways instead of shrinking their text below readability. */
+@media (max-width: 640px) {
+  .vp-doc .mermaid-diagram.rendered svg { min-width: 560px; }
+}

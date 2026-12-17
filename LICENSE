@@ -1,0 +1,20 @@
+munix-docs: documentation of MUNIX, a free firmware for RKNanoD music players
+Copyright (c) the MUNIX contributors
+
+Text, diagrams and page structure: Creative Commons Attribution 4.0 International
+(CC BY 4.0), full text in LICENSES/CC-BY-4.0.txt, https://creativecommons.org/licenses/by/4.0/
+
+Data tables (register, pin, timing, format and measurement tables), code snippets, the site
+configuration (.vitepress/), tools/ and the CI workflow: CC0 1.0 Universal (public domain
+dedication), full text in LICENSES/CC0-1.0.txt, https://creativecommons.org/publicdomain/zero/1.0/
+
+milestones/: copies of files from the munix repository (https://github.com/ensui-dev/munix,
+docs/), which keep their own licence, GPL-2.0-only (stated at the top of each page; licence
+text in the munix repository, LICENSES/GPL-2.0-only.txt).
+
+Attribution for CC BY 4.0 reuse: "munix-docs, the MUNIX contributors, CC BY 4.0", with a link
+to the source and a note if you changed it.
+
+Facts themselves (addresses, values, behaviour) are not subject to copyright and may be used
+freely. Product names and trademarks belong to their owners; this project is not affiliated
+with Hidizs, Rockchip, Cirrus Logic, Richtek, Realtek or Snowsky.

@@ -1,0 +1,28 @@
+# Milestones and test procedures
+
+Each MUNIX milestone ends with a test image and a written procedure: what the image does, how to flash and
+run it on an AP30, what passes, and the record of every device run. The pages are copied from the munix
+repository's `docs/` folder; the run records themselves are in
+[`tests/results/`](https://github.com/ensui-dev/munix/tree/main/tests/results).
+
+**Before running any of them on a device**, read [Building](building.md) and [T0](t0.md), and have a
+working recovery path (https://ap30.ensui.dev/guides/recovery).
+
+| Page | Title |
+|---|---|
+| [building](building.md) | Building MUNIX |
+| [t0](t0.md) | T0 "hello" |
+| [m2](m2.md) | M2 self-test: the kernel core on the device |
+| [m3](m3.md) | M3 self-test: core B |
+| [m4](m4.md) | M4 self-test: the display |
+| [m4d](m4d.md) | M4 part 2 self-test: DMA display flushes and the 200 MHz clock |
+| [m4n](m4n.md) | M4N self-test: native-orientation panel writes (DI-17) |
+| [m5](m5.md) | M5 self-test: live input and power monitor (T3) |
+| [m5b](m5b.md) | M5b: input service, power-off and charge screen (M5 part 2, T3) |
+| [m6a](m6a.md) | M6a: storage, read-only (T4, part 1) |
+| [m6b](m6b.md) | M6b: storage read-only, part 2: partitions, file systems, DMA (T4) |
+| [m7a](m7a.md) | M7a: CS43198 bring-up, silent (T5 step 1, AU-A1 part, AU-A5) |
+| [m7b](m7b.md) | M7b: first sound (T5 steps 2-5, 8, 9, 13; AU-A1, AU-A10 part, AU-A13 prep) |
+| [m7c](m7c.md) | M7c: soak, power cycle, microphone probe (T5 steps 9, 13; AU-A4, AU-A15) |
+| [m7d](m7d.md) | M7d: microphone probe, second try (AU-A15) |
+| [m8a](m8a.md) | M8a: WAV playback from the microSD, core A only (M8 first half; AU-A4) |
