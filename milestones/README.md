@@ -14,6 +14,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t0](t0.md) | T0 "hello" |
 | [m2](m2.md) | M2 self-test: the kernel core on the device |
 | [m3](m3.md) | M3 self-test: core B |
+| [m3b](m3b.md) | M3b: DMA reach, IRQ routing and the audio ring in HIGHRAM1 (T1 steps 5-6, AU-A13) |
 | [m4](m4.md) | M4 self-test: the display |
 | [m4d](m4d.md) | M4 part 2 self-test: DMA display flushes and the 200 MHz clock |
 | [m4n](m4n.md) | M4N self-test: native-orientation panel writes (DI-17) |
