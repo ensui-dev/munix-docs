@@ -49,8 +49,8 @@ device run are in [Milestones and tests](../milestones/README.md).
 | M6 | Storage, read-only: internal SD NAND and microSD, FAT32 / exFAT | passed on the device |
 | M7 | Audio out: I2S, DMA ring, CS43198, six sample rates, soak, power cycle | passed on the device (the rate-reading check is redone in M8a) |
 | M8 | First playback: WAV on core A (M8a); the two-core engine with WAV and our own FLAC and MP3 decoders on core B (M8b) | built and emulator-checked; device runs pending |
-| M9 | Gapless across tracks and codecs | planned |
-| M10 | App runtime: container, loader, system-call ABI, SDK | planned |
+| M9 | Gapless across tracks and codecs; every codec module fuzzed | built and emulator-checked (the M8b image is its test); device run pending |
+| M10 | App runtime: container, loader, system-call ABI, SDK | M10a (user tasks, syscalls, crash containment) built and emulator-checked; M10b (container, loader, apps) next |
 | M11 | Protection without an MPU | planned |
 | M12 | The player: library, UI, settings, FAT32 writes, EQ | planned |
 | M13 | USB mass storage and the updater | planned |
