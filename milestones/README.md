@@ -27,4 +27,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m7c](m7c.md) | M7c: soak, power cycle, microphone probe (T5 steps 9, 13; AU-A4, AU-A15) |
 | [m7d](m7d.md) | M7d: microphone probe, second try (AU-A15) |
 | [m8a](m8a.md) | M8a: WAV playback from the microSD, core A only (M8 first half; AU-A4) |
-| [m8b](m8b.md) | M8b: the audio engine on two cores, WAV and FLAC modules (M8; architecture § 3.4, § 7; D-014) |
+| [m8b](m8b.md) | M8b: the audio engine on two cores, WAV, FLAC and MP3 modules (M8; architecture § 3.4, § 7; D-014, D-015) |
