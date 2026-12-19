@@ -48,7 +48,7 @@ device run are in [Milestones and tests](../milestones/README.md).
 | M5 | Input and power: key ladder, wheel, power-off, charge screen | passed on the device (two open points: 4.4 mm jack detect, wake from power-off) |
 | M6 | Storage, read-only: internal SD NAND and microSD, FAT32 / exFAT | passed on the device |
 | M7 | Audio out: I2S, DMA ring, CS43198, six sample rates, soak, power cycle | passed on the device (the rate-reading check is redone in M8a) |
-| M8 | First playback: WAV on core A (M8a), FLAC on core B (M8b) | in progress |
+| M8 | First playback: WAV on core A (M8a); the two-core engine with WAV and our own FLAC decoder on core B (M8b) | built and emulator-checked; device runs pending |
 | M9 | Gapless across tracks and codecs | planned |
 | M10 | App runtime: container, loader, system-call ABI, SDK | planned |
 | M11 | Protection without an MPU | planned |
