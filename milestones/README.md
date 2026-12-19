@@ -13,6 +13,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [building](building.md) | Building MUNIX |
 | [t0](t0.md) | T0 "hello" |
 | [device_queue](device_queue.md) | Device test queue |
+| [m10a](m10a.md) | M10a: user tasks (M10 part 1; architecture § 4.6, § 5.3-5.5) |
 | [m2](m2.md) | M2 self-test: the kernel core on the device |
 | [m3](m3.md) | M3 self-test: core B |
 | [m3b](m3b.md) | M3b: DMA reach, IRQ routing and the audio ring in HIGHRAM1 (T1 steps 5-6, AU-A13) |
@@ -29,4 +30,5 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m7d](m7d.md) | M7d: microphone probe, second try (AU-A15) |
 | [m8a](m8a.md) | M8a: WAV playback from the microSD, core A only (M8 first half; AU-A4) |
 | [m8b](m8b.md) | M8b: the audio engine on two cores, WAV, FLAC and MP3 modules (M8; architecture § 3.4, § 7; D-014, D-015) |
+| [m9](m9.md) | M9: gapless playback and robust codec modules (architecture § 7.2, § 11 M9; D-011, D-014, D-015) |
 | [t10](t10.md) | T10: timing calibration, VOP CON after a store (Q18), I2S alignment after an underrun (A16) |
