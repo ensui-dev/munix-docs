@@ -15,6 +15,9 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [device_queue](device_queue.md) | Device test queue |
 | [m10a](m10a.md) | M10a: user tasks (M10 part 1; architecture § 4.6, § 5.3-5.5) |
 | [m10b](m10b.md) | M10b: apps from the microSD, with music playing |
+| [m11a](m11a.md) | M11a: corruption detected and recovered |
+| [m11b](m11b.md) | M11b: the interpreted tier (a WebAssembly VM) |
+| [m12a](m12a.md) | M12a: the parametric EQ on core B |
 | [m2](m2.md) | M2 self-test: the kernel core on the device |
 | [m3](m3.md) | M3 self-test: core B |
 | [m3b](m3b.md) | M3b: DMA reach, IRQ routing and the audio ring in HIGHRAM1 (T1 steps 5-6, AU-A13) |
