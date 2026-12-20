@@ -50,7 +50,7 @@ device run are in [Milestones and tests](../milestones/README.md).
 | M7 | Audio out: I2S, DMA ring, CS43198, six sample rates, soak, power cycle | passed on the device (the rate-reading check is redone in M8a) |
 | M8 | First playback: WAV on core A (M8a); the two-core engine with WAV and our own FLAC and MP3 decoders on core B (M8b) | built and emulator-checked; device runs pending |
 | M9 | Gapless across tracks and codecs; every codec module fuzzed | built and emulator-checked (the M8b image is its test); device run pending |
-| M10 | App runtime: container, loader, system-call ABI, SDK | M10a (user tasks, syscalls, crash containment) and M10b part 1 (`.mapp` container, `mkapp`, loader from the microSD, display / input services, kill chord, three sample apps) built and emulator-checked; part 2 (apps with music playing) next |
+| M10 | App runtime: container, loader, system-call ABI, SDK | M10a (user tasks, syscalls, crash containment) and M10b (`.mapp` container, `mkapp`, loader from the microSD, display / input services, kill chord, three sample apps, all while the player service plays) built and emulator-checked; device runs pending |
 | M11 | Protection without an MPU | planned |
 | M12 | The player: library, UI, settings, FAT32 writes, EQ | planned |
 | M13 | USB mass storage and the updater | planned |
