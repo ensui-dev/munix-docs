@@ -18,6 +18,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m11a](m11a.md) | M11a: corruption detected and recovered |
 | [m11b](m11b.md) | M11b: the interpreted tier (a WebAssembly VM) |
 | [m12a](m12a.md) | M12a: the parametric EQ on core B |
+| [m13a](m13a.md) | M13a: USB mass storage, read-only |
 | [m2](m2.md) | M2 self-test: the kernel core on the device |
 | [m3](m3.md) | M3 self-test: core B |
 | [m3b](m3b.md) | M3b: DMA reach, IRQ routing and the audio ring in HIGHRAM1 (T1 steps 5-6, AU-A13) |

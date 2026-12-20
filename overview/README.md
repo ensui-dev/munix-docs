@@ -52,8 +52,8 @@ device run are in [Milestones and tests](../milestones/README.md).
 | M9 | Gapless across tracks and codecs; every codec module fuzzed | built and emulator-checked (the M8b image is its test); device run pending |
 | M10 | App runtime: container, loader, system-call ABI, SDK | M10a (user tasks, syscalls, crash containment) and M10b (`.mapp` container, `mkapp`, loader from the microSD, display / input services, kill chord, three sample apps, all while the player service plays) built and emulator-checked; device runs pending |
 | M11 | Protection without an MPU | M11a (guard zones, task seals, integrity monitor, controlled reboot that resumes the music) and M11b (the interpreted tier: our own WebAssembly VM, hostile modules trapped) built and emulator-checked; device runs pending |
-| M12 | The player: library, UI, settings, FAT32 writes, EQ | M12a (the parametric EQ on core B, fixed-point coefficients, time budget) built and emulator-checked; the writing parts (settings store, FAT32 writes) wait for a decision |
-| M13 | USB mass storage and the updater | planned |
+| M12 | The player: library, UI, settings, FAT32 writes, EQ | M12a (the parametric EQ on core B, fixed-point coefficients, time budget; tag readers) built and emulator-checked; the writing parts (settings store, FAT32 writes) wait for a decision |
+| M13 | USB mass storage and the updater | M13a (our own USB device driver, the internal volume and the microSD as read-only USB disks, the reboot-to-loader command) built and emulator-checked; writing and the updater wait for the storage-write decision |
 | M14 | Second board: Snowsky Echo Mini | planned |
 
 ## Licence
