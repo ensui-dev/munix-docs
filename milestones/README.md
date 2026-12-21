@@ -39,3 +39,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m9](m9.md) | M9: gapless playback and robust codec modules (architecture § 7.2, § 11 M9; D-011, D-014, D-015) |
 | [t10](t10.md) | T10: timing calibration, VOP CON after a store (Q18), I2S alignment after an underrun (A16) |
 | [t11](t11.md) | T11: storage read tuning |
+| [t12](t12.md) | T12: input wake-ups |
