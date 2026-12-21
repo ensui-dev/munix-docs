@@ -41,3 +41,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t11](t11.md) | T11: storage read tuning |
 | [t12](t12.md) | T12: input wake-ups |
 | [t13](t13.md) | T13: the display service |
+| [t14](t14.md) | T14: core A's clock while the music plays |
