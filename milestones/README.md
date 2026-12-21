@@ -40,3 +40,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t10](t10.md) | T10: timing calibration, VOP CON after a store (Q18), I2S alignment after an underrun (A16) |
 | [t11](t11.md) | T11: storage read tuning |
 | [t12](t12.md) | T12: input wake-ups |
+| [t13](t13.md) | T13: the display service |
