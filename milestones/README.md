@@ -43,3 +43,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t13](t13.md) | T13: the display service |
 | [t14](t14.md) | T14: core A's clock while the music plays |
 | [t15](t15.md) | T15: the power manager (screen off, pocket control) |
+| [t16](t16.md) | T16: cover art |
