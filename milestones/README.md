@@ -50,4 +50,5 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t18](t18.md) | T18: the UI screens on the device |
 | [t19](t19.md) | T19: the UI shell on the device |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
+| [t21](t21.md) | T21: the UI scene against hand-written partial redraws |
 | [ui_backlog](ui_backlog.md) | UI polish backlog |
