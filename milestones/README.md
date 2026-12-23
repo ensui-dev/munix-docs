@@ -48,3 +48,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t16](t16.md) | T16: cover art |
 | [t17](t17.md) | T17: MUNIX Sans on the device |
 | [t18](t18.md) | T18: the UI screens on the device |
+| [t19](t19.md) | T19: the UI shell on the device |
