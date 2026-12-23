@@ -37,6 +37,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m8a](m8a.md) | M8a: WAV playback from the microSD, core A only (M8 first half; AU-A4) |
 | [m8b](m8b.md) | M8b: the audio engine on two cores, WAV, FLAC and MP3 modules (M8; architecture § 3.4, § 7; D-014, D-015) |
 | [m9](m9.md) | M9: gapless playback and robust codec modules (architecture § 7.2, § 11 M9; D-011, D-014, D-015) |
+| [releases](releases.md) | Releases: alpha, beta, v1 |
 | [t10](t10.md) | T10: timing calibration, VOP CON after a store (Q18), I2S alignment after an underrun (A16) |
 | [t11](t11.md) | T11: storage read tuning |
 | [t12](t12.md) | T12: input wake-ups |
