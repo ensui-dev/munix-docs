@@ -19,6 +19,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m11a](m11a.md) | M11a: corruption detected and recovered |
 | [m11b](m11b.md) | M11b: the interpreted tier (a WebAssembly VM) |
 | [m12a](m12a.md) | M12a: the parametric EQ on core B |
+| [m12b](m12b.md) | M12b: settings store, the first flash writes |
 | [m13a](m13a.md) | M13a: USB mass storage, read-only |
 | [m2](m2.md) | M2 self-test: the kernel core on the device |
 | [m3](m3.md) | M3 self-test: core B |
