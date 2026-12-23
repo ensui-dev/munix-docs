@@ -47,3 +47,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t15](t15.md) | T15: the power manager (screen off, pocket control) |
 | [t16](t16.md) | T16: cover art |
 | [t17](t17.md) | T17: MUNIX Sans on the device |
+| [t18](t18.md) | T18: the UI screens on the device |
