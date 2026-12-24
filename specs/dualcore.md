@@ -52,6 +52,9 @@ core A through the mailbox.
   (0x40110000), CRU or GRF [ARM + TRM fig 2-1].
 * Core B reaches PD_LOGIC through an "AHB2AHB bridge" / async bridge (`hclk_async_brg`, reset `async_brg`) [TRM fig 1-1,
   ch3.7 CLKGATE4 bit 12, SOFTRST3 bit 6]. Accesses across it are slower [EM §16.3].
+* **Crossing costs** [measured, munix T10 2026-12-21]: core A reaching HIGHRAM0 / HIGHRAM1 takes 7.8-9.4 cycles per access
+  at 48 MHz and 11.7-14.5 at 200 MHz; core B reaching SYSRAM0 takes 8.7-9.4 cycles at 48 MHz and 5.8-7.3 at 100 MHz, its
+  own HIGHRAM1 1.25; APB from core B 8.7-12.4 cycles. Full table: platform.md § measured access costs.
 * RAM timing: each SRAM runs to ~150 MHz single-cycle; above that, "one more response cycle" must be enabled in
   `GRF_INTER_CON0` (0x50010000 + 0xc4, write-mask in the high half): bit 15 `caldram_resp_cycle` (HIGHRAM1), bit 14
   `caliram_resp_cycle` (HIGHRAM0), bits 13/12 system DRAM/IRAM, bit 6 PMU-SRAM [TRM ch12.3, ch4 GRF_INTER_CON0].
@@ -323,6 +326,11 @@ lacks bit 29 although its decoder has a 256-tap stage [?].
 * Each block: `+0x0c` = `n << 15` (X) or `0x20000000 | n << 15` (Y); `+0x20` = config; `| 3`; then the in-place DMA
   transfer.
 
+**MUNIX (2026-12-20):** the FLAC filter is implemented from this section as an executive service (passes of
+≤ 4088 samples for DMAC2's block limit, polled, a 30 ms limit; HIFIACC and DMAC2 released by core A only for a mode
+that uses them). ap30emu: bit-identical to the CPU path; the device run (munix M12a, verify mode) checks exactness
+[EMU; device pending].
+
 **Not on the device yet** [EM]: a model can implement the Monkey's Audio NN filter semantics per level and channel,
 but it is unverified.
 
@@ -417,6 +425,10 @@ n × order core-B cycles after the input DMA finishes [inferred].
    firmware sets `GRF_INTER_CON0` bits 15:14 (HIGHRAM multi-cycle) [AP30 stock clock-change code]. [EM §18.2] saw random
    imprecise bus faults when core A wrote HIGHRAM1 with core B at 200 MHz and single-cycle HIGHRAM; with core B at
    100 MHz and multi-cycle enabled the faults stopped. Treat multi-cycle as required above ~150 MHz [TRM ch12.3].
+   **Design note (munix design review C4, 2026-12-20):** 100 MHz is the stock firmware's level, not a limit. With the
+   200 MHz system PLL the steps are PLL / 1 = 200 MHz (with the response cycle) and PLL / 2 = 100 MHz. ap30emu, which
+   models the response cycle: about 1.3× core B's capacity at 200 MHz (MP3 320 kbit/s 37 % → 28 %); the device run
+   (munix M12a, Up held at start) decides [EMU; device pending].
 6. **Load the image** (core B still in reset): code at 0x01000000 (seen by core B at 0), initialised data at
    0x01020000. Word 0 = initial SP, word 1 = reset handler; the stock modules use SP = 0x01022000 and a reset address
    in the low alias (a Thumb address below 0x00020000) [AP30 stage3 section records of the codec modules]. The stock image keeps the first 0x90 bytes of its

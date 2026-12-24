@@ -212,8 +212,10 @@ when the corresponding address area is not used"]; treat gated banks as content-
    test, together with the power spec.
 5. **Does SYSRESETREQ reset peripherals or only the cores?** The stock reboot path ungates every clock, releases every
    soft reset and clears all pin muxes and pulls itself before requesting the reset, which suggests the request does not
-   reset those blocks [AP30 stock reboot path; inference]. Answer: set a distinctive CRU/GRF value, request the reset,
-   read it in the next image.
+   reset those blocks [AP30 stock reboot path; inference]. **Evidence (munix M13a R1 / R2, 2026-12-21/22):** a reboot to the
+   loader with the USB block gated and in reset, its PHY suspended from the GRF, left the loader invisible on USB:
+   consistent with "neither CRU nor GRF is reset". Direct answer still open: set a distinctive CRU/GRF value, request
+   the reset, read it in the next image.
 6. **Is PMU-SRAM really retained over a power-on reset with battery present?** Answer: pattern + long-press reset +
    readback.
 7. **Peripheral bit-band alias:** write through 0x42000000 + offset to a PWM0 or TIMER register and check the effect.

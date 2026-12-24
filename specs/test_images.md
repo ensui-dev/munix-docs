@@ -23,6 +23,9 @@ datasheets · [ARM] Arm Cortex-M3 / ARMv7-M documents · [EM] Echo Mini study ·
   ones the Rockusb tool's `wl` makes into slot FW1, already proven on the device [AP30, measured].
 * **Recommended loading method: the Rockusb tool's `wl` into FW1 only, from loader mode, with the USB cable connected the
   whole time.** Not the copy-file updater (see § Loading and recovery).
+* **Device session queue (2026-12-19):** every built image that waits for the device, in order, with the shared
+  FW1 backup / flash / restore routine: munix `docs/device_queue.md` (M3b → T10 → M8a → M8b, then the non-image
+  checks).
 * Many questions need no image at all: a multimeter, a USB-UART adapter, a USB power meter or a recording of the stock
   firmware answers them (§ Checks without a test image). The UART check comes first, because it gives every image a
   text console.
@@ -577,6 +580,7 @@ second variant puts the ring in HIGHRAM1 (0x01040000, PD_HIGH powered, core B le
 | T7 low power | PL-9, MM-4, PW-6 | needs a power spec; wake only from GPIO2 |
 | T8 UART0 bypass / USB | SE-3, US-7 | touches the USB PHY that recovery depends on; plan it separately |
 | T9 Bluetooth console | SE-2 | powers the JieLi module |
+| T10 timing calibration + Q18 + A16 | (emulator accuracy), display Q18, audio A16 | **built 2026-12-19 (munix `tests/images/t10`, docs/t10.md; emulator-checked), device run pending.** Also carries display_input.md Q18 (page 3: three squares at the slowest bus timing) and audio.md A16 (page 2: CPU-fed left / right pairs, nine trials after underruns of 2 ms + k slots, answered by ear). Queued 2026-12-19 for the emulator: loops of 1000 timed with TIMER ch1 at 48 MHz and at 200 MHz with the SRAM response-cycle bits: (a) back-to-back APB register loads, (b) LDR / STR in SYSRAM0 and loads from SYSRAM1, (c) SVC entry + return, (d) two pended exceptions (tail-chain), (e) taken-branch loops with 16- and 32-bit instructions at aligned and unaligned targets, (f) core A loads and stores to HIGHRAM0 / HIGHRAM1 (back-to-back LDRs; back-to-back STRs ending in a DSB), (g) core B loads and stores to SYSRAM0 and to an APB register (the async bridge in the other direction). (f) / (g) price the cross-domain access, which dualcore.md only describes as slower: the emulator's M3 restart (171 us vs 295 us on the device) suggests about 8 extra cycles per access [inferred from emulation] |
 | (none) | US-5 (force charging in DAC mode) | unknown reason for the stock behaviour: only after US-1 / PW-1 are understood |
 
 ## 3. Checks without a test image

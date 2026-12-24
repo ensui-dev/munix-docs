@@ -252,6 +252,11 @@ controller datasheet.
   firmware), runs DMA1 and sleeps until the DMA-done flag; nothing waits for the VOP FIFO afterwards. The only pause
   is 1 ms between the two flush pieces. STATUS and INT_STATUS are never read; LCD_SIZE, START, SRT and INT_CLEAR are
   never written (an SDK routine writing LCD_SIZE is in the image but never called); the read routines are empty.
+* **CON written right after a store** [measured, munix T10 2026-12-21, Q18; slowest bus timing 15/63/31]: a RAMWR already
+  on the bus when CON = 0x002 is written **still completes** (square A drew), and a data byte queued behind it **went out
+  too** (square B blue: the queued byte reached the panel before the mode change). So Aerogel's pattern (RAMWR, then CON
+  about 5 cycles later) is safe by design, not by timing. M4 R5 lost whole queued bursts on a CON write; this run queued
+  a single byte, so a deeper queue may still be cut [inferred, not measured].
   No barriers anywhere in this path.
 * **Bus behaviour seen by MUNIX (M4 runs 2026-11-25) [measured]:** the STATUS busy bit (bit 0) never read 1 during
   CPU pixel writes; in four-phase mode the STATUS line field kept changing after the last CPU store (a FIFO still
@@ -410,9 +415,11 @@ controller datasheet.
 * **Direction:** `0x200` lowers the volume, `0x400` raises it (the volume handlers clamp to 0..100). So which
   physical direction is "up" follows from the encoder wiring.
 * The wheel is ignored for the first **3 s after boot**.
-* **Detents** [measured, M5 2026-11-29]: endless rotation (no end stop), **15 detents per turn**; one detent moves **each phase once** (2 steps of a
+* **Detents** [measured, M5 2026-11-29; per revolution T12 2026-12-21]: endless rotation (no end stop), **12 detents per
+  revolution** (T12: a pen mark on the wheel, one revolution slow and one fast, 12 both times, INVALID 0; M5's 15 was a
+  count by feel without a mark); one detent moves **each phase once** (2 steps of a
   ×4 decoder, 1 step of the stock ×2 rule: 10 detents gave a stock net of 10). So the stock 100-step volume needs about
-  6.7 turns. Rest positions are mostly A = B (00 / 11). "Volume up" turns count negative with our table (×4, A =
+  8.3 revolutions. Rest positions are mostly A = B (00 / 11). "Volume up" turns count negative with our table (×4, A =
   GPIO2_0 as the low bit); which stock event that is follows from the ×2 rule above.
 * **Bounce** [measured]: up to 7 extra edges per detent on A (39 on B once) seen at 10 kHz, edges as close as 2 µs;
   raw edge interrupts count 3-5× the sampled edges. A 10 kHz sampled ×4 decoder lost **no** step, also in fast spins
@@ -463,6 +470,11 @@ pixels written by the CPU (no DMA) in the stock EM firmware; backlight PWM at 10
   The panel itself goes to sleep only at reboot or power-off.
 * **Wake** (Power short press while locked): message to the UI and a request for a higher clock level. The backlight
   returns through the UI's wake hook [AP30].
+* **MUNIX** (`services/power`, design_review P1-P3, device run T15 pending): Power's short release toggles and is
+  consumed, long presses go to the app on or off; an idle timeout (default 30 s); while off only a policy's keys
+  pass, by default play/pause, previous / next and the wheel (R-IN-3), the stock modes as presets. Steps while off:
+  drawing held, backlight off, **panel to sleep** (SLPIN, unlike stock), input low-wake, core A down to 50 MHz; back in
+  reverse with the backlight last [host-tested].
 * **Power-off:** goodbye image drawn and flushed with the backlight on, about 0.5 s of redraws, backlight off, panel
   standby, ADC stopped, watchdog stopped, storage shut down, 1 s wait, POWERHOLD low, then spin until power drops
   [AP30].
@@ -522,7 +534,9 @@ Setting = a saved config byte; menu order from the V1.7.8 string table (records 
 
 Sample both phases fast enough to see every edge: the stock firmware samples at 5 kHz. Count transitions of A,
 take the direction from B, and debounce by requiring a valid A/B relationship. Then drop steps that arrive in
-the 3 s after boot. GPIO edge interrupts on GPIO2_0/2_9 are an alternative to polling [TRM ch19, ?].
+the 3 s after boot. GPIO edge interrupts on GPIO2_0/2_9 are an alternative to polling [TRM ch19, ?]. MUNIX's
+low-wake mode combines both: an edge interrupt only starts the sampled decoder, which stops after 50 quiet ms, so
+the decoding stays the sampled one M5 proved and only the idle wake-ups go (munix T12, device pending) [EMU].
 
 ---
 
@@ -633,7 +647,7 @@ Counts are distinct (author, thread) pairs in public reviews and forum threads (
 | 5 | ~~Byte and half-word order in two- and four-phase modes, and the effect of the half-word swap bit~~ **Answered** (see Window, pixel transfer) | — |
 | 6 | Backlight polarity (**answered**: DUTY = off time), the real on-time per stock level, and the UI level → table index mapping | Scope GPIO2_4; read the stock settings brightness handler; or a test image sweeping the duty |
 | 7 | Meaning of the config byte behind the {80, 100} gate on the screen-off key filter | Stock firmware: find every writer of that byte and the settings entry that sets it |
-| 8 | ~~Encoder edges per detent, detents per turn, which direction is "up"~~ **Answered (M5, 2026-11-29):** one edge per phase per detent, 15 detents per turn, "up" = negative ×4 count (see Volume wheel) | — |
+| 8 | ~~Encoder edges per detent, detents per turn, which direction is "up"~~ **Answered (M5, 2026-11-29):** one edge per phase per detent, 12 detents per revolution (T12, 2026-12-21; M5 said 15), "up" = negative ×4 count (see Volume wheel) | — |
 | 9 | ~~Is the wheel push switch on PLAYON?~~ **Answered: yes** (M5 R1) | — |
 | 10 | Why the Power input is masked for 5 s after VBUS insertion. **M5 R1:** PLAYON does not rise on insertion (1 ms sampling); a sub-millisecond pulse or a stock-side reason remain | Scope GPIO2_5 during USB insertion; study the stock VBUS service |
 | 11 | Role of GPIO2_14 (output, set by the stock firmware; **not** visibly panel-related, see Display wiring) | Continuity to the FPC; toggle it in a test image with the panel running |
@@ -643,6 +657,7 @@ Counts are distinct (author, thread) pairs in public reviews and forum threads (
 | 15 | Is a full contiguous 142 KB frame buffer possible in a FOSS memory map? **Measured inputs (M4D):** full-frame DMA flush 4.65-5.37 ms at 200 MHz (19.3 ms at 48 MHz), CPU free during the flush, 142 KiB fits SYSRAM0 ([architecture.md](architecture.md) § 4.1 map). Decision: [decisions.md](decisions.md) D-006 review | Memory budget in [platform.md](platform.md) |
 | 16 | Do the stock media shortcuts (message 0x1aa) hold play/pause in mode 0? (code says no) | Device test: lock mode Prev/Next, press the right pill with the screen off |
 | 17 | **Answered (M4N R1 / R2, 2026-11-25):** native geometry, MADCTL bits, off-glass rows 296..319 (seen directly), scan along screen columns from right to left, period 16.68 ms (59.95 Hz), native-order writes remove the tearing of scan-parallel content and, paced at the panel's period, are close to tear-free (~5 % of the time). **Left:** a way to learn the scan phase without TE (would need RD for the scanline command, open question 1/2). **High priority (project decision, 2026-11-25).** Native-orientation writes: with MADCTL set so that our writes run along the panel's scan (portrait, rows = screen columns), rotated in software, can updates be tear-free? Which way does the scan run, and can its phase be found without a TE pin (e.g. from a write racing the scan)? Side findings expected: native geometry (240×320, which 24 columns are off-glass), MADCTL bits, GRAM layout | Test image: flush in native order at several speeds and start offsets, 240 fps video; a MADCTL sweep |
+| 18 | ~~VOP CON write right after a store~~ **Answered (munix T10, 2026-12-21):** the entry on the bus completes and one queued byte goes out too (§ Behaviour, Sequencing) | — |
 
 ---
 

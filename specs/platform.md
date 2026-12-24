@@ -33,6 +33,24 @@ protection unit).
   [TRM ch3, ch12.3; AP30].
 * Every CRU/GRF register write carries a per-bit write mask in bits 31:16; clock gates and soft resets are addressed as
   `id = register × 16 + bit` [TRM ch3.7, ch4; AP30 numbering].
+* **Measured access costs** [measured, munix T10 2026-12-21; two boots agree within 0.04 cycles], cycles per operation of
+  the measuring core, best of 3, response cycles on at 200 MHz. Core A at 48 / 200 MHz; rows G run on core B at 48 /
+  100 MHz:
+
+  | Operation | 48 MHz | 200 MHz | | Operation | 48 MHz | 200 MHz |
+  |---|---|---|---|---|---|---|
+  | APB load (TIMER) | 4.12 | 15.5 | | Branch, not taken / taken, aligned | 1.99 / 1.99 | 3.97 / 4.01 |
+  | SYSRAM0 load / store | 1.24 / 1.11 | 2.27 / 1.25 | | Branch taken, unaligned target | 2.87 | 5.98 |
+  | SYSRAM1 load (code bank) | 1.87 | 3.48 | | HIGHRAM0 load / store (core A) | 8.37 / 7.76 | 12.5 / 11.75 |
+  | SVC entry + exit | 26.0 | 29.0 | | HIGHRAM1 load / store (core A) | 9.37 / 8.75 | 14.5 / 13.76 |
+  | IRQ entry + exit | 21.0 | 26.0 | | G0 core B: own HIGHRAM1 load | 1.25 | 1.25 |
+  | 2 IRQs tail-chained | 30.0 | 37.0 | | G1 / G2 core B: SYSRAM0 load / store | 9.41 / 8.65 | 7.26 / 5.76 |
+  | | | | | G3 / G4 core B: APB load / store | 12.41 / 8.70 | 12.1 / 7.63 |
+
+  Readings: the APB costs about the same time at both clocks (~85 / ~78 ns), so it does not speed up with the core;
+  the SRAM response cycle adds about one cycle per load at 200 MHz; crossing to the other core's RAM costs 8-15 cycles
+  per access (dualcore.md § Memory); exceptions cost 3-7 cycles more at 200 MHz. Raw tick counts are in
+  `munix/tests/results/2026-12-21-t10-ap30.toml`.
 * Timers: SysTick per core (stock: 10 ms tick), one TIMER block with two 64-bit down-counters on 24 MHz, a DesignWare
   WDT clocked by the APB clock [TRM ch18, ch20; AP30].
 * **MPU: none on either core** (device tests T0 and M3, 2026-11-25: `MPU_TYPE.DREGION` = 0). Not documented and never
@@ -327,6 +345,10 @@ the UART0/UART2 choice applies to requests "5 and 6"; the table puts it on 8 and
   to 10 ms, re-derive the SD/eMMC card clocks and the LCD MCU-bus timing for the new frequency.
 * The 0x90-byte clock-info block given to core B is copied only when core B starts, so core B's view goes stale after
   a later change [EM §1.4; dualcore.md].
+* **MUNIX (2026-12-21):** core A's divider and the APB divider can change at run time with the PLL, and so core B,
+  untouched (`rk_clk_core_div`); ap30emu: playback unbroken at 50 MHz and through every switch, core A ~10-20 %
+  busy at 50 MHz while playing. The power saving is measured on the device (munix T14) before a clock policy is
+  chosen [EMU].
 
 ### Stock interrupt and OS-layer timing [AP30]
 * SysTick at 10 ms on core A (and on core B); its ISR increments a tick counter and runs a software-timer list
@@ -422,8 +444,14 @@ re-enters at once [TRM ch2.3].
 * **Normal reboot:** stop the watchdog, quiesce peripherals and storage, PLL to slow mode, stop SysTick, disable and
   un-pend all NVIC lines, then AIRCR = 0x05FA0007 (`SYSRESETREQ`). The stock path also ungates every clock, releases
   every soft reset, returns every pin mux and pull to its default and selects ROM-at-0 first.
-* **Reboot into loader USB mode:** as above, plus `PMU_SYS_REG3` = 0xFFFF18AF before the reset request (untested on the
-  device [AP30]).
+* **Reboot into loader USB mode:** as above, plus `PMU_SYS_REG3` = 0xFFFF18AF before the reset request. The loader
+  serves USB while VBUS is present and ends in its "power down" spin once the
+  cable is pulled, so the cable stays in: **no re-plug** [AP30, loader code]. The clock gates, soft resets and the
+  USB PHY's GRF controls (`GRF_UOC_CON1/2`, `GRF_USBPHY_CON6`) must be back at their reset values first: a reset
+  request does not reset the CRU or the GRF, and a reboot with the USB block gated, held in reset or its PHY suspended
+  from the GRF leaves the loader invisible on USB [munix M13a R1 and R2, 2026-12-21/22: the player detached and
+  nothing enumerated, with or without a re-plug; the stock path restores them]. Turn the backlight off
+  first: the panel keeps its last picture through the reset, and a black screen is the cue.
 * **Reboot into MaskROM USB:** ROM-at-0, VTOR = 0, jump to the address stored at ROM 0x8C (stock), or marker 0x18BF and
   a reset (loader path, unused by stock).
 * **Power off:** stop the watchdog, POWERHOLD low. With USB power present the board stays powered (VBUS holds the

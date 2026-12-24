@@ -159,6 +159,10 @@ alive while the key is down fit both [?: exact sequence of events not traced on 
 
 **1.4 Low battery.** Below 3450 mV for **21 consecutive samples** → low-battery popup (LOWPOWER image), keys ignored,
 power-off request 3 s later [AP30].
+MUNIX [design, munix services/power/battery.c]: warning after 10 s below 3550 mV, power-off after
+20 s below 3450 mV (or 2 s below 3350 mV), nothing decided on USB power (the charge current inflates the reading) and
+3 s of settling after the cable goes, boot refused below 3300 mV; stock's cut-off kept until a rundown on the device
+measures the cell's curve.
 
 **1.5 Charging state.** States: 0 not charging, 1 charging, 2 full.
 * "Charger present" = VBUS seen and the USB detection timed out without a host (charger only), or a USB session is
@@ -311,6 +315,21 @@ nothing in DAC mode, DAC mode does not charge, and DAC mode is limited to 24/48.
 **2.1 Attach detection [AP30].**
 1. VBUS (GRF bit 1) is polled from the main loop and must be stable for 0.5 s (50 ticks).
 2. Then the firmware starts the USB controller in "detect" mode and waits up to **3 s** for host activity.
+   "Host activity" is a **bus suspend followed by a bus reset**, seen by the USB interrupt handler [AP30 V1.7.8;
+   V1.8.3 behaves the same in ap30emu, 2026-12-20]:
+   * Start: detect state = idle, PHY on, core soft reset, EP0 set up, soft-connect, IRQ 5 enabled; the start time is
+     the 10 ms system tick.
+   * **USBSusp (`GINTSTS` bit 11)** while idle: "suspend seen".
+   * **USBRst (bit 12)**: a host if a suspend was seen before it, otherwise back to idle; the device address is
+     cleared and IRQ 5 is masked in the NVIC, because the detection needs nothing further from the controller.
+   * Resume, early suspend, enumeration done and SOF play no part in the decision.
+   * The main loop checks the state: host seen → the mode menu. Otherwise, after **3 s** without a suspend → charger.
+     Once a suspend was seen there is no timeout: the firmware waits for the reset (or the VBUS removal).
+   * Nothing outside the controller takes part except the system tick (`GRF_SOC_USB_STATUS` gives VBUS only).
+   * So a host must leave the bus idle after the device's pull-up long enough for the controller to report suspend
+     (3 ms of idle; a real host's 100 ms connect debounce does that [USB 2.0 § 7.1.7.3, § 7.1.7.6]) and then reset
+     it. A reset without the suspend before it ends as "charger" [inferred from the code]. IRQ 5 is unmasked again
+     when the USB mode starts the device stack [AP30].
 3. Host seen → USB task (task 11): the mode menu.
 4. Timeout → **charger only**: charging starts (§ 1.5), no USB function.
 5. VBUS removal ends the session (msg 10), restarts the idle power-off timer and clears the charger flags.
@@ -323,6 +342,37 @@ menu); in File Transfer, Back twice within 1 s also leaves, and the library is t
 * Bulk-only transport, SCSI, two LUNs (internal user volume, microSD).
 * Sector jobs run from the main loop, not from the IRQ.
 * Any host write marks the library dirty, so it is rebuilt after the session.
+* **How the stock driver uses the controller** [AP30 V1.7.8: no write
+  to the FIFO-size registers anywhere in the firmware; the same behaviour seen from V1.8.3 in ap30emu, 2026-12-20]:
+  * It never writes `GRXFSIZ`, `GNPTXFSIZ` or `DIEPTXFn`: it relies on the FIFO sizes the controller has after reset.
+  * Every IN write rebuilds `DIEPCTLn` from its max packet size, endpoint type and USBActEP, re-asserting the
+    endpoint's current data toggle (SetD0PID or SetD1PID by DPID), then sets EPEna | CNAK. TxFNum is not kept,
+    so the bulk IN endpoint (EP1) **shares transmit FIFO 0 with EP0** (the shared non-periodic FIFO).
+  * Before each packet it polls `GNPTXSTS` until NPTxFSpcAvail ≥ the packet in words (EP0 also needs a free
+    request-queue slot), at most 11 times 1 µs apart; then it gives up. A
+    512-byte packet therefore needs **FIFO 0 at least 128 words deep after reset**, or File Transfer stalls.
+  * Identity as an emulated host sees it [EMU, ap30emu 2026-12-20]: `071b:3203`, manufacturer and product strings
+    "ROCK MP3", serial "USBV1.00"; bus-powered, 400 mA; bulk 0x81 / 0x01, 512 bytes; LUN 0 442368 blocks with a
+    partition table (FAT32, type 0x0B, at block 64); LUN 1 "no medium" without a card. Choosing File Transfer
+    drops the pull-up and reconnects about 0.18 s later, so the host enumerates again [EMU].
+  * **Measured (munix M13a R1, 2026-12-21)** [AP30]: after reset `GSNPSID` 0x4F54291A, `GRXFSIZ` 0x93 (147 words),
+    `GNPTXFSIZ` 0x00800093 (start 147, 128 words), `DIEPTXF1` 0x00100113 (16 words), `DIEPTXF2/3` 0x03000000,
+    `GHWCFG1-4` 0x00000040 / 0x0820CC42 / 0x01340480 / 0x09E04061. GHWCFG3 bits 31:16 = 308 words of FIFO in all;
+    **GHWCFG3 bits 3:0 = 0 and 6:4 = 0: an 11-bit transfer-size counter and a 4-bit packet counter**, so one
+    `DIEPTSIZ` transfer is at most 2047 bytes and 15 packets (3 full 512-byte packets) [TRM RK3128 ch26 GHWCFG3;
+    munix M13a R2: a 64 KiB transfer hung]; GHWCFG2 bits 23:22 = 0 and `GNPTXSTS` 0x00020080 at idle: a
+    **2-entry** non-periodic request queue;
+    **GHWCFG4 bit 25 = 0: shared-FIFO mode**, so EP0 and every non-periodic IN endpoint use the one 128-word
+    non-periodic FIFO, one 512-byte packet. Its empty signal is `GINTSTS` bit 5 (NPTxFEmp), at half or completely
+    empty per **`GAHBCFG` bit 7 = NPTxFEmpLvl** (1 = completely empty; the stock driver sets it) [TRM RK3128 ch26,
+    the same controller family]. One packet per transfer with a task wake-up per packet gave 3.8 MB/s; MUNIX now
+    sends a 16 KiB buffer as one transfer (`DIEPTSIZ` PktCnt) and pushes each packet from the interrupt.
+  * **Open (for MUNIX's own driver):** the reset FIFO sizes (answered above for the AP30). The TRM gives only the total (308 × 35 bits); the
+    emulator assumes RX 132 words, FIFO 0 128, FIFOs 1-3 16 each. A device read of `GRXFSIZ`, `GNPTXFSIZ`,
+    `DIEPTXF1-3`, `GHWCFG1-4` and `GSNPSID` after a core reset settles it (needs the USB clocks and resets released:
+    the munix M13a image reads and shows them).
+  * For our own driver whatever the reset sizes are: the receive FIFO must hold a 512-byte OUT packet plus its two
+    status words, **at least 130 words** (DWC2 rule; ap30emu warns when it cannot) [EMU, inferred].
 * **Rockchip vendor commands:** CDB opcode `0xFF`, CDB[1] = `0xE0`, code = CDB[2..5] big-endian, param = CDB[6..7]
   big-endian:
 
@@ -396,6 +446,111 @@ with Rockusb opcodes:
 | 0xFF | DEVICE_RESET | sub 0 boots (see 0x18ef above) |
 Host-side constraints: USB autosuspend off; no infinite timeouts (rkdeveloptool `rl` hangs, a client with timeouts
 works); never erase (`ef`) and never download (`db`/`ul`) foreign loaders.
+
+**2.7 The OTG controller at register level (device mode) [AP30; TRM ch3/ch4].**
+What a device driver needs, read from the stock driver's register use and the TRM's CRU / GRF
+chapters. Register names follow the usual DesignWare OTG naming (names only: the meanings given
+here come from how the stock firmware uses each bit; bits it never touches are not described and must not be
+written). Offsets from 0x60080000. `n` = endpoint number; per-endpoint registers repeat every 0x20.
+
+*Clocks, resets and PHY* [AP30; bit names TRM ch3 / ch4]:
+
+| Step (power up, in order) | Register | Meaning |
+|---|---|---|
+| 1 | `CRU_CLKGATE0_CON` bit 7 = 0 | `clk_usbphy` on [TRM] |
+| 2 | `CRU_CLKGATE6_CON` bit 10 = 0 | `hclk_usbc` (controller AHB clock) on [TRM] |
+| 3 | `CRU_SOFTRST0_CON` bits 1, 2, 0 released (in that order, 5 µs after each) | usbphy, usbglb, usbotg resets [TRM] |
+| 4 | `GRF_UOC_CON2` bit 0 = 0 | `usbphy_commonon` [TRM] |
+| 5 | `GRF_UOC_CON1` bits 3:1 = 001 | `UTMI_SUSPEND_N` = 1 (normal), `UTMI_OPMODE` = 00 [TRM] |
+| 6 | `GRF_USBPHY_CON6` bit 2 = 1 | `turn_off_diff_receiver` (active low): receiver on [TRM] |
+| 7 | `GRF_UOC_CON1` bit 0 = 0 | `USB_CTRL_SEL`: the controller takes the UTMI signals from the PHY [TRM] |
+| 8 | wait ~100 µs, then 10 ms | [AP30] |
+| 9 | PHY tuning: `GRF_USBPHY_CON2` bits 11:10 = 11 (`auto_compensation_bypass`), `CON1` bits 15:13 = 000 (`hs_eye_height[2:0]`) and bit 0 = 1 (`squel_trigger_con[3]`), `CON3` bits 4:2 = 101 (`bias_current_ref`, 425 mV), `CON0` bits 2:0 = 100 (`hs_eye_diag_adjust`: pre-emphasis in the non-chirp state) | [TRM fields; AP30 values]. The stock write to `CON1` also writes **reserved bits 4:1** (value 0001b in bits 4:1, i.e. bit 1 = 1): undocumented, MUNIX leaves them alone [AP30, TRM "12:1 RO reserved"] |
+| 10 | core reset (below) | |
+
+Power down: the reverse: `GRF_UOC_CON1` bit 0 = 1 (GRF drives the UTMI signals), bits 3:1 = 010 (suspend, opmode
+01 = non-driving), `GRF_UOC_CON2` bit 0 = 1, `GRF_USBPHY_CON6` bit 2 = 0; resets 1, 2, 0 asserted; both clock gates
+off [AP30]. All GRF writes use the TRM's write-enable upper half.
+
+*Core reset and device init* [AP30; the handling of a USB reset repeats steps 6-13]:
+
+| Step | Register | Value / bits | Use |
+|---|---|---|---|
+| 1 | `DCTL` (0x804) | bit 1 = 1 | soft disconnect (D+ pull-up off) |
+| 2 | `GRSTCTL` (0x010) | poll bit 31 = 1, at most 10000 reads | AHB idle |
+| 3 | `GRSTCTL` | bit 0 = 1, poll until it reads 0 (10000) | core soft reset |
+| 4 | `PCGCCTL` (0xE00) | 0xF, 10 ms, then 0 | bits 3:0 set and cleared around the reset [?: meaning per bit not known] |
+| 5 | `GAHBCFG` (0x008) | bit 7 = 1 | set at reset and at every USB reset [?] |
+| 6 | `DCFG` (0x800) | bits 1:0 = 00 (high speed); 01 for the stock's USB-audio mode; bits 10:4 = 0 | device speed / device address |
+| 7 | `GRSTCTL` | bits 10:6 = 0x10, bit 5 = 1; poll bit 5 = 0 | flush all TX FIFOs |
+| 8 | `GRSTCTL` | bit 4 = 1; poll bit 4 = 0 | flush the RX FIFO |
+| 9 | `GRSTCTL` | bit 3 = 1 (not polled) | [?] |
+| 10 | `DIEPCTL0` (0x900), `DOEPCTL0` (0xB00) | 0x48000000 (bits 30, 27) | endpoint disable + set NAK |
+| 11 | `DIEPTSIZ0` (0x910), `DOEPTSIZ0` (0xB10) = 0; `DIEPINT0` (0x908), `DOEPINT0` (0xB08) = 0xFF | | clear sizes and endpoint interrupts (write 1 to clear) |
+| 12 | `DIEPMSK` (0x810) = 0x2F, `DOEPMSK` (0x814) = 0x0F, `DAINT` (0x818) = all ones, `DAINTMSK` (0x81C) = 0x00010001 | | IN bits 0-3, 5; OUT bits 0-3; EP0 IN (bit 0) and OUT (bit 16) |
+| 13 | `GINTSTS` (0x014) = all ones, `GOTGINT` (0x004) = all ones, `GINTMSK` (0x018) = 0xC00C3C10 | | clear, then enable: bits 4 RxFLvl, 10 early suspend, 11 suspend, 12 USB reset, 13 enumeration done, 18 IN endpoints, 19 OUT endpoints, 30 [?], 31 resume |
+| 14 | `GAHBCFG` bit 0 = 1 | | global interrupt enable |
+| 15 | `DCTL` bit 1 = 0 | | connect (pull-up on) |
+
+The FIFO-size registers (`GRXFSIZ` 0x024, `GNPTXFSIZ` 0x028, `DIEPTXFn`) are never written (§ 2.3).
+
+*Interrupts* (`GINTSTS` & `GINTMSK`) [AP30]:
+* bit 10 early suspend: acknowledged (write the bit).
+* bit 11 suspend: with VBUS gone = disconnect, otherwise suspend if connected; acknowledged.
+* bit 12 USB reset: core-reset steps 5-14 again (DCFG address cleared), connection state cleared; acknowledged.
+* bit 13 enumeration done: `DSTS` (0x808) bits 2:1 = speed: 0 high (bulk packets 512 bytes), 1 or 3 full, 2 low.
+  `DIEPCTL0` bits 1:0 = EP0 max packet code: 00 (64 bytes) at high and full speed, 11 (8 bytes) at low speed. Then
+  `DOEPTSIZ0` = 0x20080040 (SETUP count 1 in bits 30:29, packet count 1 in bits 28:19, 64 bytes in bits 6:0),
+  `DOEPCTL0` bit 31 = 1 (enable), `DCTL` bit 8 = 1; acknowledged.
+* bit 4 RxFLvl: masked in `GINTMSK` while the status word is popped from `GRXSTSP` (0x020) and handled, then unmasked.
+  Status word: bits 3:0 endpoint, 14:4 byte count, 20:17 packet status: **2** OUT data (the data follows in the FIFO),
+  **3** OUT transfer complete, **4** SETUP transaction complete, **6** SETUP data (8 bytes follow). After 3 or 4 on EP0
+  the stock driver writes `DOEPCTL0` = 0x84008000 (enable, clear NAK, bit 15 set). After popping an EP0 packet it re-arms
+  `DOEPTSIZ0` = 0x20080040.
+* bit 18 IN endpoints: `DAINT` bits 15:0 (masked by `DAINTMSK`), then per endpoint `DIEPINTn` (0x908 + 0x20 n) & `DIEPMSK`
+  (plus bit 7 when `DIEPEMPMSK` 0x834 bit n is set): bit 0 transfer complete (the next IN packet may be written), 1, 2,
+  3 (timeout, logged), 5; each acknowledged by writing the bit back.
+* bit 19 OUT endpoints: `DAINT` bits 31:16, then `DOEPINTn` (0xB08 + 0x20 n) & `DOEPMSK`: bit 0 transfer complete,
+  bits 1-3 acknowledged (bit 3 = SETUP phase done [?]).
+* bit 31 resume: suspended state cleared; acknowledged. Bits 6, 7, 17, 22 are only acknowledged.
+
+*Endpoints* [AP30]:
+
+| Field | `DIEPCTLn` / `DOEPCTLn` bits | Use |
+|---|---|---|
+| max packet size | 10:0 | from the endpoint descriptor (EP0: code in 1:0, see above) |
+| active endpoint | 15 | set when activating |
+| data PID (read) | 16 | current toggle of a bulk endpoint |
+| endpoint type | 19:18 | the descriptor's transfer type (2 = bulk) |
+| STALL | 21 | set / cleared for halt; on an enabled IN endpoint set together with bit 30 |
+| TX FIFO number | 25:22 | left 0: every IN endpoint uses the non-periodic FIFO 0 (§ 2.3) |
+| clear NAK / set NAK | 26 / 27 | |
+| set DATA0 / set DATA1 PID | 28 / 29 | |
+| endpoint disable / enable | 30 / 31 | |
+
+* Activate an IN endpoint: `DAINTMSK` bit n; `DIEPCTLn` = 0x18008000 | type << 18 | MPS (set DATA0, set NAK,
+  active); `DCTL` bit 8 = 1. Activate an OUT endpoint: `DAINTMSK` bit 16 + n; `DOEPTSIZn` (0xB10 + 0x20 n) = MPS |
+  1 << 19 (one packet); `DOEPCTLn` = 0x94008000 | type << 18 | MPS (enable, set DATA0, clear NAK, active);
+  `DOEPINTn` = 0xFF.
+* Send one IN packet (≤ MPS bytes): wait until `GNPTXSTS` (0x02C) bits 15:0 (free FIFO words) ≥ the packet in words
+  (EP0 also: bits 23:16, free request-queue slots, ≠ 0), polling 1 µs apart, at most 11 times; `DIEPTSIZn` = length
+  | 1 << 19 (one packet; a zero-length packet = 1 << 19 alone); `DIEPCTLn` = its MPS, type and active bits, plus set
+  DATA0 or DATA1 as the current bit 16 says, then bits 31 and 26 (enable, clear NAK); then the data as 32-bit words to
+  the endpoint's FIFO window. For EP0: `DIEPCTL0` = 0x84000000 (enable, clear NAK).
+* Receive: after an OUT data status (packet status 2) the byte count is read from the FIFO window as ⌈count / 4⌉
+  words (the last word's extra bytes are dropped). The endpoint takes the next packet only after it is armed again
+  (`DOEPTSIZn` + enable / clear NAK); until then the host gets NAK [inferred from the arming].
+* SET_ADDRESS: `DCFG` bits 10:4 = the address, written **before** the status stage's zero-length IN packet.
+* Bytes are little-endian in the FIFO words: the first byte of a packet is bits 7:0 of the first word [AP30, the
+  unaligned-buffer path packs byte 0 into the low byte].
+
+*FIFO windows:* endpoint n's FIFO at **0x60081000 + 0x1000 n**; a 32-bit write pushes to that endpoint's TX FIFO, a
+32-bit read pops the shared RX FIFO [AP30: reads through endpoint n's window]. The stock
+driver moves packets of 512 bytes and more by DMA1 (word transfers) and smaller ones by CPU; CPU copies are enough
+[inferred: 128 words per packet].
+
+*Timing:* AHB-idle, reset and flush polls end after 10000 reads; IN FIFO space after 11 tries 1 µs apart; 10 ms
+after the PHY comes up before the core reset [AP30].
 
 ### Interfaces (proposed)
 * `usb_attach_state()`: none / charger / host; `usb_mode_set(MSC | UAC | REALTEK_DAC | OFF)`.
