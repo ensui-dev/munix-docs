@@ -60,6 +60,10 @@ and emulation, 2026-11-25]. Facts that matter for a driver [TRM 13.4]:
   Writable only while the transfer bits are 0.
 * `DMACR`: `TDE` bit 8 enables the TX DMA request; `TDL` 4:0 = request when TX FIFO level ≤ TDL.
 * `XFER`: bit 0 TX start, bit 1 RX start, bit 2 LRCK sync. `CLR`: self-clearing reset of the SCLK-domain logic.
+* **Underrun keeps the frame alignment** [measured, munix T10 2026-12-21, A16]: 32-bit stereo slots fed in L / R pairs,
+  a left-only tone heard on the left in all 9 trials: after the DAC set-up (which itself underran) and after 8 deliberate
+  underruns of 2 ms + 1..8 slots (odd and even gaps). After the FIFO runs dry the next word goes to the left slot again,
+  so an empty-FIFO start or an underrun cannot swap the channels; recovery needs no realignment step.
 * Up to 192 kHz [TRM 13.1]; master mode SCLK = MCLK / even divider.
 * Reset: CRU soft-reset id 3 = I2S0, 4 = I2S1; clock gates 0x10/0x12/0x13 (clk_i2s1_src / _out / clk_i2s1),
   0x14/0x16 (I2S0), 0x81/0x82 pclk_i2s0/1, 0x0e clk_acodec, 0x96 pclk_acodec [AP30 + TRM names].
@@ -124,7 +128,9 @@ and emulation, 2026-11-25]. Facts that matter for a driver [TRM 13.4]:
 * **Stock PLL programming order** [AP30]: PLLCFG0 bit 2 (output divider enable) off; PLLCFG5 bit 2
   (reset) on; PLLCFG0 bits 4:3 = 2 (24 MHz input); PLLCFG1, 2, 3 as plain stores (CFG1 bits 7:3, the filter resistor
   and current selectors, become 0); PLLCFG4[7:4]; PLLCFG5 bit 0 (power-down) off, then bit 2 (reset) off; a fixed
-  5 ms wait, no lock poll; PLLCFG0 bit 2 on. The output-divider enable is PLLCFG0 bit 2, as in the TRM register list
+  5 ms wait, no lock poll; PLLCFG0 bit 2 on. (The TRM asks for ≥ 200 µs and documents no lock bit for this PLL: the
+  5 ms is the stock firmware's margin, a quarter of a MUNIX re-clock. munix design review C2 tries 0.5 ms on the
+  device: M12a, Down held at start.) The output-divider enable is PLLCFG0 bit 2, as in the TRM register list
   (the TRM 9.3.1 example names a PLLCFG5 bit that does not exist there). The PLL is never powered down.
 * **Stock CRU and I2S1 set-up, every track start** [AP30]: I2S1 held in reset;
   DAC rate; the four I2S1A pin writes (GPIO1_0, 1_2, 1_1, 1_3 to mux 1) and GRF_IOMUX_CON bit 13 = 0; gates clk_acodec
@@ -454,7 +460,15 @@ firmware:
 6. **Sample-rate change:** cannot be gapless. Sequence: let the ring drain to the boundary, soft-mute the DAC
    (`PCM_MUTE_A/B` with soft ramp, or volume 0xFF), stop I2S TX, reprogram the ACODEC PLL (≥ 200 µs lock), CRU divider
    and `CKR`, set `ASP_SPRATE` with the ASP powered down (DS order), power the ASP up, restart I2S with a few ms of
-   zeros, unmute. Target < 30 ms, click-free.
+   zeros, unmute. Target < 30 ms, click-free. **The DAC sets the floor** [DS1156F2 § 4.1.7, § 5.5.1, § 5.6.1]: the
+   serial port (and so `ASP_SPRATE`) may change only after `PDN_HP` and PDN_DONE, and power-up ends with a fixed
+   12 ms wait; skipping either risks the "unresponsive state" the DS warns of. Measured: M7b R1 137-146 ms (30 ms
+   soft-ramped mute wait, then PDN_DONE ~50 ms later, PLL 5 ms, I2S start 38 ms with a 20 ms FIFO wait, output on
+   16 ms) [AP30 device]; M7c R1 saw PDN_DONE at once after a 150 ms mute wait [AP30 device], so the PDN_DONE time
+   looks like the mute ramp finishing [inferred]. munix M8b (2026-12-19) mutes immediately (`PCM_SZC` = 00; volume
+   and mute may change with the output on, § 4.1.7; the input is already silent at a re-clock), polls PDN_DONE
+   every 0.5 ms, waits 1 ms for the FIFO and uses I2C at 400 kHz as stock: ~20-25 ms if PDN_DONE then comes at
+   once, ~70 ms if not. The M8b device run measures each phase.
 7. **Encoder delay and padding** (core B trims; core A or the parser supplies the counts):
    * MP3: LAME/Xing/Info header (12-bit encoder delay + 12-bit padding; add the decoder's own delay, 529 samples for
      libmad/mpg123-style decoders) or iTunes `iTunSMPB`; without them MP3 cannot be gapless.
@@ -586,6 +600,7 @@ HIGHRAM1 (data) [AP30]. Sizes from the stage3 section table; "highest use" = top
 | A12 | Gain "low" writes a reserved `OUT_FS` code (0x10): what level results? | measure full-scale output at both gains; compare with 0x20 (1.41 V) |
 | A13 | Can DMAC1 reach HIGHRAM1 for a large ring? | DMA test transfer from HIGHRAM1 to I2S1 in our kernel |
 | A14 | WAV module input-buffer size (helper not found under the usual name) | read the WAV module's runtime init in the stock image |
+| A16 | ~~I2S1 TX frame alignment after an underrun~~ **Answered (munix T10, 2026-12-21): alignment is kept** (9 / 9 trials on the left, odd and even gaps), § I2S controller | — |
 
 ## Provenance
 | Fact | Tag | Source |

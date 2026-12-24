@@ -1,0 +1,238 @@
+# UI design system
+
+Status: draft 9 (2026-12-23: the scene, declarative updates, prototyped and measured (T21)). Decisions: D-025 (alpha UI basics), D-026 (layouts), D-027 (own font, two styles),
+D-028 (generic UI, configured), D-029 (retro themes). The architecture is in architecture.md § 6.5.
+
+Every screen in every theme is built from **one set of tokens** and **one set of components**. A theme maps the
+colour roles and picks a style (modern or retro) and a font style (smooth or pixel). The tokens are configuration, not
+code. They are written in TOML, the form a product's UI configuration takes, and the draft is munix
+`ui/theme/tokens.toml`. Drafts of every screen and component are rendered from that file on a board's panel
+(`tools/uidraft.py TOKENS BOARD OUTDIR`), so a change to a token shows on every screen at once.
+
+## Font
+**MUNIX Sans** (D-027) is munix `ui/fonts/munix-sans.strokes`: our own monoline sans.
+* **Source format:** each glyph is drawn once as strokes (lines, arcs, ellipses, dots) on a 14-unit em: ascent 10.5,
+  descent 3.5, cap height 10, x-height 7, tracking 0.7. The stroke width is 1.15 units (regular) or 1.7 (bold).
+* **Rendering:** `tools/strokefont.py` renders it at every size the type roles use. **Smooth** is 8 × 8 supersampled
+  down to 4-bit coverage. **Pixel** snaps the strokes to the pixel grid, with the width rounded to whole pixels.
+* **Characters:** ASCII plus the UI's own · … − – (D-023). Digits share one width, so times line up.
+* **Pixel rendering:** every coordinate snaps to the grid by one rule. Ellipses and arcs are drawn on their snapped
+  bounding box, so curves are symmetric, and every glyph keeps at least one empty column after its ink.
+* **Hand fixes:** pixel glyphs that still don't read well get a hand-drawn bitmap for their size and weight, in munix
+  `ui/fonts/munix-sans.pixfix`. So far that covers g j & @ at 12 px regular, e # $ * = @ & % at 12 px bold, and
+  # $ * @ & at 14 px bold.
+
+### On the device (D-030)
+* **Generated per product and board** by the build (`ui/core` component, `[[generated]]`): only the sizes the
+  product's themes use. A modern theme gets both styles, because the user's font-style setting (D-027) may switch
+  it. The output follows the board's frame-buffer order (`board.toml display.fb`). On the AP30 the buffer keeps
+  screen columns contiguous (`columns-rtl`), so glyph lines are columns and drawing writes consecutive memory.
+* **Formats chosen for the Cortex-M3:**
+  * *Pixel fonts:* one bit mask (16 or 32 bits) per glyph line; the draw loop visits only the set bits (RBIT + CLZ).
+  * *Smooth fonts:* per line the first inked pixel, the inked length, then 4-bit coverage for that span, byte-aligned.
+  * Measured: run-length encoding was larger (49 against 34 KB); the line formats cost about 6 KB more (40.8 KB for
+    all 11 fonts) and visit 27-70 % fewer pixels.
+* **Drawing (ui/core):**
+  * The canvas addresses pixels by steps in the board's order, and each string uses a copy of the draw loop
+    specialised for that order.
+  * On a known background (`ui_text_bg`, the UI's usual case), the 15 blended colours are computed once per string,
+    so a pixel is a lookup and a store, with no frame-buffer read.
+  * Over pictures, `ui_text` blends with one multiply per field pair (RGB565 spread into a 32-bit word).
+  * Host-tested pixel-exact against the Python renderer, in both orders.
+* **Cost (T17 in ap30emu at 200 MHz, a 20-character string):**
+
+  | Font | µs |
+  |---|---|
+  | smooth 11 / 13 / 13 bold | 133 / 161 / 193 |
+  | pixel 12 / 14 | 53 / 57 |
+  | pixel 12 bold / 14 bold | 86 / 91 |
+
+  Before these changes, smooth 13 took 254 µs and pixel 12 took 123 µs. A list screen of about 200 characters is
+  about 1.6 ms smooth or 0.5 ms pixel, against a panel frame of 16.7 ms. Device figures come with T17.
+
+## Tokens
+| Group | Tokens (draft 3 values) | Rule |
+|---|---|---|
+| grid | unit 4 | Every size and position is a multiple of 4, except type sizes and 1 px lines |
+| space | xs 2, s 4, m 8, l 12, xl 16 | Gaps and paddings come only from this scale |
+| type | caption 11/12, body 13/14, label 13/14 bold, title 13/14 bold, heading 17/16 bold, hero 24/32 bold (smooth / pixel px) | Text uses a role, never a size |
+| bars | status_h 20, now_h 24 (with the progress line), progress_h 4, status_percent off, now_artist off | Every screen has the same two bars |
+| list | row_h 20 / 24 / 28 (compact / normal / large, D-026), icon 12, icon_gap 8, pad 12, value_gap 8, scrollbar_w 3 | Every list is one component |
+| content | margin 12 | The minimum gap between content and the panel edge, on top of the panel's own corner spans |
+| cover | a 112, b 96 | The two Now playing layouts |
+| progress | h 4, segment 8, handle 10 | |
+| radius | row 6, cover 6, track 2 | Modern style only; retro is square everywhere |
+
+The row heights move from D-026's first 18 / 22 / 26 px to the 4 px grid: 20 / 24 / 28 px.
+
+## Colour roles
+| Role | Used for |
+|---|---|
+| `bg` | the screen |
+| `surface` | the status bar and the now-playing bar |
+| `window` | retro windows |
+| `select` | the selected row's fill |
+| `text`, `text_dim` | primary and secondary text, icons in lists |
+| `accent`, `on_accent` | the selection stripe, progress, the playing state; text on the accent |
+| `divider` | hairlines, empty progress, empty segments |
+| `border_out`, `border_in` | retro window borders (2 px outer, 1 px gap, 1 px inner) and the bars' edge line |
+| `shadow` | the cover's drop shadow (modern), the word mark's shadow (retro) |
+| retro only | `cursor`, a colour per sprite, `segments` (progress colours by position), `word` (word-mark letters), `eq`, `palette` (covers are ordered-dithered to it) |
+
+**Themes (draft 3):**
+* **dark** and **light:** modern style, smooth font.
+* **retro:** coloured, MUNIX's own 16-colour palette; the retro default (D-029).
+* **retro LCD:** MUNIX's own 4-tone palette.
+
+The AP30 product starts in retro (D-029). Other products choose their own default.
+
+A theme may set `weight = "bold"`, which puts every text role in the bold weight. Both retro themes do, for the
+chunkier pixel look.
+
+## Components
+| Component | Spec |
+|---|---|
+| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, 20 × 10 with a 2 px tip, filled (modern) or in 3 segments (retro); the percent beside it only if `status_percent`. **Title** (role title) centred between the two sides, cut with an ellipsis. Retro text is in capitals. |
+| **Now-playing bar** | `now_h` tall at the bottom of every screen except Now playing. The play icon, the track title (role body; artist too if `now_artist`), and the time on the right (role caption): elapsed / length, or only the elapsed time when the theme sets `now_time = "elapsed"` (both retro themes, which leaves room for the bold title). Its last `progress_h` rows hold the progress: a 2 px line (modern) or segments (retro). |
+| **List** | Rows of `row_h`, each with an optional icon, a label (role body; the selected row's label is role label in modern) and an optional value (role caption, right-aligned). The text column is shared by all rows: the deepest corner span among them plus `pad`. **Selected:** modern = `select` fill with radius `row` and a 3 px `accent` stripe; retro = the 8 × 8 cursor sprite plus a `select` fill. **Disabled:** `text_dim`. Dividers (modern only) run between unselected rows. Scrollbar: `scrollbar_w` wide, rounded (modern) or a dotted track (retro). |
+| **Window** | Retro only. 2 px `border_out`, 1 px gap, 1 px `border_in`, `window` fill. A list inside it uses the window's inner box instead of the panel spans. |
+| **Cover** | Modern: corners of radius `cover` with a shadow 2 px right and 3 px down. Retro: a 2 px `border_out` frame with a 1 px `border_in` inside it, and the picture ordered-dithered (4 × 4 Bayer) to the theme's palette. The picture is centred in the box (letterboxed) and drawn row by row as the JPEG decoder produces it (`ui_cover_row` is a `jpeg_row_fn`), with no picture buffer. Dithering: through a generated 512-entry table (3 bits per channel to the nearest palette colour, 1 KB) for a larger palette, by brightness for 4 tones; no division per pixel. Without a picture: a note icon in the empty box. |
+| **Progress (Now playing)** | Modern: a `progress.h` track with radius `track`, the played part in `accent`, and a `handle`-sized knob in `text`. Retro: `segment`-pitch blocks, played ones in the `segments` colours and the rest outlined in `divider`. The times sit below it, role caption. |
+| **Info line** | Format, rate and bit depth on the left; EQ state and volume on the right. Role caption, `text_dim` (retro: `text`). |
+| **Icons** | Modern: drawn 12 × 12 (folder, note, play, pause, settings, library). Retro: 8 × 8 sprites of our own, centred in the 12 × 12 box. |
+| **Equalizer sprite** | 4 bars, 2 px wide at a 3 px pitch, up to 10 px tall; `accent` (modern) or the `eq` colours (retro). |
+
+## Screen template
+A screen is: the status bar, a content area, then the now-playing bar. The content area runs from `status_h + s` to
+`H − now_h − s`, and across each row from the content columns: the panel's visible span, then `margin`.
+
+| Screen | Content |
+|---|---|
+| Main menu | A list of large rows. Modern: centred vertically. Retro: the word mark (role hero, one `word` colour per letter, shadow 2 px), then the list in a window. Library is disabled until the beta (value "soon"). |
+| Folders | One list of normal rows: folders first, then tracks with their length as the value. Scrollbar. The title is the current folder's name. |
+| Now playing (a, cover left) | The cover of size `cover.a` at the content's left. To its right: the title (role heading, up to two lines), the artist (body), the album (body, `text_dim`), year and track (caption, `text_dim`), and the equalizer sprite at the cover's bottom edge. Below: the progress, then the info line. No now-playing bar. |
+| Now playing (b, cover top) | The cover of size `cover.b`, centred. Below, centred: the title (heading) and artist · album (body, `text_dim`). Then the progress and the info line. |
+| Settings | One list of normal rows with each setting's value. |
+
+## Implementation (munix ui/core, ui/screens)
+* **Generated per product and board** (the `[[generated]]` entries of ui/core; D-030):
+  * the fonts (`tools/strokefont.py`);
+  * the themes, sizes, icons and sprites (`tools/uitheme.py`): colours already in RGB565, each text role resolved to
+    its generated font (both styles for a modern theme), the modern icons rendered smooth from
+    `ui/fonts/munix-icons.strokes`, and the retro sprites from `ui/theme/sprites.txt`;
+  * all in the board's frame-buffer order.
+* **ui/core** draws the components above onto a canvas inside the panel's visible row spans; the product passes in
+  the board's corner insets.
+  * Fills write two pixels per 32-bit store, eight words per loop.
+  * Text on a component's own fill uses `ui_text_bg`.
+* **ui/screens** builds the screen template's screens from those components only.
+* **Host test:** every screen in every theme and both font styles is drawn on a row-major and a column-major canvas.
+  The two must be identical, and every pixel must be drawn (`tools/tests/test_ui_screens_host.py`;
+  `UI_SHOTS=DIR` keeps the screens as images).
+* **Cost:** one full screen in ap30emu at 200 MHz (T18).
+
+  | Screen | Retro | Dark |
+  |---|---|---|
+  | Main menu | 2.3 ms | 2.0 ms |
+  | Folders | 2.7 ms | 3.1 ms |
+  | Now playing | 1.7 ms | 2.0-2.2 ms |
+  | Settings | 2.5 ms | 2.6 ms |
+
+  That is 10-18 % of a panel frame. Before word-wide fills and no overdraw under windows it was 4.3-7.0 ms.
+  The next saving is for the screens' owner: redraw only what changed, e.g. two rows for a selection move.
+* **Covers (T18):** a 240 × 240 JPEG decoded into the 112 px box takes 55 ms in ap30emu, almost all of it the
+  decoder (T16 measured a 150 × 150 cover at 96 ms on the device). So a cover is decoded once per track. When Now
+  playing updates its progress, only the progress area is redrawn, never the cover; that is partial redrawing, for
+  the screens' owner.
+* **Info line:** keeps its case in every theme, so units read "kHz" and "dB" in retro too.
+* **The shell (ui/shell, T19):**
+  * owns the screens and turns input events into navigation;
+  * takes data and playback from its owner through callbacks, and keeps its own UI preferences (`struct ui_prefs`),
+    handing each change to its owner: the settings service in the base, `SET_PUT` in the UI app (since 2026-12-24,
+    so the shell builds into an app; services.md § 9, T23);
+  * redraws only what changed: four list rows for a selection move (the changed rows and the row above each, whose
+    divider depends on the selection), the progress band each second, the status bar for the battery, and the whole
+    screen only for a new screen, folder, theme, font or row size.
+
+  Every partial redraw is host-tested against a full redraw of the same state. In ap30emu a selection move takes
+  0.45-1.2 ms, against about 2.2 ms for a full screen.
+* **Only the drawn rectangles go to the panel (D-030):**
+  * The shell reports the boxes it drew, and the display service keeps up to four dirty rectangles.
+  * A band shorter than 4/5 of the screen goes as a gather DMA of just its pixels: one panel window and one mode change
+    for the whole rectangle, the native rows as linked blocks (40 descriptors, 800 bytes), and one drain at the end.
+    A mode change drains the VOP FIFO for at least about 10 us, which per-batch windows had multiplied.
+  * A selection move's flush: 4.8 ms (the whole frame) became 1.8 ms in ap30emu (T19).
+  * The host test checks that a partial redraw changes nothing outside the boxes it reports.
+
+## Declarative updates: the scene (ui/scene, ui/scenes) [P, prototyped]
+The idea taken from React: a screen is a function of the state. The UI rebuilds the whole screen's description on
+every change, and the toolkit works out which pixels differ. The hand-written dirty flags and their dependencies
+go away. They had needed two fixes (the divider depends on the selection; the highlight runs under the scrollbar).
+React's descendants Svelte and Solid show that the diff itself should be cheap and specialized. On the RKNanoD it is
+built to be more efficient than the hand-written redraws, not only easier.
+
+**How it works:**
+1. **Build.** A screen's builder adds nodes in painting order. A node is a box, a key, a paint function and its
+   arguments: values and inline strings, never pointers into per-build memory. A node's arguments hold what it shows
+   in pixels, not the state behind it. The progress bar holds its end x, which moves one pixel every few seconds, not
+   the elapsed seconds. A list row holds only whether it and the row below it are selected (its divider), not the
+   selection index. So a node changes only when its pixels do.
+2. **Diff.** Nodes are matched by key and compared by a hash of their arguments:
+   * a changed node damages its old and new boxes;
+   * a text node damages only the ink boxes of the glyphs that differ: "1:23" to "1:24" is one digit;
+   * a node may bring a diff hook: the progress bar reports only the segments or the stretch of bar between its old
+     and new ends.
+3. **Merge.** The damage is merged into at most 4 rectangles by the board's flush cost: about 125 µs per rectangle
+   sent and 66 ns per pixel (T21). An expensive node, a cover's 55 ms decode, is never pulled into a merge.
+4. **Paint.** For each rectangle, every node that meets it is painted, back to front, clipped, and minus whatever a
+   later opaque node covers. No pixel is painted that a later node paints over.
+5. **Scroll (2026-12-24, UI backlog C-1).** A builder may say that an area's pixels move by dy rows
+   (`ui_scene_scroll`). The commit moves them in the frame buffer (per column on the AP30, where columns are
+   contiguous), and moves the previous build's movable nodes (`UI_NODE_MOVES`: a list row, whose hash leaves out
+   its position) with them. A moved node that matches its next one by key, hash and box is not repainted. The rest
+   is damage: the strip that comes in, a row that leaves the area, the parts of other nodes (the scrollbar) the move
+   carried along. Inside the area nothing is merged, since the area is sent whole. Rows are keyed by their item,
+   and the list builder finds dy from where its first or last item was. Skipping a node needs its hash and box to
+   match, so a wrong dy costs only time, never a wrong pixel. A selected row of the modern themes follows the
+   panel's rounded edge at its height, so it is not movable. T21: a scroll draws in 2489 µs instead of 3323 µs and
+   sends the same pixels. The sending cannot shrink, since the panel runs in landscape (MADCTL MV), so a
+   controller scroll would move columns.
+
+**What it costs:**
+* Fixed memory: two node lists of 48 nodes and 1536 bytes of arguments each, 7.2 KB, no heap.
+* Optional: an image without ui/scenes carries none of it (the linker drops it, T19).
+
+**Correctness:** the host test (`test_ui_scene_host.py`) runs the shell's script through the hand-written path,
+the scene and a full redraw after every step, in all four themes and both layouts. All three must be identical, and
+nothing may change outside the scene's rectangles.
+
+**Measured** (T21, ap30emu 200 MHz; means per step, draw + flush):
+
+| Kind | Hand-written | Scene | Saved |
+|---|---|---|---|
+| Playback second (the steady state: hours) | 1069 µs, 8169 px | 559 µs, 397 px | 48 % (CPU 29 %, bus 59 %) |
+| Play / pause, battery, new track | 2162 µs | 1419 µs | 34 % |
+| Navigation | 4304 µs | 3862 µs | 10 % (CPU +4 %) |
+| Screen change | 7080 µs | 7464 µs | −5 % |
+
+A screen change paints everything either way. The scene then adds its build, the hashes and rows that clear their
+own band.
+
+**Next, before it replaces the hand-written path:**
+* **Compact nodes:** 16-bit boxes and paint functions by index would halve the 7.2 KB.
+* **Skip unchanged builders:** the status pages' change counters can tell a builder its inputs did not change, so it
+  keeps its nodes (React's memo). This targets navigation's and screen changes' CPU.
+* **A device run of T21,** to calibrate the cost model on the real panel path.
+* **Further on:** "nothing changes until t" from the nodes, so the UI sleeps until the next visible change. The
+  progress bar knows when its next pixel is due.
+
+## Rules
+* **Panel shape:** content stays inside the visible span of its own rows (architecture.md § 6.5). Bars fill the
+  whole width; their content sits inside the span.
+* **Fitting:** text that doesn't fit is cut with an ellipsis, never wrapped. The one exception is the Now playing
+  title, which may take two lines.
+* **Case:** retro shows text in capitals; modern keeps it as written. The info line keeps its case everywhere
+  (units).
+* **One source:** a new screen uses these components. A new visual need becomes a token or a component here first.
+* **Review:** drafts are rendered by `tools/uidraft.py` from the tokens file and the board file. Drafts 1-2 were
+  exploratory; draft 3 is the first built only from tokens (2026-12-23).

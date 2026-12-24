@@ -58,6 +58,7 @@ used or paraphrased here, only the specs' behavioural facts (README rules).
 | G5 | Gapless playback is a must. | audio.md § Gapless; storage.md § Gapless; dualcore.md § Constraints |
 | G6 | Licence: GPL-2.0-only with the MUNIX module and application exception for our own code (D-003, decided 2026-11-25; the Linux model); the SDK is MIT; third-party decoders keep their own licence in separate modules. | D-003 |
 | G7 | Never endanger the recovery path (loader mode, FW slots, IDB). | storage.md § Brick rules; test_images.md |
+| G8 | Everything as optimized as possible for the hardware. Every choice carries hardware-level overhead: code, data layouts, generated tables (fonts, themes), tool output and protocols, not only hot loops. Weigh SRAM bytes (the image runs from the 1 MiB), Cortex-M3 cycles (no FPU, no cache), and memory order against the frame buffer and DMA. Measure the alternatives; the cheapest on the device wins. | D-030 |
 
 ### 1.2 Hardware facts that shape everything
 | Fact | Consequence for the design | Source |
@@ -351,6 +352,24 @@ the `cal_core` reset, marks the track as failed, restarts core B (reset, re-copy
 33-42 µs measured on the Echo Mini [EM dualcore.md § Interfaces]), re-loads the modules if needed, and skips to the
 next track. Core A also watches `GRF_SOC_STATUS1` (lockup bit) and the heartbeat [dualcore.md § Core B control].
 
+**Implemented (munix, M8b part 1, 2026-12-19; built and checked in the emulator, device run pending):** module ABI
+1.0 in `coreb/include/munix/coreb_module.h`, container `.mmod` from `tools/mkmod.py`, loader
+`rk_coreb_module_place`, executive protocol 2.0. Differences from the proposal above: one stream per module, so
+the entry points keep their state in the module and take no `ctx`; `open()` doubles as `reset_stream()`; `seek()`
+takes and returns 32-bit frames; the service table is `read`, `skip`, `pos`, `log`, `time_us` (accelerators come
+with FLAC); the header has no licence string or content hash yet (CRC-32 instead); FLUSH / SEEK abort a module call
+that waits for input instead of a time budget. Engine details: munix docs/m8b.md. Protocol 2.1 (2026-12-19) adds
+the test command `COREB_R_TIME` (timed load / store loops on core B, for T10's cross-domain timings; with the
+executive's option `time_rows`, T22's arithmetic and pipeline rows too, linked into that image's executive only).
+**Module ABI 1.3 (munix, 2026-12-22):** `svc->continues()`, valid during `open()`: 1 when the stream continues the
+previous one with no gap (the same module decoded the previous stream to its end; no flush, seek, error or idle
+silence came between). Filters that span samples keep their state then (the DSD module: its output lags by the
+filters' delay instead of dropping it, so a gapless join is sample-exact; host-tested bit-exact against the whole
+stream, and in ap30emu through the executive). Modules built for 1.2 keep working (same major).
+**Module ABI 1.4 (munix, 2026-12-24):** DSP stages (`MMOD_TYPE_DSP`, `struct coreb_dsp`: configure / run / reset;
+services.md § 10), placed by core A into the DSP code area (HIGHRAM0) and DSP data area (HIGHRAM1) and registered with
+`COREB_R_DSP` (executive protocol 3.0, which retires `COREB_R_EQ`). Codec modules built for 1.2-1.3 keep working.
+
 ### 3.5 Module residency for gapless [P]
 * **HIGHRAM0 = executive (8 KiB) + DSP library (12 KiB) + two module code slots (56 + 52 KiB).** HIGHRAM1 holds a data
   slot per code slot (§ 4.2).
@@ -393,7 +412,11 @@ loader areas [memory_map.md § What the IDB loader occupies]).
   (§ 5.5): the app's arena then grows to 0x03010000-0x0304FFFF = **256 KiB contiguous**, and the system UI redraws
   everything when the app returns. The **band alternative** (296 × 40 × 2 = 23 KiB) frees ~115 KiB for apps
   permanently, at the price of re-rendering per band. **Decided after T2 (2026-11-25): full buffer** (D-006
-  confirmed; full-frame DMA flush ~5 ms at 200 MHz, CPU free meanwhile).
+  confirmed; full-frame DMA flush ~5 ms at 200 MHz, CPU free meanwhile). **Implemented (munix services/display,
+  2026-12-21; emulator-checked, device run T13 pending):** the buffer in the panel's native order (MADCTL 0x00, so
+  flushes run with the scan, display_input.md § Tearing), dirty screen-column ranges flushed as contiguous native
+  rows, at most once per panel period (16.68 ms), the task sleeping during the DMA. ap30emu: at the same 60 fps it
+  leaves ~65 % more CPU than drawing through panel windows.
 * **Code space is the tightest budget** (224 KiB). Relief valve [P]: rarely used services (library scanner, USB mass
   storage mode screen, settings UI, BT pairing UI) are built as **system apps**: same container as apps, shipped in
   the firmware slot, trusted, loaded into the app arena only when needed (§ 4.3).
@@ -402,7 +425,7 @@ loader areas [memory_map.md § What the IDB loader occupies]).
 | Range | Size | Use |
 |---|---|---|
 | **HIGHRAM0** 0x01000000-0x01001FFF | 8 | core-B executive: vector table at offset 0 (core B sees HIGHRAM0 at address 0 [TRM fig 2-1]), scheduler for its two contexts, mailbox, ring code, fault handler |
-| 0x01002000-0x01004FFF | 12 | DSP library (biquad PEQ, preamp, dither / pack, DSD→PCM filter, fades) |
+| 0x01002000-0x01004FFF | 12 | DSP code area: the DSP stages' code, packed (module ABI 1.4, services.md § 10; the EQ stage uses 700 bytes) |
 | 0x01005000-0x01012FFF | 56 | module code slot A |
 | 0x01013000-0x0101FFFF | 52 | module code slot B |
 | **HIGHRAM1** 0x01020000-0x01020FFF | 4 | shared control block (§ 3.3) |
@@ -411,7 +434,9 @@ loader areas [memory_map.md § What the IDB loader occupies]).
 | 0x0102F000-0x0103AFFF | 48 | module data slot B |
 | 0x0103B000-0x0104AFFF | 64 | **input ring** (compressed stream bytes, written by core A's stream service) |
 | 0x0104B000-0x0105AFFF | 64 | **PCM output ring** (read by DMAC1 → I2S1), if DMAC1 streaming from HIGHRAM1 works (T1 DC-5 / T5 AU-A13) |
-| 0x0105B000-0x0105FFFF | 20 | DSP state, EQ coefficients, segment queue, spare |
+| 0x0105B000-0x0105BFFF | 4 | decode scratch: one block of 512 stereo frames, where the stages run in place |
+| 0x0105C000-0x0105FBFF | 15 | DSP data area: the stages' data and bss, packed |
+| 0x0105FC00-0x0105FFFF | 1 | DSP parameter area (`COREB_R_DSP` CONFIG) |
 
 * 64 KiB of PCM = ~185 ms at 44.1 kHz with 32-bit slots, ~370 ms when 16-bit sources are packed two per FIFO word
   (I2S `HWT` [audio.md § I2S controller]), ~42 ms at 192 kHz.
@@ -482,6 +507,32 @@ Layered, each layer cheap:
 6. **Core B without an MPU:** codec modules are trusted code compiled from known sources and fuzzed on the host;
    third-party codec modules are allowed only after the user opts in.
 
+**Implemented (munix M10a, 2026-12-19; passed on the device 2026-12-21):** layers 1-2 and the stack part of
+layer 3. User tasks (`K_TASK_USER`, `k_task_create_user`) run unprivileged with a region; `SVC #0` switches the
+task to privileged thread mode and resumes it in a trampoline that calls the kernel like any function (so syscalls
+block normally), `SVC #1` returns; the context switch keeps each task's privilege. A fault in a user task's own
+code ends that task (`fault_user_hook` ahead of the image's fault handler; the task's stack pointer is not trusted),
+a fault in kernel code still resets. Stack canary: a **64-byte zone** at the bottom of the stack, checked whenever
+the task leaves the CPU (a one-word canary was stepped over by a recursion in the emulator pre-check), and the
+stack pointer itself compared with that zone on every system call (built 2026-12-24: a task that yields when no
+other task is ready never leaves the CPU, and once input stopped waking every 500 µs M10a's recursion ran 36 KB
+into its own task struct; four instructions a call). A stack pointer moved far past the bottom between two calls
+stays undetectable without an MPU. The hardware watchdog is also
+kicked from the watchdog timer while every critical task is on time, so a CPU-bound app (a game, a hang) starving
+the idle task does not reset the device. Details: munix docs/m10a.md.
+
+**Implemented (munix M11a, 2026-12-20; passed on the device 2026-12-21):** layers 3 and 4.
+* Arena canaries = **guard zones** of 64 bytes below and above the app's region (address-dependent pattern),
+  checked with the stack canary whenever the app leaves the CPU; a hit ends the app (GUARD).
+* Instead of a checksum of "the kernel's critical tables", which change all the time: a **seal** (hash of the fixed
+  fields and the address) on every task struct, checked at every switch for both tasks and by the monitor; and the
+  **integrity monitor** (CRC-32 per 4 KiB chunk of the code, read-only data and vector tables), run by a task one
+  priority step above the apps rather than by the idle task, which a CPU-bound app starves. 88 KiB per 477 ms.
+* Kernel state found corrupted → controlled reboot (reason and address kept in PMU-SRAM, DAC muted); the player
+  resumes the track and frame saved twice a second: the music was back 0.72 s after each reboot in the emulator.
+* Not caught: stores into data that changes (kernel variables, buffers); shown by the test. Only an MPU or the
+  interpreted tier (M11b) close it. Details: munix docs/m11a.md.
+
 ---
 
 ## 5. Apps
@@ -505,6 +556,12 @@ pinned register, toolchain quirks, and a GOT for data pointers anyway).
   SHA-256 of the body.
 * Prior art (design ideas only): Flipper Zero's FAP (ELF-based, relocated on the device), Tock's TBF (header +
   binary, MPU-sandboxed), Pebble's app bundles [WEB].
+* **Implemented (munix M10b, 2026-12-20; emulator-checked):** container version 1, a 128-byte header (magic, version,
+  type, ABI, flags, permissions, app version, code / data / bss / stack sizes, entry, relocation count, 32-byte id,
+  16-byte name, SHA-256 of the body) | code image | data image | relocation words (bit 31 word in the data image,
+  bit 30 points into it, low 30 bits the offset), as the core-B modules. ABS32 only confirmed for GCC's default
+  Cortex-M3 output; `-mpure-code` produces MOVW / MOVT and is refused. Resources, the signature block, the
+  minimum-feature list and the heap minimum are not in version 1.
 
 ### 5.2 Loader [P]
 1. Read the header from storage, check the magic, container version, ABI range, hash and fit (sizes vs arena or
@@ -516,6 +573,12 @@ pinned register, toolchain quirks, and a GOT for data pointers anyway).
    its memory domain (MPU or bounds table), start at the entry with `argc/argv`-style launch parameters.
 5. Loader code goal: ≤ 2 KiB [est]. The same loader (minus the task creation) places core-B modules.
 
+**Implemented (munix M10b):** steps 1, 3 and 4 in place: the whole file is read into the arena, checked and laid
+out where it lies (header | code | data | bss over the relocation words | start block | heap | stack); nothing is
+copied. Step 2 waits for permissions that ask (display and input are default-yes). The core-B module loader stays
+separate (different slots, CRC-32). Measured in the emulator at 48 MHz: placing a 1.6 KiB app 11-12 ms, mostly the
+SHA-256 (about 1.65 µs per byte) and zeroing a 160 KiB arena.
+
 ### 5.3 Syscall ABI and versioning [P]
 * `SVC #0` with the syscall number in r12; arguments r0-r3 (further arguments through a pointer to a struct the
   kernel validates); results in r0 (status) and r1. The SVC handler validates everything before it touches anything
@@ -526,6 +589,14 @@ pinned register, toolchain quirks, and a GOT for data pointers anyway).
   through a compatibility table.
 * **`libsys`**: a small static library that wraps the SVCs and gives C prototypes, so apps never hard-code numbers.
   It is the SDK's core, together with the headers, the linker script, `mkapp` and an emulator target (later).
+* **Implemented (munix M10a / M10b):** ABI 1.1 = 1.0's eight calls (ABI, exit, yield, sleep, time in µs, wait,
+  IPC call, log) + `SYS_TIME_MS` (apps link no libgcc, so no 64-bit division). Display and input are service
+  protocols on capability slots 0 and 1 (`munix/app.h`); a service checks request pointers against the caller's
+  region through `k_caller(token)`. Capabilities belong to a task's life, not to its reply-token generation (the
+  first M10a version mixed them up: only an app's first call got through; found in the M10b pre-check).
+* **ABI 1.3 (2026-12-23):** capability badges: the kernel stamps a slot's badge into bits 24-31 of a request's word 0,
+  so one server endpoint can serve several services (services.md § 2). Also the frame-buffer lease, and the service
+  capabilities 2-5 (player, browser, settings, system; `munix/svc_*.h`). Apps built for 1.0-1.2 run unchanged.
 * **Small syscall set** (~25): task (exit, sleep, yield, time), IPC to granted endpoints (call, wait), memory (heap
   grow inside the arena), and thin stubs for the service protocols (file, display, input, audio control, settings).
   Service protocols are versioned per endpoint, so the kernel syscall set stays small and the services can evolve.
@@ -563,6 +634,14 @@ make intent visible (§ 4.6).
   pair Power (its own GPIO) with one ladder key. Proposal: Power + B held 1 s, decided well before the 2 s power-off
   hold and the 8 s hardware reset, which cannot be disabled [display_input.md § Power key; peripherals.md § 1
   Constraints]. Never D-pad Right (the loader key).
+  **Implemented (munix M10b, emulator):** Power + B held 1 s kills the app in front (1001 ms measured); Power must
+  go down first, every key is kept from the app while Power is held; N = 5 s (the oldest unread event's age) turns
+  the status bar red. Passed on the device (M10b R1, 2026-12-21).
+* **Audio is untouched, implemented (munix M10b part 2, emulator):** the player is a service task (priority 16,
+  above the display service and every app) that owns core B and the output; apps never reach it (no `audio.*`
+  capability yet). The card is shared through a block server task, so the app loader's reads queue behind the
+  player's at most one read long. Emulator: a 441 Hz tone recorded unbroken (no irregular period in 53 s) through
+  ten crash tests, app loads, two chord kills and Snake; passed on the device (M10b R1, 2026-12-21).
 * **Display for games:** `display.fullscreen` gives the app the frame buffer (296×240 RGB565, its address in the
   app's memory map) and a `flush(rect)` call that the display driver turns into DMA bursts on DMAC1 request 14,
   asynchronously, with a completion notification. Frame pacing: TE sync if T2 / DI-3 show that TE reaches a SoC
@@ -586,6 +665,16 @@ make intent visible (§ 4.6).
 VM candidates (to evaluate on code size, RAM and speed): a WebAssembly interpreter (e.g. wasm3, MIT), Lua 5.4 (MIT),
 Berry (MIT), MicroPython (MIT) [WEB]. Because the VM is an app in the arena, it costs nothing in the kernel's code
 budget.
+
+**Built (munix M11b, 2026-12-20; passed on the device 2026-12-21):** our own interpreter
+for the integer subset of WebAssembly 1.0, written from the W3C Core Specification (D-016, approved 2026-12-23:
+the interpreted tier's VM; the third-party candidates above are no longer pursued). The VM is a native app (10 KiB code,
+52 KiB bss), embedded in the image as a system app; a `.mapp` of type 2 carries a module, run with the module's own
+permissions. **Isolation by run-time checks, no validator:** every memory, stack, index and signature access is
+checked when it happens, so a module's stores stay in its 64 KiB memory; the M11a limit (a store into kernel data)
+becomes an out-of-bounds trap. The SDK headers built for `__wasm__` give a module the same API as a native app, so
+one source builds for both tiers (Snake). Emulator: ten hostile attempts trapped or refused with the music playing;
+host: 52 results equal to native, 1,500 mutated modules clean under the sanitizers. Details: munix docs/m11b.md.
 
 ---
 
@@ -680,6 +769,84 @@ Sources: audio.md § Echo Mini differences; display_input.md § Echo Mini differ
 
 ---
 
+### 6.5 The UI layer: generic code, the board's shape, the product's configuration (D-028) [P]
+The design system (tokens, colour roles, components, the screen template) is in [ui.md](ui.md).
+MUNIX is built for hardware devices in general, not for one product (D-001). The UI follows the same split as the
+kernel: generic code, data from the board, choices from the product.
+
+| Layer | Holds | Where |
+|---|---|---|
+| **Board** | The panel as a fact: size, pixel format, and its visible shape (rounded corners: `corner_radius` measured, `corner_margin` kept clear; later other shapes such as a notch or a round panel). The build turns the shape into the hidden span of every row (`BOARD_DISPLAY_INSET_*`). | `boards/<board>/board.toml` |
+| **UI core** | Generic layout and drawing. It asks for the visible columns of a band of rows (`span(y0, y1)`) and never names a product. It provides bars, lists, text, progress and cover widgets, text fitting with an ellipsis, the themes (palette, accent), the row sizes (D-026) and the two font styles (D-027). | `ui/core` |
+| **Screens** | One component per screen: main menu, folders, Now playing (both layouts), settings. They are built from the core's widgets. | `ui/screens/*` |
+| **Product** | Which screens, which theme defaults, the metrics (bar heights, row sizes, cover sizes, text sizes), and any product-specific screen, module or app as its own component. | the product manifest and its UI options (generated into C tables by `tools/gen.py`) |
+
+**Rules:**
+* Nothing in `ui/` names a board or a product. A product-specific variant (a screen, a theme, an app) is a separate
+  component that the product manifest chooses.
+* Layout follows the panel's shape:
+  * content stays inside the visible span of its own rows;
+  * a list keeps one text column across its rows (the column of its deepest inset), while row highlights may taper
+    into the corner;
+  * text that doesn't fit is cut with an ellipsis;
+  * bar titles are centred between the bar's side elements.
+* Metrics and colours are configuration, not code: a product changes them in its manifest, and a user changes the
+  exposed ones in Settings (D-025, D-026, D-027).
+* **Review:** host-rendered drafts apply the same span function as the build (`tools/gen.py display_insets`).
+  ap30emu's window shows the glass mask and the 62 px circle over a running image (F2 / F3, `--mask` / `--lines`); its
+  headless frame dumps are the raw panel.
+
+On the AP30 (radius 60 px, margin 2): row 0 loses 62 px at each end, row 9 loses 30, row 30 loses 9, and row 62 onwards
+is full width (display_input.md DI-14).
+
+### 6.6 Services, apps and optional modules (D-031, D-032, D-033) [P]
+MUNIX ships nothing a user didn't choose. It is built from three kinds of parts:
+
+| Part | What it is | Examples | How it is chosen |
+|---|---|---|---|
+| **Base** | The kernel, the drivers and the core services, each behind a versioned service interface | storage (block server, file systems), player engine, settings, power, input, display, USB, the folder browser's data | every image of a board |
+| **Apps** | Unprivileged programs on the app ABI (§ 5). They reach services only through system calls and IPC, each behind a capability. | the UI (D-031), games, an e-book reader, a library view | bundled by a preset or installed from the card |
+| **Core-B modules** | Codecs and DSP stages loaded into core B through the module ABI (§ 3) | WAV, FLAC, MP3, DSD; EQ, crossfeed, ReplayGain (D-032) | bundled by a preset or installed; the player runs only those present |
+
+**Rules:**
+* **No reaching inside.** An app uses a service only through its interface, never through its internals or symbols, so
+  another UI app can do everything the bundled one does. A service interface is append-only, like the system calls
+  (§ 5.3).
+* **Cost per call (D-030).** An IPC round trip is about 30 us at 48 MHz (M2), a few microseconds at 200 MHz. A UI
+  calls per action, not per frame:
+  * frequently read state (the play position, the track, levels) comes from a read-only status page the service
+    updates, polled without a call;
+  * drawing goes straight into the frame buffer under the frame-buffer lease (§ 5.4 `display.fullscreen`;
+    specified, built with app ABI 1.3: services.md § 3). Until then apps draw only through the window calls.
+* **The toolkit is MIT (D-034).** The drawing toolkit, the screens and the generated fonts and themes are part of the
+  app SDK, so another UI app can reuse them under any licence.
+* **Optional means absent.** Without the EQ module there is no EQ code on core B and no EQ RAM. A UI shows the EQ
+  only when the player reports the module.
+* **Presets and a configurator (D-033).** Presets such as "AP30 player" bundle a set of apps and modules on the base.
+  Later a tool lets a user choose by needs, and computes live from the component manifests and the build's memory
+  report whether the result fits: flash, RAM, image size.
+
+The interfaces themselves: **services.md** (app ABI 1.3, module ABI 1.4).
+
+**Order of work:**
+1. Service interfaces for the player (commands, the DSP chain, a status page), settings, browser data, power and USB,
+   with app capabilities.
+2. The EQ out of the core-B executive into a DSP module, with a DSP-stage slot in the module ABI.
+3. The UI (ui/core, ui/screens, ui/shell) built as the default UI app against those interfaces.
+4. The "AP30 player" preset: the base, the UI app, the codec modules and the EQ module.
+5. The configurator.
+
+The integrated alpha image (gate A-2) is step 4. **Steps 1-3 built (munix, 2026-12-23 / 24: services.md), step 4
+phase 1 built (2026-12-24, `products/ap30-player`) [emulator]:** the base with the UI app and the four codec modules from the slot's
+resource store (the modules read on demand into core B's code slots: the base's code 56 KB smaller), the EQ stage (the stored setting applied at boot and on change) and the power manager
+(screen off by Power and timeout, pocket control, panel sleep and 50 MHz while off; the app draws nothing and its
+flushes are held). **Phase 2 (same day):** USB storage mode, read-only, with the music playing on, and the vendor
+reboot into loader mode (gate item 5) [emulator]. Still to come for A-2: the journaled settings store on the
+internal flash (after M12b). Resume at boot is built (the folder found again by its path from the root, up to 8
+levels; through resets now, power-offs with the flash store), card swaps at any time (the card identified
+again inside its block server's task; the browser, the player and USB follow it), and cover art (phase 3: the UI app decodes the playing track's embedded JPEG itself from bytes the
+browser server hands out, services.md § 6).
+
 ## 7. The audio engine (gapless)
 
 ### 7.1 Pipeline [P]
@@ -769,6 +936,20 @@ keep 44.1 ↔ 48 kHz changes gapless at the cost of bit-perfection), off by defa
   at 192 kHz / 24-bit for lack of core-A budget [audio.md].
 * Cost estimate: ~25-30 cycles per biquad per channel per sample [est] → 10 bands stereo ≈ 26 M cycles/s at 44.1 kHz,
   ≈ 115 M cycles/s at 192 kHz. That fits next to a FLAC decode at 300-450 MHz; T6 confirms (PL-5).
+* **Implemented (munix M12a, 2026-12-20; emulator-checked, device run pending):** preamp + up to 10 biquads per
+  channel on core B (Q3.28, 64-bit accumulation, saturation; off = bit-perfect), coefficients computed on core A in
+  fixed point from the Audio EQ Cookbook (W3C Note) and sent with `COREB_R_EQ` (executive protocol 2.2) at every
+  rate change. **Since 2026-12-24 a DSP stage** (D-032, services.md § 10): its own core-B module (`PEQB`) and core-A
+  half (`services/eq`), sent with `COREB_R_DSP` (protocol 3.0); bit-identical output, 22 % of core B instead of 25 %
+  for five bands at 44.1 kHz [emulator]. **Measured cost [emulator]: ~48 cycles per biquad, channel and sample** (five long multiply-
+  accumulates of 4-7 cycles each on the M3), so 10 bands at 44.1 kHz take 42 % of core B at 100 MHz, not ~13 %; with
+  a 320 kbit/s MP3 (56-66 %) the ring ran dry. The player therefore budgets 25 % of core B for the EQ (5 bands at
+  44.1 / 48 kHz, 2 at 96 kHz, 1 at 192 kHz; the smallest gains are left out); the budget waits on T10's device
+  timings and a project decision (munix docs/m12a.md, "Open"). The recorded tone in the emulator matched the computed
+  responses to 0.001-0.035 dB. **MP3 speed work (2026-12-20) [emulator]:** the hardest 320 kbit/s file went from 77 %
+  to 37 % of core B (synthesis window with register sums and shared loads, word-wide bit reader, single-rounding
+  IMDCT rotations, per-band requantisation); a trial build with all ten bands and that file ran at 87 % without an
+  underrun.
 * **Volume in the DAC** (CS43198 `PCM_VOLUME`, 0.5 dB steps [audio.md § CS43198]): the digital path stays
   bit-perfect at 0 dB EQ. The DSP preamp only provides headroom when EQ boosts. A volume limiter (R-IN-10) applies
   where wheel steps become volume.
@@ -780,7 +961,7 @@ keep 44.1 ↔ 48 kHz changes gapless at the cost of bit-perfection), off by defa
 ### 7.5 DSD [P]
 | Mode | How | Limits | Proposal |
 |---|---|---|---|
-| **PCM conversion** on core B | DSD → PCM low-pass + decimation (dsd2pcm-style) | CPU; not bit-perfect | default; better than stock's fixed 44.1 kHz [AP30]: DSD64 → 88.2 kHz, DSD128/256 → 176.4 kHz PCM if the rate works (AU-A10) |
+| **PCM conversion** on core B | DSD → PCM low-pass + decimation | CPU; not bit-perfect | default; better than stock's fixed 44.1 kHz [AP30]: every DSD rate → **88.2 kHz** (96 kHz for the 48 kHz family), because 176.4 kHz runs 0.68 % fast on the AP30 [measured, audio.md]. **Built 2026-12-22** (munix `coreb/modules/dsd`, design review A5): DSF + DSDIFF (raw DSD, not DST), own Kaiser-window filters, 110 dB, flat to 20 kHz within 0.0001 dB, nothing aliased into 0-20 kHz (20-44.1 kHz left ultrasonic, as native DSD playback behind a ~50 kHz filter); a byte-table FIR decimating by 16 (one lookup per 8 taps, no multiplies), then one half-band (DSD64) or two (DSD128). Cost [EMU]: DSD64 80 % of core B at 100 MHz, 70 % at 200; DSD128 does not keep up (memory-bound in the emulator's model); DSD256 refused. The EQ is off while DSD is decoded (as stock). Device figures: M12a A5 |
 | **DoP** (DSD over PCM) | 24-bit frames with DoP markers at 176.4 kHz for DSD64; the CS43198 detects DoP [DS audio.md] | SoC I2S max 192 kHz → **DSD64 only**; needs an exact 176.4 kHz clock (EM measured −0.28 % with the stock setting [EM audio.md]) | optional `dsd-dop` component after T5 verifies 176.4 kHz |
 | Native DSD | CS43198 has DSD input modes, but the SoC has no DSD interface [audio.md § Rates and formats] | needs hardware the SoC lacks | out of scope |
 
@@ -798,10 +979,10 @@ Two components, chosen per product:
   Planned after the player works.
 
 ### 7.7 Codec modules (licence-relevant, D-003) [P]
-Candidates per format (audio.md § FOSS decoder options): FLAC (dr_flac public domain / MIT-0, or libFLAC BSD-3), WAV /
-AIFF (own parser or dr_wav), MP3 (minimp3 CC0 or dr_mp3; libmad GPL-2+), Vorbis (Tremor BSD-3), Opus (libopus BSD-3),
-ALAC (Apple, Apache-2.0), APE (FFmpeg LGPL-2.1+ or Monkey's Audio SDK [?]), AAC (D-013: libxaac, Apache-2.0,
-customised and optimised for the core-B slot as an interim module; faad2 GPL as fallback; our own AAC-LC decoder later), WavPack (BSD-3), DSD (own conversion or dsd2pcm). Each is a separate module with its own
+Candidates per format (audio.md § FOSS decoder options): FLAC (**our own decoder, D-014**; was dr_flac / libFLAC), WAV /
+AIFF (own parser or dr_wav), MP3 (**our own decoder, D-015**; was minimp3 / dr_mp3 / libmad), Vorbis (Tremor BSD-3), Opus (libopus BSD-3),
+ALAC (Apple, Apache-2.0), APE (FFmpeg LGPL-2.1+ or Monkey's Audio SDK [?]), AAC (**our own decoder, D-021**, AAC-LC first;
+was D-013: libxaac as an interim module, faad2 as fallback), WavPack (BSD-3), DSD (own conversion or dsd2pcm). Each is a separate module with its own
 licence id. That is the licence boundary (§ 8.4).
 
 ---
@@ -818,6 +999,17 @@ licence id. That is the licence boundary (§ 8.4).
   strings, the core-B executive image, codec modules, system apps. The kernel reads it from the **booted slot**
   (`PMU_SYS_REG3` low half: 0x18DF = FW1, 0x18CF = FW2 [platform.md § Boot handoff]). Stock always reads FW1, which
   breaks its own FW2 fallback [storage.md § Brick rules 3].
+* **Built (munix, 2026-12-24) [emulator]:** `tools/mkimage.py --res NAME=FILE` (an image lists them as `[[resource]]`:
+  a built app or module). The store follows stage3 at a sector boundary, before the header copy:
+  * a 32-byte head (magic `MRES`, version 1, count, size);
+  * 32-byte entries (name[16], offset, size, CRC-32), so no entry straddles a sector;
+  * the blobs, each on a sector boundary, so a blob is read straight into its destination.
+
+  The header names the store in its `unk` group's entry 1 (entry 0 stays (0, 0) as in stock images); the loader is
+  not known to read that group. The reader (`services/res`) checks no blob's bytes: the consumer does (an app's
+  SHA-256, a module's CRC-32). First user: T23's UI app (26 KB). Reading it from the internal flash costs 0.6 ms
+  [emulator]; the base's code is 25 KB smaller. Device check pending: that the loader boots an image with the second
+  `unk` entry, in T23.
 * No stock artwork, fonts or strings in our image.
 
 ### 8.2 Coexisting with recovery [P]
@@ -880,7 +1072,7 @@ fix it.
 | No touch (7), no Wi-Fi / streaming (7), plastic build (6), ports (3, desire 2) | **HW** | — |
 | E-book on a small screen (5), TXT only (2); EPUB / PDF (1) | apps | app runtime + anti-aliased fonts; e-book as a third-party or system app |
 | **No gapless (5, desire 1)** | software | § 7 |
-| Cover art slow / failing (5); browse by covers (1) | software | thumbnails generated at scan time and stored in the library; async decode in the UI service with scratch in a loader area (§ 4.1) |
+| Cover art slow / failing (5); browse by covers (1) | software | thumbnails generated at scan time and stored in the library; async decode in the UI service with scratch in a loader area (§ 4.1). **Built 2026-12-22 (munix services/image, T16):** a streaming JPEG decoder (sequential; DCT-domain scaling to the box, so a 1400 px cover needs a 3 KiB work buffer and no full-size buffer) and the cover's byte range from the tag readers (APIC, FLAC PICTURE); [EMU] 80-490 ms per cover at 200 MHz; progressive JPEG and thumbnails in the library still to do |
 | Slow library scan (5), rescans unprompted (2) | software | incremental background scan (system app at low priority, library usable meanwhile); journaled settings store, so an unclean shutdown doesn't force a rebuild (stock rebuilds on any unclean stop [storage.md § Media library]) |
 | Menu / UI polish (5), slow UI (4); faster UI (2) | software | full frame buffer + asynchronous DMA flush (stock flushes synchronously and sleeps in WFI [display_input.md]), dirty rectangles, clock requests per activity |
 | Games on the small screen (4), games unresponsive (2); more games (1) | partly HW | key remap, fullscreen lease, native app tier, SDK |
@@ -896,7 +1088,7 @@ fix it.
 | Volume limiter (1), accidental wheel turns (1), wheel scroll (1 + 1), wake from any key (1) | software | input service (R-IN-4, -5, -8, -10) |
 | Auto-off max too short (1, desire 1) | software | power service setting |
 | Phone remote app (1) | unknown HW | depends on JieLi data channels (BT-3) |
-| favourites lost after a card swap | software | favourites keyed by volume id + path (hash), loaded per volume (storage.md `cfgstore`) |
+| favourites lost after a card swap | software | favourites keyed by volume id + path (hash), loaded per volume (storage.md `cfgstore`). **The swap itself, built 2026-12-22** (munix services/player, design review S3): playback held at its place when the card goes, no file marked bad; when it is back, remount, rescan and the same file resumes at the same frame [EMU] |
 | play/pause on a reachable key | software | per-context key remap table (R-IN-1, R-IN-2) |
 
 ---
@@ -941,14 +1133,33 @@ by a Rockusb `wl` write into FW1, official image in FW2, test_images.md § 4).
 | **M5** | **T3 input + power** | ADC, ladder, wheel edges, power key, input service with an event queue, battery, VBUS | live input monitor; wheel loses no steps on a fast spin; power-off and charge screen work. **Passed 2026-11-29 (M5 R1/R2, M5b R1)** |
 | **M6** | **T4 storage (read-only)** | sdmmc driver (PIO, then DMA), partition map with the write guard, FAT32 + exFAT read, extent cache | file list of the microSD and the user volume on screen; throughput table (ST-3). **Passed 2026-11-30 (M6a R1, M6b R1)**: map + write guard, FAT32 / exFAT listings, file CRC = PC, DMA 19.8 / 18.9 MB/s (munix [docs/m6a.md](https://github.com/ensui-dev/munix/blob/main/docs/m6a.md), [docs/m6b.md](https://github.com/ensui-dev/munix/blob/main/docs/m6b.md)); the extent list per file (`fs_extents`) is in, a cache over it comes with the stream service (M8) |
 | **M7** | **T5 audio out** | ACODEC PLL, I2S1, DMAC1 LLP ring, CS43198 driver, audio-engine skeleton | sines at 44.1 / 48 / 96 / 192 kHz, 10-minute click-free ring run, re-clock time measured. **In progress 2026-11-30:** M7a (DAC over I2C, power lines) and M7b R1 (sound at six rates, rates exact except 176.4 k +0.68 %, re-clock 137-146 ms, line roles) passed. **M7c R1 (2026-12-06):** 10-minute ring run at 48 kHz clean (no underrun, ring stop or DAC ASP bit) and the power-down / power-up passed twice (PDN_DONE, DAC NAK after GPIO2_2 = 0, plays again); the DMA-position rate reading spreads to +-120 ppm in M7c's busier loop (method, not clock). The ACODEC mic probe was inconclusive (audio.md § Internal ACODEC). M7 audio out is done; the 30-minute AU-A4 run stays open |
-| **M8** | First playback | stream service → input ring; core-B executive with a WAV and a FLAC module; play a folder | WAV / FLAC from microSD play continuously; skip / pause / seek work; a corrupted file only skips |
-| **M9** | **Gapless** | boundary records, segment queue, `reset_stream`, T_lead prefetch, re-clock path; MP3 module with LAME / iTunSMPB trim | a split continuous sine (WAV, FLAC, MP3) recorded across track boundaries: sample-exact (no gap, no click) for same-rate tracks; rate changes < 30 ms and click-free |
-| **M10** | App runtime v0 | container + `mkapp`, loader / relocator, SVC ABI 1.0, `libsys`, capability table, fullscreen lease, kill chord | a "hello" app and a small game run from microSD; a crash-test app (null write, infinite loop, stack overflow) is stopped while the music keeps playing |
-| **M11** | Protection | MPU domains (if R1 is retired positively), or the § 4.6 fallback + a VM-tier proof of concept | the crash-test app can't corrupt kernel data (MPU), or corruption is detected and recovered (fallback) |
-| **M12** | Player product | library (incremental scan as a system app, tag-based sorting, favourites by path), player UI, settings store (journaled), FAT32 writes, PEQ on core B, screen-off policy, key remap | daily use for a week without a reboot; an unclean power cut doesn't force a library rebuild; favourites survive a card swap (F-001) |
-| **M13** | Update + USB | USB mass storage with the vendor reboot commands, our updater (FW2 = previous good, header-last writes, trial boot, rollback), stock-image escape hatch | update, interrupted update (power cut), failed trial → rollback, and a return to the official firmware, all on the device |
+| **M8** | First playback (**built 2026-12-19, device runs pending:** M8a WAV on core A; M8b the two-core engine with a WAV module, our own FLAC decoder (D-014), bit-exact on the host against the reference encoder, and our own MP3 decoder (D-015), within the full-accuracy limits on the host, emulator-checked with core B at 100 MHz) | stream service → input ring; core-B executive with WAV, FLAC and MP3 modules; play a folder | WAV / FLAC / MP3 from microSD play continuously; skip / pause / seek work; a corrupted file only skips |
+| **M9** | **Gapless** (**built 2026-12-19, device run pending:** the M8b image is the test image; iTunSMPB added; every codec module fuzzed (libFuzzer + ASan / UBSan) and built with `-fwrapv`; munix docs/m9.md) | boundary records, segment queue, `reset_stream`, T_lead prefetch, re-clock path; MP3 module with LAME / iTunSMPB trim | a split continuous sine (WAV, FLAC, MP3) recorded across track boundaries: sample-exact (no gap, no click) for same-rate tracks; rate changes < 30 ms and click-free (the DAC's PDN_DONE and 12 ms power-up set the floor: audio.md § Gapless 6; M8b measures the phases) |
+| **M10** | App runtime v0 (**M10a built 2026-12-19, passed on the device 2026-12-21:** user tasks, SVC entry, app ABI 1.0 with 8 syscalls, capability table, fault / stack / hang containment. **M10b built 2026-12-20, passed on the device 2026-12-21:** `.mapp` container + `mkapp`, in-place loader with SHA-256 from the microSD, app ABI 1.1, display and input services, kill chord, hello / crash test / Snake, all while the player service (the M8b engine as a task) plays; the success criterion met in the emulator: the recorded tone unbroken through ten crash tests, app loads, chord kills and a game) | container + `mkapp`, loader / relocator, SVC ABI 1.0, `libsys`, capability table, fullscreen lease, kill chord | a "hello" app and a small game run from microSD; a crash-test app (null write, infinite loop, stack overflow) is stopped while the music keeps playing |
+| **M11** | Protection (**built 2026-12-20, both passed on the device 2026-12-21:** M11a the § 4.6 fallback: guard zones, task seals, integrity monitor, controlled reboot with the music resumed; M11b the VM tier: our own WebAssembly interpreter (integer subset, run-time checks; D-016), hostile modules trapped while the music plays) | MPU domains (if R1 is retired positively), or the § 4.6 fallback + a VM-tier proof of concept | the crash-test app can't corrupt kernel data (MPU), or corruption is detected and recovered (fallback) |
+| **M12** | Player product (**M12a built 2026-12-20, device run pending:** the PEQ on core B with a time budget, tag readers in the player's scan; **M12b built 2026-12-23, device run pending:** the settings store (a ring of checksummed slots in MUNIX's own area, the last 1 MiB of part 1) and the first write path (D-017 stage 1, through the write guard; storage.md § Writes and the settings store); the library index and FAT32 writes come with the beta) | library (incremental scan as a system app, tag-based sorting, favourites by path), player UI, settings store (journaled), FAT32 writes, PEQ on core B, screen-off policy, key remap | daily use for a week without a reboot; an unclean power cut doesn't force a library rebuild; favourites survive a card swap (F-001) |
+| **M13** | Update + USB (**M13a built 2026-12-20, device run pending:** our own USB OTG device driver from peripherals.md § 2.7 and read-only mass storage, the internal user volume and the microSD as two LUNs, every write refused with DATA PROTECT, the loader-reboot vendor command; emulator: enumeration and the mass-storage probe of the built-in PC, 150 random reads equal to the images over USB/IP, every Bulk-Only error case; writes and the updater wait for the storage-write decision) | USB mass storage with the vendor reboot commands, our updater (FW2 = previous good, header-last writes, trial boot, rollback), stock-image escape hatch | update, interrupted update (power cut), failed trial → rollback, and a return to the official firmware, all on the device |
 | **M14** | Echo Mini BSP | `panel-st7789`, `cs43131` dual mono, keymap, `usb-uac` | the same product manifest with the Echo Mini BSP boots and plays gapless (once an Echo Mini is available) |
 | later | | `usb-uac` on the AP30, DoP DSD64, game sound mixing, USB host + app loading from USB storage (D-002), low-power suspend (T7), BT link driver | each with its own test image |
+
+### 11.1 Release stages (added 2026-12-22)
+The milestones above are engineering steps. Releases are counted separately. The status of each gate, and the decisions
+it waits for, are tracked in munix `docs/releases.md`.
+
+Two things are versioned on their own:
+* **The kernel**: everything apps and codec modules are built against, and the drivers behind it. This means the app ABI
+  (§ 5), the core-B module ABI (§ 3), the system call numbers, the `.mapp` and `.mmod` containers, the image format and
+  the updater (§ 8.3).
+* **The player**: the product that runs on the kernel (UI, library, settings).
+
+The kernel can reach v1 before the player does.
+
+| Stage | What it is | Gates (all on the device unless marked) |
+|---|---|---|
+| **Alpha** | A player you can use that keeps its settings (D-018) but has no library index yet. For the developer and a few people who know the recovery path (D-019). | 1. Device runs passed: M8a, M8b, M12a, M13a, T14, T15, plus M3b R2 (the DMA priority fix). 2. One integrated image: player service, power manager, USB mass storage (read-only), EQ, cover art, battery monitor. 3. A minimal player UI: folder and file browser, now-playing screen, volume, play / pause / skip / seek. 4. A 2-hour mixed-use soak without a reboot or an underrun. 5. The vendor reboot reaches loader mode, so an alpha can always be left without the button combination. 6. The journaled settings store (D-017 stage 1). 7. A tagged release with published hashes and an install / recovery guide. |
+| **Beta** | Daily-driver complete: M12 and M13 done. For testers beyond the developer. | 1. Storage writes (D-017): FAT32 writes, the library index, favourites by path, then USB writes from the computer. 2. Our updater: FW2 = previous good, header-last writes, trial boot, rollback (D-010), and the return to the official firmware. 3. M12's criteria: a week of daily use without a reboot; an unclean power cut does not force a library rebuild; favourites survive a card swap (F-001). 4. The format decisions settled (DSD128, EQ band budget). 5. A released USB identity from pid.codes (D-020), in place of the test PID. |
+| **Kernel v1** | The kernel's interfaces frozen: after v1, anything built for 1.x keeps working (append-only, as § 5 already requires for system calls). | 1. A beta in use long enough to show what the ABIs miss, then the freeze: app ABI, module ABI, containers, settings and library on-disk formats. 2. The updater proven repeatedly: interrupted updates (power cut at random points, dozens of runs), failed trial boots rolling back, the return to the official firmware. 3. Robustness: multi-day soaks, power cuts during writes, a real battery rundown (thresholds now use stock's figures), fuzzing of everything that parses card data (FAT32 / exFAT, tag readers, JPEG; the codec modules are fuzzed already). 4. More than one AP30 unit (flash, panel and DAC can differ between batches). 5. Every design-review experiment answered on the device; no release-blocking item in the bug list. 6. Reproducible release images with published hashes, and recovery documentation for users. |
+| **Player v1** | Kernel v1, plus a finished player. | The player UI and library finished; our own AAC decoder (D-021); Bluetooth (powering and switching the JieLi chip) and the USB DAC hand-over to the Realtek chip (D-022); non-ASCII text from font files on the card or the user volume, the image keeping ASCII only (D-023). |
 
 ---
 

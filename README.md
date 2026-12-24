@@ -14,8 +14,9 @@ written from, and how each milestone was tested on a real device.
   device pages mention it because it is what the test AP30 runs between MUNIX test runs (the FW1 image restored
   after each one).
 * Other AP30 projects: [ap30.ensui.dev, community projects](https://ap30.ensui.dev/related/community_projects).
-* **Status:** a developer project. Kernel, core B, display, input, storage (read-only) and audio output have passed
-  on an AP30; first playback (M8) is in progress. There is no music player for end users yet.
+* **Status:** a developer project. Kernel, core B, display, input, storage (read-only), audio output, apps from the
+  microSD card and crash containment have passed on an AP30. Playback (M8, M9) and the integrated player image are built
+  and checked in the emulator, and wait for their device runs. There is no music player for end users yet.
 
 **Before you flash anything:** MUNIX test images replace the AP30's firmware in its FW1 slot. Have a working recovery
 path first ([AP30 recovery guide](https://ap30.ensui.dev/guides/recovery)). The software comes with no warranty; you
@@ -42,6 +43,8 @@ specs/
   display_input.md     VOP, panel, backlight, keys, volume wheel
   storage.md           SD/MMC hosts, internal SD NAND and microSD, partitions, FAT32 / exFAT
   audio.md             audio clocks, I2S, DMA ring, CS43198 DAC, internal ACODEC
+  services.md          service interfaces for apps, the UI as an app, DSP modules on core B
+  ui.md                the UI design system: tokens, themes, components, screens, partial redraws
   test_images.md       the test-image plan: what each image proves on the device
 milestones/            copied from the munix repo's docs/ (tools/sync_munix.py)
   README.md            index of the milestone pages

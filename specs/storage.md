@@ -106,6 +106,24 @@ interrupts per 512-byte sector.
   0x20000-0x84000, USER 0x84000-0xF0000); user area = MBR with P1 type 0x0B at +64 (physical 0x84040), FAT32 with
   512-byte clusters (435 456 clusters); a microSD exFAT volume (256 KiB clusters) mounted and listed; a file read
   through its cluster runs had the same CRC32 as on the PC [measured].
+* **Read rate by DMA burst and read size (munix T11, 2026-12-21)** [measured], KiB/s, best of 3 × 4 MiB, burst 4 / 8 / 16
+  words gave the same rate within 0.5 % in every row, so only the read size matters:
+
+  | Sectors per CMD18 | 8 | 32 | 128 | 256 | 256, CPU spinning instead of sleeping |
+  |---|---|---|---|---|---|
+  | internal | 8 000 | 16 000 | 18 287 | 19 350 | 19 696 |
+  | microSD (Kingston Canvas Select Plus 512 GB, A1) | 4 007 | 11 160 | 17 289 | 19 717 | 19 940 |
+
+  Per command the card costs about 1 ms extra (8 sectors take 1.0 ms), the internal device 0.5 ms; its 8- / 32- /
+  128-sector reads come out as exactly 0.5 / 1.0 / 3.5 ms, but that roundness is T11's own 200 µs sleep steps landing
+  on the scheduler, not the NAND's page timing (ap30emu reproduces the same cells with a plain 100 µs access + 3 µs a
+  sector model, 2026-12-22; this line earlier read them as page timing [inferred], wrongly). The burst field is free
+  to keep at the stock 16; a task sleeping in 200 µs steps during the DMA costs 1-2 % of the rate.
+  Consequence for MUNIX [design]: a single-sector read costs nearly as much as an 8-sector one, so the file system
+  reads the FAT 8 sectors at a time (munix storage.fat_window): a FAT32 chain walk of a 35 MB file drops from ~70 card
+  commands (~44 ms on this card) to ~9. The same for directories (8 sectors at a time, storage.dir_window) and for the
+  player's tag reads (16-sector groups, ID3v1 only as a fallback): a 64-file folder scan in ap30emu drops from 320
+  reads / 303 ms to 128 / 152 ms [EMU].
 
 ## [board: AP30]
 
@@ -129,7 +147,8 @@ marking stays the only vendor hint). SCR 02A50000 00000000: SD_SPEC 2, 1- and 4-
 switch to High Speed are both accepted [measured]. A FOSS kernel must therefore handle byte addressing (CCS = 0)
 and still auto-detect, because the board has an eMMC footprint and another production run might fit it.
 * **The loader's host state** at image entry [measured]: CTRL 0x10 (global IRQ enable), CTYPE 0 (1-bit), CLKDIV 0,
-  CLKENA 0x10001 (low-power clock gating on), FIFOTH 0x300F0010 (the stock value), PWREN 1, TMOUT 0xFFFFFF40; CRU
+  CLKENA 0x10001 (low-power clock gating on), FIFOTH 0x300F0010 (the stock value; munix T11 measured bursts of 4 / 8 /
+  16 words on the device: no difference, see the read-rate table above), PWREN 1, TMOUT 0xFFFFFF40; CRU
   CLKSEL7 0x8007: EMMC from the 24 MHz crystal, divider 1: **the loader reads the internal card at 24 MHz, 1-bit**.
 * `PWREN` = 1 is card power on: the stock driver writes 1 to switch a card on and 0 to switch it off
   [AP30].
@@ -296,6 +315,11 @@ The computed part 2 start (0x82000) and size (442 368 sectors) match the measure
   with those costs [est]; cover-art-heavy libraries being slower (one review) points at tag parsing, not the
   directory walk [?].
 * **Title vs file name:** which record field the song lists sort and display is not traced yet [?] (open question).
+* **MUNIX (M12a part 2, 2026-12-20; emulator-checked):** tag readers of our own (ID3v2.2-2.4 with every text
+  encoding, ID3v1, FLAC Vorbis comments, WAV RIFF INFO / "id3 " chunk), skipping pictures unread and reading at most
+  64 KiB per file; the player reads tags while it scans a folder: 4 tagged files in 2 ms with 8 sector reads in the
+  emulator, against the 8-120 ms per file estimated above for the stock scan. No library index yet: it needs a place
+  to persist it (flash or a file on the card), i.e. writes (munix docs/m12a.md).
 
 ### Playback I/O path (stock) [AP30 + EM]
 1. Core B (codec module) asks core A for data with a mailbox channel-2 message: read 0x6b {buffer address in core-B
@@ -344,7 +368,134 @@ The computed part 2 start (0x82000) and size (442 368 sectors) match the measure
   the next file's head, priority above UI I/O. Core-B file requests (or a shared ring, see [dualcore.md](dualcore.md))
   are served from the ring, not by synchronous card I/O.
 * `cfgstore`: small records in part 1 (settings, favourites by path hash + location, bookmarks), written with a
-  journal/two-copy scheme and never during a track transition.
+  journal/two-copy scheme and never during a track transition. **Built (munix services/cfgstore, 2026-12-23):** see
+  § Writes and the settings store.
+
+## Writes and the settings store (MUNIX, decision D-017 stage 1)
+**Where.** MUNIX keeps its own data in the **last 1 MiB of part 1** (physical 0x83800-0x83FFF on the AP30;
+part-1 sectors 0x63800-0x63FFF), not in a file on the user volume:
+* no FAT32 write code is needed for the alpha, and a power cut can never damage the user's volume;
+* the data can't be deleted or damaged from the computer over USB, and it survives a reformat of the user volume;
+* the stock layout is kept, so returning to the official firmware (D-010) loses nothing.
+
+Stock's own part-1 data ends far below this area. Its settings, bookmarks and favourites are in blocks 0-3; the library
+starts at 0x1400; its sort tables are at bytes 0xA600000 / 0xA800000. In one unit's factory backup (light use)
+part 1 holds data up to byte 0x0B9C0000, and the last run (0x0A9C0000-0x0B9C0000, 16 MiB) looks like the stale older
+layout's user volume (§ Partition and flash map). Bytes 0x0B9C0000-0x0C800000 were empty [AP30, backup
+2026-11-17].
+
+**Confirmed in ap30emu (2026-12-23, write logs on a fresh flash):** the setup was a first boot, a settings save, a
+library build of 5,000 tagged tracks (250 artists × 4 albums × 5 tracks) and three favourites. Stock V1.8.3 and V1.7.8
+write exactly the same part-1 runs:
+
+| Part-1 sectors | What | Size |
+|---|---|---|
+| 0x00000-0x0000F | settings | every boot and every save |
+| 0x00400-0x0040F | e-book bookmarks (3 slots) | each bookmark save, 4 times |
+| 0x00800-0x0080F | | first boot |
+| 0x00C00-0x00C0F | | each build and each favourite |
+| 0x01400-0x0621F | | 4 per track |
+| 0x11400-0x12787 | | 1 per track |
+| 0x41400-0x414C7 | | grows with the track count |
+| 0x43400-0x4341F | | |
+| 0x53400-0x5376F | the sort tables | fixed size |
+| 0x54400-0x5441F | | grows slowly |
+
+The highest is part-1 0x5441F (byte 0xA883FFF); nothing at all is written from 0x5CE00 up. (The bookmark row comes
+from a later ap30emu run of V1.8.3's e-book reader, 2026-12-23.) Stock caps its library at
+7,168 songs (§ Media library). Extending the per-track runs linearly to that cap ends near part-1 0x13000, far below
+MUNIX's 0x63800. Aerogel image D reads and writes no internal sector at all: its data goes to the microSD.
+
+**Area layout (1 MiB = 2048 sectors).**
+| Area sectors | Content |
+|---|---|
+| 0-63 | settings ring: 32 slots of 2 sectors |
+| 64-2047 | reserved for MUNIX (favourites, bookmarks, the library index: beta) |
+
+**Slot format** (little-endian):
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `MXST` |
+| 4 | 2 | format version (1) |
+| 6 | 2 | image length in bytes (at most 1008 with 2-sector slots) |
+| 8 | 4 | sequence number, 1 upwards |
+| 12 | 4 | CRC-32 (IEEE, reflected) over bytes 0-11 and the image |
+| 16 | n | image: entries {u16 key, u16 length, bytes}; key 0 is invalid |
+
+The rest of the slot is zero.
+
+**Rules:**
+* **Commit:** the whole image goes into the next slot with sequence + 1. It is then read back and compared. A slot
+  that reads back wrong is skipped; up to 3 tries are made.
+* **Last good slot:** the slot holding the last good image is never a write target. A power cut during a commit
+  therefore loses at most that commit.
+* **Open:** every slot is read (64 sectors, 32 KiB), and the valid slot with the highest sequence wins. A sequence is
+  valid when its magic, length, CRC and entries are all well formed.
+* **Keys:** keys this firmware doesn't know are kept and written back unchanged, so settings survive a round trip
+  through an older firmware.
+* **Newer format:** a slot whose version is higher than this firmware's makes the store read-only, with defaults in
+  RAM, instead of being overwritten.
+* **Unreadable slot:** a slot that can't be read is skipped like a torn one. A card whose FTL reports a torn sector as
+  uncorrectable leaves exactly that after a power cut during a commit. The sequence then jumps by 4 × the slot count,
+  past anything that slot could hold, and the slot is rewritten when the ring comes round to it. Only when no slot
+  reads at all (a driver or card failure) does the store stay read-only. In ap30emu's ECC mode, the first version
+  went read-only for good after one such cut (2026-12-23).
+* **When to commit** is the caller's choice:
+  * after the settings have been unchanged for a few seconds;
+  * at power-off and before the low-battery power-off;
+  * never during a track transition (§ Interfaces).
+
+  At one commit per minute of use, the 32 slots are a rolling history; the card's own wear levelling spreads the
+  writes.
+
+**Write path** (munix `mshc_write`, `sd_write`; TRM ch10 / ch11 "Single-Block or Multiple-Block Write"):
+* **Compiled in only on request.** The code exists only in images that set the component option `writes`. Every
+  earlier image has no write code at all. `mshc_cmd` keeps refusing CMD24 / CMD25 and clears the write-direction bit
+  in all cases.
+* **Write guard.** Every `mshc_write` asks the controller's guard first. Without a guard nothing is written. For the
+  internal flash in stage 1 the guard is `part_write_allowed_munix`: the general guard (`part_write_allowed`: never
+  physical 0-0x1FFF, the firmware slots only for the updater) and, on top of it, only the MUNIX area.
+* **Transfer.** PIO for 1-8 sectors:
+  1. BYTCNT and BLKSIZ set, the FIFO filled, then CMD24 (one sector) or CMD25 + CMD12 (several).
+  2. The FIFO is fed until "data transfer over".
+  3. A host-starvation timeout (HTO) only pauses the card clock (TRM block-write step 7), so it is not an error for
+     writes.
+  4. The busy phase is waited out: STATUS data_busy, at most 600 ms, below the watchdog.
+* **Card verdict.** After the write, CMD13 is polled until the card leaves the programming state. The write counts
+  only if every R1 error bit is clear and the card is back in the transfer state. The internal card is byte-addressed
+  (SD 2.0 standard capacity, § Internal storage), so the address is the sector × 512 there.
+
+### Settings keys
+The keys are part of the on-disk format. New keys are appended and a number is never reused. A value that is missing,
+has the wrong length or is out of range gives that one setting its default at load; the others are kept. Keys below
+0x0100 belong to test images (M12b uses 1-4). The settings service leaves them alone, and the store keeps them.
+
+| Key | Setting | Encoding (little-endian) | Default |
+|---|---|---|---|
+| 0x0100 | volume | u8, attenuation 20-80 dB | 40 |
+| 0x0101 | theme (D-025, D-029) | u8, 0 dark / 1 light / 2 retro (coloured) / 3 retro LCD | 0 (a product sets its own default: the AP30 product 2) |
+| 0x0102 | wheel (D-025) | u8, 0 volume only / 1 volume on Now playing, lists scroll | 0 |
+| 0x0103 | key remap (D-025) | up to 8 × {u8 from, u8 to}, key codes 1-31, from ≠ to | none |
+| 0x0104 | Now playing layout (D-026) | u8, 0 cover left / 1 cover top | 0 |
+| 0x0105 | list row size (D-026) | u8, 0 compact / 1 normal / 2 large (row heights are UI tokens: 20 / 24 / 28 px, ui.md) | 1 |
+| 0x0106 | accent colour (D-026) | u8, 0-5 (0 teal) | 0 |
+| 0x0107 | font style (D-027) | u8, 0 smooth / 1 pixel | 0 |
+| 0x0110 | EQ | u8 on, u8 bands (≤ 10), i16 preamp in 0.1 dB (−240-0), then per band u8 type (0 peak, 1 low shelf, 2 high shelf), u32 f0 (20-24000 Hz), i16 gain in 0.1 dB (±120), u16 Q × 100 (10-2000) | off |
+| 0x0120 | resume point | u8 volume (0 internal, 1 microSD), u8 flags (bit 0 playing), u32 folder hash, u32 file-name hash (`player_name_hash`), u32 frame | none |
+| 0x0121 | resume folder path | u8 n (0-8), n × u32: a hash of each level's folder name from the root (`player_name_hash` of its first 47 characters, as the browser keeps it); 0 = the root, or a point from before the path (then the folder hash above names a folder of the root). Written with the resume point (built 2026-12-24). | none |
+| 0x0130 | screen off after | u16 seconds, 0 = never | 30 |
+| 0x0131 | backlight | u8 percent, 5-100 | 60 |
+
+**When the settings service writes** (munix services/settings):
+* **A changed setting:** 3 s after the last change, so turning the wheel through 20 steps is one write. At most one
+  write every 2 s.
+* **The play position:** at pause, stop and track change, and once a minute while playing, so a power cut loses at most
+  a minute of position.
+* **During a track transition:** nothing.
+* **At power-off and before the low-battery power-off:** everything pending, at once.
+* **Unchanged bytes:** a change that leaves the bytes as they were writes nothing.
+
+During playback that is about one write a minute: two sectors, which the card's wear levelling spreads.
 
 ## Constraints
 
