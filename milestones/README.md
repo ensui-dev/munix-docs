@@ -12,6 +12,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 |---|---|
 | [building](building.md) | Building MUNIX |
 | [t0](t0.md) | T0 "hello" |
+| [ap30-player](ap30-player.md) | The AP30 player (preset, phases 1 and 2) |
 | [design_review](design_review.md) | Design review: choices taken from the stock firmware |
 | [device_queue](device_queue.md) | Device test queue |
 | [m10a](m10a.md) | M10a: user tasks (M10 part 1; architecture § 4.6, § 5.3-5.5) |
