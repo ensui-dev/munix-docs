@@ -367,10 +367,9 @@ menu); in File Transfer, Back twice within 1 s also leaves, and the library is t
     empty per **`GAHBCFG` bit 7 = NPTxFEmpLvl** (1 = completely empty; the stock driver sets it) [TRM RK3128 ch26,
     the same controller family]. One packet per transfer with a task wake-up per packet gave 3.8 MB/s; MUNIX now
     sends a 16 KiB buffer as one transfer (`DIEPTSIZ` PktCnt) and pushes each packet from the interrupt.
-  * **Open (for MUNIX's own driver):** the reset FIFO sizes (answered above for the AP30). The TRM gives only the total (308 × 35 bits); the
-    emulator assumes RX 132 words, FIFO 0 128, FIFOs 1-3 16 each. A device read of `GRXFSIZ`, `GNPTXFSIZ`,
-    `DIEPTXF1-3`, `GHWCFG1-4` and `GSNPSID` after a core reset settles it (needs the USB clocks and resets released:
-    the munix M13a image reads and shows them).
+  * **The reset FIFO sizes: answered** (the bullet above, measured on the AP30 by the munix M13a image, which reads
+    `GRXFSIZ`, `GNPTXFSIZ`, `DIEPTXF1-3`, `GHWCFG1-4` and `GSNPSID` after a core reset). The TRM gives only the
+    total (308 × 35 bits); ap30emu uses the measured values.
   * For our own driver whatever the reset sizes are: the receive FIFO must hold a 512-byte OUT packet plus its two
     status words, **at least 130 words** (DWC2 rule; ap30emu warns when it cannot) [EMU, inferred].
 * **Rockchip vendor commands:** CDB opcode `0xFF`, CDB[1] = `0xE0`, code = CDB[2..5] big-endian, param = CDB[6..7]
