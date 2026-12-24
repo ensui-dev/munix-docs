@@ -50,6 +50,68 @@ code. They are written in TOML, the form a product's UI configuration takes, and
   Before these changes, smooth 13 took 254 µs and pixel 12 took 123 µs. A list screen of about 200 characters is
   about 1.6 ms smooth or 0.5 ms pixel, against a panel frame of 16.7 ms. Device figures come with T17.
 
+### Text beyond ASCII (F-006, D-023, D-035) [P, design 2026-12-24]
+Japanese (and every other script) arrives as UTF-8: file and folder names from the file system (always valid,
+cut at a character), tags from the tag readers (copied as found: possibly malformed). The image keeps only ASCII and
+the four symbols (D-023); everything else comes from **font files** on the internal user volume or the microSD.
+
+**Lookup, per character:** the built-in font for the role, then the font file's strike for the role's style and
+size, then a **replacement box** (a hollow rectangle the size of the font's digits), also for a malformed byte (one
+box per bad byte). The '?' fallback goes.
+
+**The fonts (D-035):**
+| Style | Source | Strikes | Covers |
+|---|---|---|---|
+| pixel (retro themes, the pixel setting) | GNU Unifont (16 px bitmaps, OFL 1.1) | 16 px, for every role (rows are 20 px and up) | its whole BMP: CJK, kana, Hangul, Latin with accents, Greek, Cyrillic, ... |
+| smooth | Noto Sans CJK JP (outlines, OFL 1.1) | 11, 13, 17 px (caption, body / label / title, heading), regular; bold later | Japanese: kana, the JIS kanji, CJK punctuation, full-width forms |
+
+The word mark's 24 / 32 px hero stays ASCII. CJK glyphs are full width (the em) beside narrower Latin ones.
+
+**Font file** (`/MUNIX/FONTS/*.mfnt`, built by our tool from the downloaded fonts, with the licence text beside it;
+little-endian; the glyph data in the formats the draw loop takes, § On the device, in the board's order):
+* header: magic `MXFN`, version 1, the board order it was built for (`columns-rtl` / `rows`), the strike count;
+* per strike: size, bpp (1 / 4), style, weight, ascent, descent, line height, the offset of its block table;
+* **block table:** per block of 256 code points (only blocks present), its offset: 4 bytes a block, 256 blocks for
+  the BMP = 1 KiB, two sectors;
+* **per block, one sector of glyph offsets** (256 x u16, relative to the block's data: 0 = no glyph), then the
+  block's glyph records: the 8-byte `ui_glyph` header (advance, ink box, ink offset) and its line data.
+
+So a glyph not yet in RAM costs at most two reads (the block's offset sector, then the record, usually in one sector)
+and a cached block sector makes it one. Japanese text keeps returning to the same blocks: kana in two (U+30xx), the
+common kanji in a few dozen.
+
+**Who reads it:** the base (only it reads files) through a font service on the app ABI (svc_font.h, capability
+`APP_CAP_FONT`, permission `MAPP_P_FONT`; agreed with the base 2026-12-24). It runs in a server task of its own
+(its requests read the card), and reads the files through the block servers only:
+* `FNT_INFO` w1 = strike -> w1 = 1 if there, w2 = size | bpp << 8 | style << 16 | weight << 24, w3 = ascent |
+  descent << 8 | line height << 16, and for strike 0 a **change counter** (w4): the font set changes with a card
+  swap or new files on the card, and a glyph cache built under another counter is dropped;
+* `FNT_GLYPHS` w1 = strike, w2 = up to 16 u32 code points, w3 = their count, w4 = the out buffer, w5 = its size ->
+  w1 = bytes written: per code point a 12-byte header {u32 cp; u8 adv; i8 dx; i8 top; u8 w; u8 h; u8 bpp;
+  u8 flags (bit 0: missing); u8 pad; u16 len, padded to 4; u16 mask bits} and len bytes of line data, so the next
+  header is word-aligned;
+* errors: SYS_EINVAL (strike, count), SYS_EFAULT (buffers), SYS_ESTATE (no font file).
+The files are looked for on the internal user volume, then the microSD; a card swap drops the card's files and bumps
+the counter. The base keeps the block table and a few block sectors (about 2 KiB, a NOLOAD buffer of the product).
+One request per string, not per character: the screen asks for every glyph of a string it is about to draw that the
+cache lacks (`ui_text_prefetch`).
+
+**Built so far (2026-12-24, ui/core):** text is decoded to code points (`ui_next_cp`: a malformed byte is one
+replacement), each character resolves to the built-in glyph, the installed fallback (`ui_font_set_ext`, a glyph in
+its strike's own format) or the replacement box, in drawing, measuring, cutting and the scene's ink and diff; the
+ASCII paths are inlined, and T21 got slightly faster (scene SECOND 335 -> 322 µs). The font service, the files and
+the app's cache come next.
+
+**In the UI app:** an LRU glyph cache of about 6 KiB (the app has 8.6 KiB to spare in its 77 KiB arena; the JPEG
+decoder's 14 KiB of work buffers could join it while no cover is being decoded: later). ui/core's `ui_font` gains an
+optional fallback (`ui_font_ext`: a function from a code point to a glyph and its line data); the app's
+fallback is the cache. Text measuring (`ui_text_width`, `ui_text_fit`) uses the same lookup, so cutting and
+ellipses work for any script.
+
+**Cost to measure (a test image, emulator and device):** a glyph from the cache (as built-in ones: ~8 µs smooth);
+a miss (the request, one or two sector reads); a full list screen of Japanese names, cold and warm; the cache's hit
+rate while scrolling a Japanese folder.
+
 ## Tokens
 | Group | Tokens (draft 3 values) | Rule |
 |---|---|---|
