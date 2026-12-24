@@ -87,20 +87,33 @@ common kanji in a few dozen.
   descent << 8 | line height << 16, and for strike 0 a **change counter** (w4): the font set changes with a card
   swap or new files on the card, and a glyph cache built under another counter is dropped;
 * `FNT_GLYPHS` w1 = strike, w2 = up to 16 u32 code points, w3 = their count, w4 = the out buffer, w5 = its size ->
-  w1 = bytes written: per code point a 12-byte header {u32 cp; u8 adv; i8 dx; i8 top; u8 w; u8 h; u8 bpp;
+  w1 = bytes written, w2 = code points done: per code point a 16-byte header {u32 cp; u8 adv; i8 dx; i8 top; u8 w; u8 h; u8 bpp;
   u8 flags (bit 0: missing); u8 pad; u16 len, padded to 4; u16 mask bits} and len bytes of line data, so the next
   header is word-aligned;
-* errors: SYS_EINVAL (strike, count), SYS_EFAULT (buffers), SYS_ESTATE (no font file).
-The files are looked for on the internal user volume, then the microSD; a card swap drops the card's files and bumps
-the counter. The base keeps the block table and a few block sectors (about 2 KiB, a NOLOAD buffer of the product).
+* errors: SYS_EINVAL (strike, count), SYS_EFAULT (buffers), SYS_ESTATE (no font file, or a read error before
+  any glyph was done; after one, the reply is partial).
+The first `.mfnt` in `MUNIX/FONTS` is used, looked for on the internal user volume, then the microSD; a card swap
+drops the card's file and bumps the counter, and a new card is searched again in the browser's server task (the
+service shares it: every volume read stays in one task; `fontapp_finder`/`fontapp_rescan`). The base keeps the
+file's extents and 4 cached sectors (0xC00 bytes of PMU-SRAM, a NOLOAD buffer of the product).
 One request per string, not per character: the screen asks for every glyph of a string it is about to draw that the
 cache lacks (`ui_text_prefetch`).
 
 **Built so far (2026-12-24, ui/core):** text is decoded to code points (`ui_next_cp`: a malformed byte is one
 replacement), each character resolves to the built-in glyph, the installed fallback (`ui_font_set_ext`, a glyph in
 its strike's own format) or the replacement box, in drawing, measuring, cutting and the scene's ink and diff; the
-ASCII paths are inlined, and T21 got slightly faster (scene SECOND 335 -> 322 µs). The font service, the files and
-the app's cache come next.
+ASCII paths are inlined, and T21 got slightly faster (scene SECOND 335 -> 322 µs).
+**Step 2 (2026-12-24):** the file format and its reader (`services/res/fontfile.c`, 768 B: a 256-entry block table
+per strike, one sector of offsets per block, a small sector LRU), the generator (`tools/fontfile.py`: Unifont 16 px
+and Noto Sans CJK JP 11/13/17 px, the board's line order; `--chars` for a subset), the service (`services/appsrv/
+font`, 328 B, on the browser's server) and the UI app's cache (`apps/ui/glyph_cache.c`: records as they arrive in a
+ring, a 128-slot hash index, the oldest go first; the ring is the JPEG decoder's 6 KiB work buffer, emptied before a
+cover is decoded, so the cache costs no RAM of its own). The cache asks again once a second whether the font set
+changed. Host tests: the file against the generator record for record, and the cache's pictures against
+a direct read in a pixel and a smooth font, both line orders, with evictions. In ap30emu with the 16.3 MB file
+(Unifont + 3 Noto sizes, 42,121 glyphs each) on the internal volume, the Japanese folder and file names draw in both
+themes, and a new 4-line Japanese list is complete in under 50 ms. Still to measure on the player: cold and warm
+screens and the hit rate.
 
 **In the UI app:** an LRU glyph cache of about 6 KiB (the app has 8.6 KiB to spare in its 77 KiB arena; the JPEG
 decoder's 14 KiB of work buffers could join it while no cover is being decoded: later). ui/core's `ui_font` gains an
