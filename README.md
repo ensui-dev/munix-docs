@@ -8,6 +8,12 @@ written from, and how each milestone was tested on a real device.
   exception, a draft; SDK MIT).
 * **The device itself** (hardware, stock firmware, formats, recovery): [ap30.ensui.dev](https://ap30.ensui.dev), a
   separate project.
+* **The emulator** most milestone pages cite ("ap30emu" runs): [ap30emu.ensui.dev](https://ap30emu.ensui.dev), code at
+  [ensui-dev/ap30emu](https://github.com/ensui-dev/ap30emu), a separate project.
+* **Aerogel** ([mime-r/aerogel](https://github.com/mime-r/aerogel)): community firmware for the AP30, by others. The
+  device pages mention it because it is what the test AP30 runs between MUNIX test runs (the FW1 image restored
+  after each one).
+* Other AP30 projects: [ap30.ensui.dev, community projects](https://ap30.ensui.dev/related/community_projects).
 * **Status:** a developer project. Kernel, core B, display, input, storage (read-only) and audio output have passed
   on an AP30; first playback (M8) is in progress. There is no music player for end users yet.
 
