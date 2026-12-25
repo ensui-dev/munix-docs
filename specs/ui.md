@@ -260,7 +260,21 @@ built to be more efficient than the hand-written redraws, not only easier.
 3. **Merge.** The damage is merged into at most 4 rectangles by the board's flush cost: about 125 µs per rectangle
    sent and 66 ns per pixel (T21). An expensive node, a cover's 55 ms decode, is never pulled into a merge.
 4. **Paint.** For each rectangle, every node that meets it is painted, back to front, clipped, and minus whatever a
-   later opaque node covers. No pixel is painted that a later node paints over.
+   later opaque node covers. No pixel is painted that a later node paints over. A node may be opaque on the
+   background (`UI_NODE_ON_BG`, 2026-12-24, UI backlog C-4): a list row whose background is what the nodes under it
+   paint there. It stays opaque for the diff and the scroll, but a paint pass does not count it as covering: the
+   background under it is painted first and the row skips its own fill. On the AP30's column-ordered frame buffer a
+   fill across the screen is one run per column, so each row filling its own band had cost a screen change 80 % of
+   its extra time over the hand-written path (ap30emu profile). T21: a screen change 3191 -> 2535 µs (the
+   hand-written path 2510), navigation 1217 -> 1025 µs.
+6. **Memo (2026-12-25, UI backlog C-4).** A builder may wrap a group of nodes that changes rarely in
+   `ui_scene_memo(key, hash of its inputs)`. When the previous build (same epoch, built without overflow) had the
+   group with the same hash, its nodes and arguments are copied with their hashes and the builder skips them
+   (React's memo). Now playing's background, cover and track texts and the now bar's icon and title are such groups:
+   a playback second then builds only its times, the progress bar, the info line and the status bar. The epoch also
+   holds the font set's generation (`ui_font_gen`): the text diff compares code points, so a new font file under
+   the same names repaints the whole screen. T21: a playback second 323 -> 220 µs (the hand-written path 453), an
+   unchanged rebuild 192 -> 105 µs.
 5. **Scroll (2026-12-24, UI backlog C-1).** A builder may say that an area's pixels move by dy rows
    (`ui_scene_scroll`). The commit moves them in the frame buffer (per column on the AP30, where columns are
    contiguous), and moves the previous build's movable nodes (`UI_NODE_MOVES`: a list row, whose hash leaves out
@@ -274,7 +288,9 @@ built to be more efficient than the hand-written redraws, not only easier.
    controller scroll would move columns.
 
 **What it costs:**
-* Fixed memory: two node lists of 48 nodes and 1536 bytes of arguments each, 7.2 KB, no heap.
+* Fixed memory: two node lists of 48 nodes and 1536 bytes of arguments each, no heap. Since 2026-12-24 (UI backlog
+  C-5) a node is 20 bytes on the M3 (16-bit boxes, the paint and diff functions by a one-byte kind index), 5 KB for
+  both lists instead of 7.2 KB.
 * Optional: an image without ui/scenes carries none of it (the linker drops it, T19).
 
 **Correctness:** the host test (`test_ui_scene_host.py`) runs the shell's script through the hand-written path,
@@ -293,10 +309,12 @@ nothing may change outside the scene's rectangles.
 A screen change paints everything either way. The scene then adds its build, the hashes and rows that clear their
 own band.
 
+The table is from the first prototype (draw + flush). Later T21 figures (draw only, ap30emu, 2026-12-24) are in the
+UI backlog and munix `docs/t21.md`: with the scroll move (C-1) and the rows on the background (C-4) the scene is
+faster than the hand-written path on navigation (1025 against 1499 µs) and level with it on a screen change (2535
+against 2510 µs).
+
 **Next, before it replaces the hand-written path:**
-* **Compact nodes:** 16-bit boxes and paint functions by index would halve the 7.2 KB.
-* **Skip unchanged builders:** the status pages' change counters can tell a builder its inputs did not change, so it
-  keeps its nodes (React's memo). This targets navigation's and screen changes' CPU.
 * **A device run of T21,** to calibrate the cost model on the real panel path.
 * **Further on:** "nothing changes until t" from the nodes, so the UI sleeps until the next visible change. The
   progress bar knows when its next pixel is due.
