@@ -545,10 +545,106 @@ HIGHRAM1 (data) [AP30]. Sizes from the stage3 section table; "highest use" = top
 | APE | Monkey's Audio SDK; FFmpeg apedec | BSD-3 for recent SDK releases [?]; LGPL-2.1+ | CPU-heavy at high compression; HIFIACC NN filters help |
 | WAV / AIFF | dr_wav; own parser | public domain / MIT-0 | trivial |
 | Vorbis | Tremor (lowmem); stb_vorbis | BSD-3; public domain / MIT | Tremor is integer-only |
-| Opus | libopus (fixed-point build) | BSD-3 | not supported by stock; EchoPod runs it on the same SoC [EM] |
+| Opus | libopus (fixed-point build) | BSD-3 | not supported by stock; EchoPod runs it on the same SoC [EM]. **MUNIX writes its own from the RFC's prose instead (D-036): § Opus decoder below** |
 | WavPack | libwavpack (tiny decoder) | BSD-3 | not supported by stock |
 | DSD | dsd2pcm (Gesemann); or **DoP pass-through** | BSD-style [?]; none needed | CS43198 accepts DoP on the ASP (24-bit frames, DSD64 at 176.4 kHz) [DS 4.8.11], so DSD64/128 could go bit-perfect without conversion if the I2S rate can reach 176.4/352.8 kHz (SoC I2S max 192 kHz → DoP DSD64 only) [TRM 13.1] |
 | WMA | FFmpeg wmadec (v1/v2) | LGPL-2.1+ | WMA Pro / Lossless / DRM out of scope |
+
+### Opus decoder (F-007, D-036) [RFC + own tests]
+Our own core-B module, written from the prose of RFC 6716 (Opus), RFC 8251 (its updates), RFC 7845 (Opus in Ogg) and
+RFC 3533 (Ogg). Whoever writes the decoder does not read the reference code in RFC 6716's appendix A (D-036, amended
+2026-12-24). For CELT, the steps the prose leaves open are described in a CELT spec of our own (not on this site yet:
+it follows once the decoder passes the test vectors). A separate party that had read the appendix's CELT decoder
+(nearly all of it, more than the open steps) wrote that spec (D-036, amended 2026-12-25), and the decoder's writer
+works from the prose and that spec only. The appendix's comparison tool (opus_compare) is read by no one: the PCM
+measure is our own (set in that spec). Module path `coreb/modules/opus/`.
+
+**How it is proven without the reference code.**
+* *Bit exactness of the parsing.* Each record of an official test vector (`testvectorNN.bit`, the SHA-1s in
+  RFC 6716 A.4) is a 4-byte big-endian packet length, the encoder's final range coder state (`rng`, 4 bytes
+  big-endian), then the packet. RFC 6716 § 6 requires the decoder's final `rng` to equal it. A single wrong symbol,
+  table entry, bit allocation or `ec_tell` value changes `rng`, so agreement on all ~20,000 packets proves every
+  parsing decision exactly. This proof uses only the bitstreams.
+* *The range decoder on its own:* `tools/tests/test_opus_ec_host.py`. A range encoder written in the test from § 5.1's
+  prose encodes random frames of every symbol kind. The decoder must give back each symbol and the encoder's final
+  `rng`, and match the encoder's `ec_tell` and `ec_tell_frac` after every symbol (§ 5.1.6). The fast binary and table
+  methods must agree with the general one. Runs under ASan + UBSan. **Passes (2026-12-24).**
+* *The signal:* the decoded PCM is compared with the vectors' `.dec` files (the conformance package's expected
+  output) by our own measure. The pass level is § 6.1's: noise at 48 dB SNR. The aim is quality above 90 at 48 kHz.
+  The `.dec` files only say whether we pass. They are never used to work out how a step is done: every step comes
+  from the prose and has its own unit test.
+* *Our own unit tests per step:* the inverse MDCT against a direct O(N²) sum, the PVQ codeword index against
+  enumeration of all small cases, the energy and allocation steps against the formulas written out in the test, and
+  the post-filter and the de-emphasis against their difference equations.
+
+**Found so far in the prose.**
+* § 5.1.1's `rng` update for `fl = 0` is wrong in RFC 6716. Verified erratum 4853 fixes it to `rng - rng/ft * (ft - fh)`,
+  as in the decoder.
+* A test frame must be sized from the encoder's `ec_tell`, not from the bytes written: § 5.1.5's `end` can have more
+  trailing zero bits than its free `b` bits, and the decoder reads those bits. The range decoder test proves both
+  points.
+* RFC 3533 gives the Ogg CRC's polynomial (0x04c11db7) and nothing else. Settled on pages of a real file: MSB first,
+  initial value 0, no final XOR; the five other usual variants fail (`tools/tests/test_ogg_host.py`).
+* RFC 7845 § 6 lets a demuxer refuse an audio packet only above 61,440 bytes, but a valid packet without padding needs
+  at most 7,664 bytes per stream and the padding comes last. The Ogg reader therefore joins packets across pages up to
+  8 KiB and reports the full length of a longer one; the packet parser reads only the bytes at hand and decodes the
+  packet when all its frames lie inside them (the "partial processing" § 6 allows), without a 61 KB buffer.
+
+**What CELT's prose leaves open** is in that CELT spec, a behaviour-only one: rules, formulas,
+the format's data tables and tests, with no code structure or names. It replaces the gap register this section
+held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties; see above).
+
+**What the vectors cover** (from their TOC bytes, § 3.1):
+
+| Vector | Packets | Modes | Notes |
+|---|---|---|---|
+| 01, 07, 11 | 2147, 4186, 553 | CELT only | 01 and 11 use framing codes 1-3 (several frames a packet); 07 mono + stereo |
+| 02, 03, 04 | 1185, 998, 1265 | SILK only | mono + stereo, code 0 |
+| 05, 06 | 2037, 1876 | hybrid only | |
+| 08, 09, 10, 12 | 1247, 1337, 1912, 1332 | mixed | mode switches (§ 4.5): CELT + SILK, CELT + hybrid, SILK + hybrid |
+
+**Order of work.**
+1. Range decoder (§ 4.1): **done**, `opus_ec.c`.
+2. Packets (§ 3): TOC, framing codes 0-3, padding, the § 3.4 validity rules (`R1`-`R7`): **done**, `opus_packet.c`.
+   Tested against a second parser written in the test from the same prose (6,000 random and hand-made packets, the
+   § 3.2.5 padding examples), and every packet of the 12 official vectors parses as well formed.
+3. Ogg demux (RFC 3533) + `OpusHead` / `OpusTags` (RFC 7845): **done** except output gain and seeking.
+   * `ogg.c`: one logical stream, chosen by the magic of its first packet. A whole page is buffered and its CRC checked
+     before any packet of it is used (a damaged page never reaches the decoder). Packets are returned in place; the
+     continuation rules of RFC 7845 § 3 are applied. Tested on written files (packets returned exactly) and on 200
+     damaged copies (bytes changed, pages lost, junk, cut files) against a model reader written in the test.
+   * `opus_ogg.c`: the ID header (family 0, and family 1 with one stream), the comment header's place, and per audio
+     packet the samples to drop (pre-skip, § 4.2) and to keep (end trimming, § 4.4), with § 4.5's validity rules.
+     Tested against a whole-stream model on 250 written files (cropped starts, end trims, invalid streams), and on
+     files ffmpeg wrote: the samples kept equal the source's length to the sample (7 s, 1.2345 s, 10 ms, 3.3 s).
+   * Still to do: output gain; seeking by granule (bisection over pages, then the 80 ms pre-roll of RFC 7845 § 4.6).
+     Bisection needs more than one restart of the input per seek, which the module ABI does not have yet (asked of the
+     base). Tags go through `services/library` (Vorbis comments, as FLAC already does).
+   * Memory: the page buffer is 8 KiB + 65,307 bytes (one page of any size plus a joined packet), about 73 KB of
+     HIGHRAM1.
+4. CELT (§ 4.3) until vectors 01, 07 and 11 match `rng` on every packet and pass the PCM measure. Music Opus is
+   almost always CELT, so this step plays most `.opus` files.
+   * A first CELT layer (2026-12-25) was written with the reference code in view. It was never committed and has
+     been deleted. CELT is now written again in two parties from the prose and that spec, and is proven on the
+     vectors' final range values and the PCM measure (against RFC 8251's vectors).
+5. SILK (§ 4.2), then hybrid and mode switches (§ 4.5): vectors 02-06, then 08-12.
+6. The module on the device: cost per second of audio on core B (the player's budget), then the browser and the
+   player stop leaving `.opus` out.
+
+**Built for the RKNanoD (D-030).**
+* Cortex-M3: 32 × 32 → 64-bit multiply (`SMULL` / `SMLAL`), a hardware divide (`UDIV`, 2-12 cycles), no DSP or SIMD
+  extension, no FPU. Fixed point throughout. Q formats are chosen per step so the 48 dB floor is far below the
+  rounding noise, and are proven in the unit tests.
+* Division: one `UDIV` per general symbol, none for binary or table symbols (shown in `opus_ec.c`: the search compares
+  `val` with `rng/ft * icdf[k]`).
+* Output is always 48 kHz (CELT's native rate), which the DAC takes as is: no resampling for CELT. SILK at 8-16 kHz
+  needs upsampling to 48 kHz. RFC 6716 leaves the resampler to the implementation (§ 4.2.9), so MUNIX picks one for
+  its cost and quality. Its delay must stay within the normative limit of Table 54, or the CELT output is delayed by
+  the excess.
+* The MDCT sizes are 120-960 coefficients, so the FFT is mixed radix (2, 3, 5). Twiddle and window tables are
+  generated at build time (D-030) and stay in HIGHRAM.
+* Loss concealment matters less for files than for calls: a corrupt packet in a file gets the simplest concealment
+  the prose allows, measured, and is reported as an error count.
 
 ## Constraints
 * **Memory:** 1 MB SRAM total. Stock core A uses 72 KiB for ping-pong output; core-B modules use up to ~232 KB of the

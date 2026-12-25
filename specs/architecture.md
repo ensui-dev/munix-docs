@@ -526,7 +526,8 @@ the idle task does not reset the device. Details: munix docs/m10a.md.
 * Arena canaries = **guard zones** of 64 bytes below and above the app's region (address-dependent pattern),
   checked with the stack canary whenever the app leaves the CPU; a hit ends the app (GUARD).
 * Instead of a checksum of "the kernel's critical tables", which change all the time: a **seal** (hash of the fixed
-  fields and the address) on every task struct, checked at every switch for both tasks and by the monitor; and the
+  fields and the address) on every task struct, checked at every switch for the task switched in and for a user task
+  leaving (both tasks until the design review's K6, 2026-12-25), and for every task by the monitor; and the
   **integrity monitor** (CRC-32 per 4 KiB chunk of the code, read-only data and vector tables), run by a task one
   priority step above the apps rather than by the idle task, which a CPU-bound app starves. 88 KiB per 477 ms.
 * Kernel state found corrupted → controlled reboot (reason and address kept in PMU-SRAM, DAC muted); the player
