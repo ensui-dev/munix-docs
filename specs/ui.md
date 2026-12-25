@@ -267,14 +267,6 @@ built to be more efficient than the hand-written redraws, not only easier.
    fill across the screen is one run per column, so each row filling its own band had cost a screen change 80 % of
    its extra time over the hand-written path (ap30emu profile). T21: a screen change 3191 -> 2535 µs (the
    hand-written path 2510), navigation 1217 -> 1025 µs.
-6. **Memo (2026-12-25, UI backlog C-4).** A builder may wrap a group of nodes that changes rarely in
-   `ui_scene_memo(key, hash of its inputs)`. When the previous build (same epoch, built without overflow) had the
-   group with the same hash, its nodes and arguments are copied with their hashes and the builder skips them
-   (React's memo). Now playing's background, cover and track texts and the now bar's icon and title are such groups:
-   a playback second then builds only its times, the progress bar, the info line and the status bar. The epoch also
-   holds the font set's generation (`ui_font_gen`): the text diff compares code points, so a new font file under
-   the same names repaints the whole screen. T21: a playback second 323 -> 220 µs (the hand-written path 453), an
-   unchanged rebuild 192 -> 105 µs.
 5. **Scroll (2026-12-24, UI backlog C-1).** A builder may say that an area's pixels move by dy rows
    (`ui_scene_scroll`). The commit moves them in the frame buffer (per column on the AP30, where columns are
    contiguous), and moves the previous build's movable nodes (`UI_NODE_MOVES`: a list row, whose hash leaves out
@@ -286,6 +278,14 @@ built to be more efficient than the hand-written redraws, not only easier.
    panel's rounded edge at its height, so it is not movable. T21: a scroll draws in 2489 µs instead of 3323 µs and
    sends the same pixels. The sending cannot shrink, since the panel runs in landscape (MADCTL MV), so a
    controller scroll would move columns.
+6. **Memo (2026-12-25, UI backlog C-4).** A builder may wrap a group of nodes that changes rarely in
+   `ui_scene_memo(key, hash of its inputs)`. When the previous build (same epoch, built without overflow) had the
+   group with the same hash, its nodes and arguments are copied with their hashes and the builder skips them
+   (React's memo). Now playing's background, cover and track texts and the now bar's icon and title are such groups:
+   a playback second then builds only its times, the progress bar, the info line and the status bar. The epoch also
+   holds the font set's generation (`ui_font_gen`): the text diff compares code points, so a new font file under
+   the same names repaints the whole screen. T21: a playback second 323 -> 220 µs (the hand-written path 453), an
+   unchanged rebuild 192 -> 105 µs.
 
 **What it costs:**
 * Fixed memory: two node lists of 48 nodes and 1536 bytes of arguments each, no heap. Since 2026-12-24 (UI backlog
