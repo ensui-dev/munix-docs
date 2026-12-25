@@ -225,6 +225,8 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   * takes data and playback from its owner through callbacks, and keeps its own UI preferences (`struct ui_prefs`),
     handing each change to its owner: the settings service in the base, `SET_PUT` in the UI app (since 2026-12-24,
     so the shell builds into an app; services.md § 9, T23);
+  * in a list, a held Up / Down moves a row each repeat, then a page each repeat after 1.2 s (stopping at the ends);
+    the wheel turned fast moves 2-3 rows a detent (UI backlog B-2);
   * redraws only what changed, through the scene (below; since UI backlog C-8, 2026-12-25): an event only marks the
     screen changed, and the scene rebuilds it and paints the pixels that differ. `ui_shell_draw` draws the whole
     screen: the reference, and the way of an image without ui/scenes. Until C-8 the shell had hand-written partial
