@@ -191,6 +191,7 @@ into D-003. FreeRTOS is the minimal fallback for the kernel core alone.
 | **Endpoint** | synchronous request/reply IPC (rendezvous) | `call(ep, msg, reply)`, `recv(ep)`, `reply(token, msg)`. Short messages (up to 6 words) in registers; bulk data through leases. The server inherits the caller's priority for the duration of the call (no unbounded priority inversion) |
 | **Notification** | 32-bit event word per task; `signal(task, bits)`, `wait(mask, timeout)` | IRQ → task, driver → service, timer expiry; never blocks the sender (seL4 / Hubris-style) |
 | **Lease** | lend a memory range (RO or RW) to a server for one call | the kernel checks bounds; with an MPU it maps the range for the server only while the call lasts |
+| **Park** | a wait inside a driver call: `park(timeout)` blocks the calling task until `unpark(task)` (also from an interrupt) | apart from the notification bits, which belong to the task's service: a driver used by many tasks (storage) wakes its caller on its interrupt without taking one of their bits. One unpark that comes first is kept; the caller rechecks its condition (added 2026-12-25, munix design review D9) |
 | **Timer** | one-shot / periodic, delivered as a notification bit | tickless, on the TIMER (§ 2.6) |
 | **IRQ handle** | binds an IRQ line to a task's notification bit | the top half lives in the driver; the rest is task work |
 | **Memory domain** | the set of regions a task may touch | MPU regions if present; a bounds table otherwise |
@@ -980,7 +981,7 @@ Two components, chosen per product:
 
 ### 7.7 Codec modules (licence-relevant, D-003) [P]
 Candidates per format (audio.md § FOSS decoder options): FLAC (**our own decoder, D-014**; was dr_flac / libFLAC), WAV /
-AIFF (own parser or dr_wav), MP3 (**our own decoder, D-015**; was minimp3 / dr_mp3 / libmad), Vorbis (Tremor BSD-3), Opus (libopus BSD-3),
+AIFF (own parser or dr_wav), MP3 (**our own decoder, D-015**; was minimp3 / dr_mp3 / libmad), Vorbis (Tremor BSD-3), Opus (**our own decoder, D-036**, from RFC 6716's prose; not libopus),
 ALAC (Apple, Apache-2.0), APE (FFmpeg LGPL-2.1+ or Monkey's Audio SDK [?]), AAC (**our own decoder, D-021**, AAC-LC first;
 was D-013: libxaac as an interim module, faad2 as fallback), WavPack (BSD-3), DSD (own conversion or dsd2pcm). Each is a separate module with its own
 licence id. That is the licence boundary (§ 8.4).
@@ -1049,7 +1050,7 @@ gets the loader-mode path. Keep that code tiny, first in the reset path, and rar
 | **SDK** (`libsys`, headers, linker script, `mkapp`) | linked into apps | MIT (D-003a): apps of any licence, notice only; public headers must not pull in GPL kernel files (the exception's boundary) |
 | **Apps** | separate files, SVC ABI | any licence, by the module exception (the project's goal) |
 | **Core-B executive** | separate image in the resource store | GPL-2.0-only; it defines the module ABI (part of the module interface) |
-| **Codec modules** | separate files, module ABI, one per decoder | each keeps its upstream licence (GPL faad2 / libmad, Apache-2.0 ALAC, BSD FLAC / Vorbis / Opus, LGPL FFmpeg parts). A GPL module (faad2, libmad) ships with its source; Apache-2.0 modules (libxaac, ALAC) are fine because the module exception covers modules under any licence; the generator refuses a module that mixes GPL-2.0-only with Apache-2.0 / GPLv3 / LGPLv3 (per-unit check) |
+| **Codec modules** | separate files, module ABI, one per decoder | our own decoders (FLAC D-014, MP3 D-015, AAC D-021, Opus D-036) are GPL-2.0-only; a third-party one keeps its upstream licence (Apache-2.0 ALAC, BSD Vorbis, LGPL FFmpeg parts). A GPL module ships with its source; an Apache-2.0 module (ALAC) is fine because the module exception covers modules under any licence; the generator refuses a module that mixes GPL-2.0-only with Apache-2.0 / GPLv3 / LGPLv3 (per-unit check) |
 | Fonts, images, strings | resource store | font licences with embedding exceptions |
 The component manifests carry SPDX ids, so the generator can print a per-image licence report and refuse
 combinations a product forbids (§ 6.1).
