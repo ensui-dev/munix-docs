@@ -183,7 +183,7 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
 
 | Screen | Content |
 |---|---|
-| Main menu | A list of large rows. Modern: centred vertically. Retro: the word mark (role hero, one `word` colour per letter, shadow 2 px), then the list in a window. Library is disabled until the beta (value "soon"). |
+| Main menu | Modern (since UI backlog L-4): a 2 × 2 grid of tiles, each the item's icon at twice the icon size above its label, the selected tile in `select`, the others in `surface`; Up / Down change the row, Left / Right the column. Retro: a list of large rows: the word mark (role hero, one `word` colour per letter, shadow 2 px), then the list in a window. Library is disabled until the beta (value "soon"). |
 | Folders | One list of normal rows: folders first, then tracks with their length as the value. Scrollbar. The title is the current folder's name. |
 | Now playing (a, cover left) | The cover of size `cover.a` at the content's left. To its right: the title (role heading, up to two lines), the artist (body), the album (body, `text_dim`), year and track (caption, `text_dim`), and the equalizer sprite at the cover's bottom edge. Below: the progress, then the info line. No now-playing bar. |
 | Now playing (b, cover top) | The cover of size `cover.b`, centred. Below, centred: the title (heading) and artist · album (body, `text_dim`). Then the progress and the info line. |
