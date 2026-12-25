@@ -553,10 +553,11 @@ HIGHRAM1 (data) [AP30]. Sizes from the stage3 section table; "highest use" = top
 ### Opus decoder (F-007, D-036) [RFC + own tests]
 Our own core-B module, written from the prose of RFC 6716 (Opus), RFC 8251 (its updates), RFC 7845 (Opus in Ogg) and
 RFC 3533 (Ogg). Whoever writes the decoder does not read the reference code in RFC 6716's appendix A (D-036, amended
-2026-12-24). For CELT, the steps the prose leaves open are described in a CELT spec of our own (on this site soon). A separate party that had read the appendix's CELT decoder
-(nearly all of it, more than the open steps) wrote that spec (D-036, amended 2026-12-25), and the decoder's writer
-works from the prose and that spec only. The appendix's comparison tool (opus_compare) is read by no one: the PCM
-measure is our own (set in that spec). Module path `coreb/modules/opus/`.
+2026-12-24). For CELT, the steps the prose leaves open are described in a CELT spec of our own,
+[opus_celt.md](opus_celt.md). A separate party that had read the appendix's CELT decoder (nearly all of it, more than
+the open steps) wrote that spec (D-036, amended 2026-12-25), and the decoder's writer works from the prose and that
+spec only. The appendix's comparison tool (opus_compare) is read by no one: the PCM measure is our own
+([M](opus_celt.md#m-the-tests)). Module path `coreb/modules/opus/`.
 
 **How it is proven without the reference code.**
 * *Bit exactness of the parsing.* Each record of an official test vector (`testvectorNN.bit`, the SHA-1s in
@@ -589,7 +590,7 @@ measure is our own (set in that spec). Module path `coreb/modules/opus/`.
   8 KiB and reports the full length of a longer one; the packet parser reads only the bytes at hand and decodes the
   packet when all its frames lie inside them (the "partial processing" § 6 allows), without a 61 KB buffer.
 
-**What CELT's prose leaves open** is in that CELT spec, a behaviour-only one: rules, formulas,
+**What CELT's prose leaves open** is in [opus_celt.md](opus_celt.md), a behaviour-only spec: rules, formulas,
 the format's data tables and tests, with no code structure or names. It replaces the gap register this section
 held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties; see above).
 

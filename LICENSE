@@ -8,6 +8,11 @@ Data tables (register, pin, timing, format and measurement tables), code snippet
 configuration (.vitepress/), tools/ and the CI workflow: CC0 1.0 Universal (public domain
 dedication), full text in LICENSES/CC0-1.0.txt, https://creativecommons.org/publicdomain/zero/1.0/
 
+specs/opus_celt.md: its four tables taken from RFC 6716's code components (the coarse-energy model
+and the inter prediction coefficients in E2, the band means in E4, the band caps in A2) are not
+CC0. They are Copyright (c) 2007-2012 IETF Trust, CSIRO, Xiph.Org Foundation, Gregory Maxwell,
+under the BSD 3-Clause licence, full text in LICENSES/BSD-3-Clause-RFC6716.txt.
+
 milestones/: copies of files from the munix repository (https://github.com/ensui-dev/munix,
 docs/), which keep their own licence, GPL-2.0-only (stated at the top of each page; licence
 text in the munix repository, LICENSES/GPL-2.0-only.txt).
