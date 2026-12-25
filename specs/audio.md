@@ -553,8 +553,7 @@ HIGHRAM1 (data) [AP30]. Sizes from the stage3 section table; "highest use" = top
 ### Opus decoder (F-007, D-036) [RFC + own tests]
 Our own core-B module, written from the prose of RFC 6716 (Opus), RFC 8251 (its updates), RFC 7845 (Opus in Ogg) and
 RFC 3533 (Ogg). Whoever writes the decoder does not read the reference code in RFC 6716's appendix A (D-036, amended
-2026-12-24). For CELT, the steps the prose leaves open are described in a CELT spec of our own (not on this site yet:
-it follows once the decoder passes the test vectors). A separate party that had read the appendix's CELT decoder
+2026-12-24). For CELT, the steps the prose leaves open are described in a CELT spec of our own (on this site soon). A separate party that had read the appendix's CELT decoder
 (nearly all of it, more than the open steps) wrote that spec (D-036, amended 2026-12-25), and the decoder's writer
 works from the prose and that spec only. The appendix's comparison tool (opus_compare) is read by no one: the PCM
 measure is our own (set in that spec). Module path `coreb/modules/opus/`.
@@ -627,6 +626,16 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
    * A first CELT layer (2026-12-25) was written with the reference code in view. It was never committed and has
      been deleted. CELT is now written again in two parties from the prose and that spec, and is proven on the
      vectors' final range values and the PCM measure (against RFC 8251's vectors).
+   * **The CELT layer is done (2026-12-25)**, written by a separate implementer that worked only from the RFC prose
+     and that spec, and did not have the reference code.
+     - **Final range:** equal on all 11,058 CELT packets (01, 07, 11 and the CELT packets of 08, 09, 10).
+     - **PCM at 48 kHz stereo** against RFC 8251's outputs, whole file / worst 20 ms window:
+       01: 97.9 / 69.0 dB; 07: 88.4 / 63.5 dB; 11: 97.3 / 69.4 dB (pass 48 dB). It is within 1 LSB on every
+       sample.
+     - **On the device (estimated):** about 490 k cycles per 20 ms stereo frame, about 25 MHz of core B, not yet
+       measured; 17 KB state, 24 KB scratch, 36 KB code and tables.
+     - **Not yet:** packet-loss concealment (§ 4.4), redundancy frames, the § 4.5 mode-switch resets, and a check of
+       hybrid frames (`start` = 17), which needs SILK.
 5. SILK (§ 4.2), then hybrid and mode switches (§ 4.5): vectors 02-06, then 08-12.
 6. The module on the device: cost per second of audio on core B (the player's budget), then the browser and the
    player stop leaving `.opus` out.
