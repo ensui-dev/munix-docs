@@ -608,20 +608,27 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
 2. Packets (§ 3): TOC, framing codes 0-3, padding, the § 3.4 validity rules (`R1`-`R7`): **done**, `opus_packet.c`.
    Tested against a second parser written in the test from the same prose (6,000 random and hand-made packets, the
    § 3.2.5 padding examples), and every packet of the 12 official vectors parses as well formed.
-3. Ogg demux (RFC 3533) + `OpusHead` / `OpusTags` (RFC 7845): **done** except output gain and seeking.
-   * `ogg.c`: one logical stream, chosen by the magic of its first packet. A whole page is buffered and its CRC checked
-     before any packet of it is used (a damaged page never reaches the decoder). Packets are returned in place; the
-     continuation rules of RFC 7845 § 3 are applied. Tested on written files (packets returned exactly) and on 200
-     damaged copies (bytes changed, pages lost, junk, cut files) against a model reader written in the test.
+3. Ogg demux (RFC 3533) + `OpusHead` / `OpusTags` (RFC 7845): **done** except seeking.
+   * `ogg.c`: one logical stream, chosen by the magic of its first packet. **Streaming (2026-12-25):** only a page's
+     header and one packet are held, and the packets go out as the body is read. Each page's CRC is checked when its
+     last byte has been read: a damaged page is counted, and a packet it left open is dropped. So a damaged page's
+     packets can reach the decoder; the decoder takes any bytes safely (fuzzed). Other streams' pages, false capture
+     patterns and lost sync are passed by scanning for the next capture pattern, never by trusting an unverified
+     length. A packet over 8 KiB is cut to 8 KiB with its full length (RFC 7845 § 6's partial processing).
+     - Why it streams: the first design buffered a whole page (up to 64 KB) to check its CRC first. The Opus module
+       then needed 120.5 KB of data against core B's 48 KB slot.
+     - The continuation rules of RFC 7845 § 3 are applied.
+     - Tested on written files (packets returned exactly) and on 200 damaged copies (bytes changed, pages lost, junk,
+       cut files) against a streaming model reader written in the test.
    * `opus_ogg.c`: the ID header (family 0, and family 1 with one stream), the comment header's place, and per audio
      packet the samples to drop (pre-skip, § 4.2) and to keep (end trimming, § 4.4), with § 4.5's validity rules.
      Tested against a whole-stream model on 250 written files (cropped starts, end trims, invalid streams), and on
      files ffmpeg wrote: the samples kept equal the source's length to the sample (7 s, 1.2345 s, 10 ms, 3.3 s).
-   * Still to do: output gain; seeking by granule (bisection over pages, then the 80 ms pre-roll of RFC 7845 § 4.6).
+   * Still to do: seeking by granule (bisection over pages, then the 80 ms pre-roll of RFC 7845 § 4.6).
      Bisection reads the file at several offsets per seek: module ABI 1.5's `svc->read_at` (in open() and seek()),
      which the player answers from core A. Tags go through `services/library` (Vorbis comments, as FLAC already does).
-   * Memory: the page buffer is 8 KiB + 65,307 bytes (one page of any size plus a joined packet), about 73 KB of
-     HIGHRAM1.
+   * Memory: 9,268 bytes (one packet of 8 KiB, a header, a 794-byte look-ahead). The CRC uses a 64-byte nibble
+     table, kept as constants.
 4. CELT (§ 4.3) until vectors 01, 07 and 11 match `rng` on every packet and pass the PCM measure. Music Opus is
    almost always CELT, so this step plays most `.opus` files.
    * A first CELT layer (2026-12-25) was written with the reference code in view. It was never committed and has
@@ -640,6 +647,25 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
 5. SILK (§ 4.2), then hybrid and mode switches (§ 4.5): vectors 02-06, then 08-12.
 6. The module on the device: cost per second of audio on core B (the player's budget), then the browser and the
    player stop leaving `.opus` out.
+   * **The module is built (2026-12-25)**: `coreb/modules/opus/opus.c`, written by the CELT implementer. It joins
+     opus_ogg and the CELT layer, and `requires` the third-party tables component (D-038).
+     - **Output:** 48 kHz, 1-2 channels; pre-skip, end trimming and output gain in fixed point.
+     - **SILK and hybrid** are refused cleanly: COREB_DEC_EFORMAT at open() if the first audio packet is one, or at
+       the packet mid-stream. The player then marks the track "FORMAT NOT SUPPORTED" and moves on. Low-bitrate and
+       speech files are skipped until SILK.
+     - **Size:** 38.7 KB of code (56 KB slot); data 41.4 KB of the 48 KB slot (Ogg 9.3 KB, CELT state 9.7 KB, scratch
+       18 KB, PCM 3.8 KB).
+     - **Cost on the device:** not measured yet. The estimate is about 25 MHz of core B for 48 kHz stereo, with the
+       hot loops at -O2.
+   * **Tests:** host decodes of Ogg files made from the vector packets are exact in length and within 1 LSB of
+     RFC 8251's outputs. Files ffmpeg's libopus wrote decode to the source's length to the sample, at about 45 dB
+     against the source at 128 kbit/s. A 24 kbit/s file is refused as hybrid. libFuzzer ran 5 minutes, clean.
+   * **ap30emu**, the ap30-player image with the module, a card with
+     Opus 128k / Opus 24k (hybrid) / Opus low-delay / WAV 44.1 kHz:
+     - the two CELT files play at 48 kHz, gaplessly, 14 s of the right tones;
+     - the hybrid file between them is skipped;
+     - the output re-clocks to 44.1 kHz for the WAV, and back for the next Opus file.
+   * **Next:** seeking (read_at with a fixed read limit, tested on a damaged file), then SILK and hybrid (§ 4.2, § 4.5).
 
 **Built for the RKNanoD (D-030).**
 * Cortex-M3: 32 × 32 → 64-bit multiply (`SMULL` / `SMLAL`), a hardware divide (`UDIV`, 2-12 cycles), no DSP or SIMD
