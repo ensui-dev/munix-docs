@@ -618,8 +618,8 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
      Tested against a whole-stream model on 250 written files (cropped starts, end trims, invalid streams), and on
      files ffmpeg wrote: the samples kept equal the source's length to the sample (7 s, 1.2345 s, 10 ms, 3.3 s).
    * Still to do: output gain; seeking by granule (bisection over pages, then the 80 ms pre-roll of RFC 7845 § 4.6).
-     Bisection needs more than one restart of the input per seek, which the module ABI does not have yet (asked of the
-     base). Tags go through `services/library` (Vorbis comments, as FLAC already does).
+     Bisection reads the file at several offsets per seek: module ABI 1.5's `svc->read_at` (in open() and seek()),
+     which the player answers from core A. Tags go through `services/library` (Vorbis comments, as FLAC already does).
    * Memory: the page buffer is 8 KiB + 65,307 bytes (one page of any size plus a joined packet), about 73 KB of
      HIGHRAM1.
 4. CELT (§ 4.3) until vectors 01, 07 and 11 match `rng` on every packet and pass the PCM measure. Music Opus is
