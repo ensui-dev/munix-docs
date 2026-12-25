@@ -225,19 +225,20 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   * takes data and playback from its owner through callbacks, and keeps its own UI preferences (`struct ui_prefs`),
     handing each change to its owner: the settings service in the base, `SET_PUT` in the UI app (since 2026-12-24,
     so the shell builds into an app; services.md § 9, T23);
-  * redraws only what changed: four list rows for a selection move (the changed rows and the row above each, whose
-    divider depends on the selection), the progress band each second, the status bar for the battery, and the whole
-    screen only for a new screen, folder, theme, font or row size.
+  * redraws only what changed, through the scene (below; since UI backlog C-8, 2026-12-25): an event only marks the
+    screen changed, and the scene rebuilds it and paints the pixels that differ. `ui_shell_draw` draws the whole
+    screen: the reference, and the way of an image without ui/scenes. Until C-8 the shell had hand-written partial
+    redraws (four list rows for a selection move, the progress band each second, the status bar for the battery).
 
-  Every partial redraw is host-tested against a full redraw of the same state. In ap30emu a selection move takes
-  0.45-1.2 ms, against about 2.2 ms for a full screen.
+  Every scene draw is host-tested against a full redraw of the same state (`test_ui_shell_host.py`,
+  `test_ui_scene_host.py`). In ap30emu a selection move takes 1.1 ms to draw and 1.5 ms to flush (T19).
 * **Only the drawn rectangles go to the panel (D-030):**
   * The shell reports the boxes it drew, and the display service keeps up to four dirty rectangles.
   * A band shorter than 4/5 of the screen goes as a gather DMA of just its pixels: one panel window and one mode change
     for the whole rectangle, the native rows as linked blocks (40 descriptors, 800 bytes), and one drain at the end.
     A mode change drains the VOP FIFO for at least about 10 us, which per-batch windows had multiplied.
   * A selection move's flush: 4.8 ms (the whole frame) became 1.8 ms in ap30emu (T19).
-  * The host test checks that a partial redraw changes nothing outside the boxes it reports.
+  * The host tests check that a draw changes nothing outside the boxes it reports.
 
 ## Declarative updates: the scene (ui/scene, ui/scenes) [P, prototyped]
 The idea taken from React: a screen is a function of the state. The UI rebuilds the whole screen's description on
@@ -291,11 +292,13 @@ built to be more efficient than the hand-written redraws, not only easier.
 * Fixed memory: two node lists of 48 nodes and 1536 bytes of arguments each, no heap. Since 2026-12-24 (UI backlog
   C-5) a node is 20 bytes on the M3 (16-bit boxes, the paint and diff functions by a one-byte kind index), 5 KB for
   both lists instead of 7.2 KB.
-* Optional: an image without ui/scenes carries none of it (the linker drops it, T19).
+* Optional: an image without ui/scenes carries none of it and draws whole screens (`ui_shell_draw`).
+* Stack: the scene's draw needs 4.4 KB at worst (gcc `-fstack-usage`: `ui_shell_draw_scene` and `ui_scene_commit`
+  1.6 KB each), so a task that draws has 6 KB (the UI app, T19, T21).
 
-**Correctness:** the host test (`test_ui_scene_host.py`) runs the shell's script through the hand-written path,
-the scene and a full redraw after every step, in all four themes and both layouts. All three must be identical, and
-nothing may change outside the scene's rectangles.
+**Correctness:** the host test (`test_ui_scene_host.py`) runs the shell's script through the scene and a full redraw
+after every step, in all four themes and both layouts. Both must be identical, and nothing may change outside the
+scene's rectangles. (Until C-8 it ran the hand-written path too.)
 
 **Measured** (T21, ap30emu 200 MHz; means per step, draw + flush):
 
@@ -314,7 +317,9 @@ UI backlog and munix `docs/t21.md`: with the scroll move (C-1) and the rows on t
 faster than the hand-written path on navigation (1025 against 1499 µs) and level with it on a screen change (2535
 against 2510 µs).
 
-**Next, before it replaces the hand-written path:**
+**It replaced the hand-written path** (UI backlog C-8, 2026-12-25): the shell has one incremental path. T21 now
+compares the scene with full redraws (a navigation step 981 µs to draw against 2881, 15696 pixels sent against
+71040). **Next:**
 * **A device run of T21,** to calibrate the cost model on the real panel path.
 * **Further on:** "nothing changes until t" from the nodes, so the UI sleeps until the next visible change. The
   progress bar knows when its next pixel is due.
