@@ -132,7 +132,7 @@ rate while scrolling a Japanese folder.
 | space | xs 2, s 4, m 8, l 12, xl 16 | Gaps and paddings come only from this scale |
 | type | caption 11/12, body 13/14, label 13/14 bold, title 13/14 bold, heading 17/16 bold, hero 24/32 bold (smooth / pixel px) | Text uses a role, never a size |
 | bars | status_h 20, now_h 24 (with the progress line), progress_h 4, status_percent off, now_artist off | Every screen has the same two bars |
-| list | row_h 20 / 24 / 28 (compact / normal / large, D-026), icon 12, icon_gap 8, pad 12, value_gap 8, scrollbar_w 3 | Every list is one component |
+| list | row_h 20 / 24 / 28 (compact / normal / large, D-026), icon 16 (12 until UI backlog L-8), icon_gap 8, pad 12, value_gap 8, scrollbar_w 3 | Every list is one component |
 | content | margin 12 | The minimum gap between content and the panel edge, on top of the panel's own corner spans |
 | cover | a 112, b 96 | The two Now playing layouts |
 | progress | h 4, segment 8, handle 10 | |
@@ -167,7 +167,7 @@ chunkier pixel look.
 ## Components
 | Component | Spec |
 |---|---|
-| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, 20 × 10 with a 2 px tip, filled (modern) or in 3 segments (retro); the percent beside it only if `status_percent`. **Title** (role title) centred between the two sides, cut with an ellipsis. Retro text is in capitals. |
+| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, sized from the icon box (22 × 12 at 16 px icons, the outline plus a 2 px tip), filled (modern) or in 3 segments (retro); the percent beside it only if `status_percent`. **Title** (role title) centred between the two sides, cut with an ellipsis. Retro text is in capitals. |
 | **Now-playing bar** | `now_h` tall at the bottom of every screen except Now playing. The play icon, the track title (role body; artist too if `now_artist`), and the time on the right (role caption): elapsed / length, or only the elapsed time when the theme sets `now_time = "elapsed"` (both retro themes, which leaves room for the bold title). Its last `progress_h` rows hold the progress: a 2 px line (modern) or segments (retro). |
 | **List** | Rows of `row_h`, each with an optional icon, a label (role body; the selected row's label is role label in modern) and an optional value (role caption, right-aligned). The text column is shared by all rows: the deepest corner span among them plus `pad`. **Selected:** modern = `select` fill with radius `row` and a 3 px `accent` stripe; retro = the 8 × 8 cursor sprite plus a `select` fill. **Disabled:** `text_dim`. Dividers (modern only) run between unselected rows. Scrollbar: `scrollbar_w` wide, rounded (modern) or a dotted track (retro). |
 | **Window** | Retro only. 2 px `border_out`, 1 px gap, 1 px `border_in`, `window` fill. A list inside it uses the window's inner box instead of the panel spans. |
