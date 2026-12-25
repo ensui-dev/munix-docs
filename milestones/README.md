@@ -53,7 +53,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t18](t18.md) | T18: the UI screens on the device |
 | [t19](t19.md) | T19: the UI shell on the device |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
-| [t21](t21.md) | T21: the UI scene against hand-written partial redraws |
+| [t21](t21.md) | T21: the UI scene against full redraws |
 | [t22](t22.md) | T22: emulator calibration probes (built 2026-12-24: parts 1-3 and 5-8; part 4 in M13a's place, W gated) |
 | [t23](t23.md) | T23: the UI as an app |
 | [ui_backlog](ui_backlog.md) | UI polish backlog |
