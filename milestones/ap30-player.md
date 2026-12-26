@@ -217,4 +217,12 @@ version 1), redrawn each second while it is open. The image header carries the p
 ## Build
 `SOURCE_DATE_EPOCH=1795564800 make PRODUCT=products/ap30-player/image.toml` gives `build/ap30-player/AP30PLAY.IMG`.
 
-Image sha256 ced582044c49881b1534cfa7a1c69a1227a6f9b35be1445027b416eb4513599f.
+Image sha256 ac2d4372a6cd08da725d0f415e9c587663f2d8803e6d1243ae1e71c21e8d82fd.
+
+## Runs
+2026-12-26, the image of munix 858654c (sha256 ced58204...), used by its owner with a card of 134 and more tracks:
+* **As expected:** the battery level after a start on USB power (M-033); the wheel before the first track (M-034); the
+  time after a pause (M-035); Function to Now playing and back; About's values while scrolled (M-036, by the user's
+  impression); track 128 into 129 without a gap, as far as heard.
+* **Found:** Now playing opens about 2.4 s after the key with a cover, the screen before it standing still meanwhile;
+  a theme's number is missing beside a title of two lines; the volume overlay shows only with Wheel = Volume + lists.
