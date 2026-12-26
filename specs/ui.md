@@ -131,7 +131,7 @@ rate while scrolling a Japanese folder.
 | grid | unit 4 | Every size and position is a multiple of 4, except type sizes and 1 px lines |
 | space | xs 2, s 4, m 8, l 12, xl 16 | Gaps and paddings come only from this scale |
 | type | caption 11/12, body 13/14, label 13/14 bold, title 13/14 bold, heading 17/16 bold, hero 24/32 bold (smooth / pixel px) | Text uses a role, never a size |
-| bars | status_h 20, now_h 24 (with the progress line), progress_h 4, status_percent off, now_artist off | Every screen has the same two bars |
+| bars | status_h 20, now_h 24 (with the progress line), progress_h 4, status_percent off (the Battery % setting's default), now_artist off | Every screen has the same two bars |
 | list | row_h 20 / 24 / 28 (compact / normal / large, D-026), icon 16 (12 until UI backlog L-8), icon_gap 8, pad 12, value_gap 8, scrollbar_w 3 | Every list is one component |
 | content | margin 12 | The minimum gap between content and the panel edge, on top of the panel's own corner spans |
 | cover | a 112, b 96 | The two Now playing layouts |
@@ -167,13 +167,13 @@ chunkier pixel look.
 ## Components
 | Component | Spec |
 |---|---|
-| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, sized from the icon box (22 × 12 at 16 px icons, the outline plus a 2 px tip), filled (modern) or in 3 segments (retro); the percent beside it only if `status_percent`. **Title** (role title) centred between the two sides, cut with an ellipsis. Retro text is in capitals. |
+| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, sized from the icon box (22 × 12 at 16 px icons, the outline plus a 2 px tip), filled (modern) or in 3 segments (retro); the percent beside it when the user's Settings > Battery % is on (UI backlog L-10; a fresh store starts from `status_percent`). Before the battery, space.m apart (two groups: twice the gap inside one): the **volume**, a speaker icon (a muted one when muted, the level then `text_dim`), space.s, and the step level in role caption (`PL_VOL_DB_QUIET` - vol_db, 0 the quietest; UI backlog L-9; while the wheel turns the volume, an overlay over the content band shows the level in role hero above 30 progress segments, in a `surface` panel of radius `row` (retro: a window), until `UI_VOL_OVERLAY_MS` after the last detent). **Title** (role title) centred between the two sides, cut with an ellipsis; Now playing has none (the screen is self-evident, and the bar holds its state). Retro text is in capitals. |
 | **Now-playing bar** | `now_h` tall at the bottom of every screen except Now playing. The play icon, the track title (role body; artist too if `now_artist`), and the time on the right (role caption): elapsed / length, or only the elapsed time when the theme sets `now_time = "elapsed"` (both retro themes, which leaves room for the bold title). Its last `progress_h` rows hold the progress: a 2 px line (modern) or segments (retro). |
 | **List** | Rows of `row_h`, each with an optional icon, a label (role body; the selected row's label is role label in modern) and an optional value (role caption, right-aligned). The text column is shared by all rows: the deepest corner span among them plus `pad`. **Selected:** modern = `select` fill with radius `row` and a 3 px `accent` stripe; retro = the 8 × 8 cursor sprite plus a `select` fill. **Disabled:** `text_dim`. Dividers (modern only) run between unselected rows. Scrollbar: `scrollbar_w` wide, rounded (modern) or a dotted track (retro). |
 | **Window** | Retro only. 2 px `border_out`, 1 px gap, 1 px `border_in`, `window` fill. A list inside it uses the window's inner box instead of the panel spans. |
 | **Cover** | Modern: corners of radius `cover` with a shadow 2 px right and 3 px down. Retro: a 2 px `border_out` frame with a 1 px `border_in` inside it, and the picture ordered-dithered (4 × 4 Bayer) to the theme's palette. The picture is centred in the box (letterboxed) and drawn row by row as the JPEG decoder produces it (`ui_cover_row` is a `jpeg_row_fn`), with no picture buffer. Dithering: through a generated 512-entry table (3 bits per channel to the nearest palette colour, 1 KB) for a larger palette, by brightness for 4 tones; no division per pixel. Without a picture: a note icon in the empty box. |
 | **Progress (Now playing)** | Modern: a `progress.h` track with radius `track`, the played part in `accent`, and a `handle`-sized knob in `text`. Retro: `segment`-pitch blocks, played ones in the `segments` colours and the rest outlined in `divider`. The times sit below it, role caption. |
-| **Info line** | Format, rate and bit depth on the left; EQ state and volume on the right. Role caption, `text_dim` (retro: `text`). |
+| **Info line** | Format, rate and bit depth of the file on the left, then "HR" when the rate is above 44.1 kHz or the depth above 16 bits (UI backlog L-11); the processing state on the right ("EQ" when the EQ is on, empty when the path is bit-perfect; the volume is in the status bar). Role caption, `text_dim` (retro: `text`). |
 | **Icons** | Modern: drawn 12 × 12 (folder, note, play, pause, settings, library). Retro: 8 × 8 sprites of our own, centred in the 12 × 12 box. |
 | **Equalizer sprite** | 4 bars, 2 px wide at a 3 px pitch, up to 10 px tall; `accent` (modern) or the `eq` colours (retro). |
 
@@ -187,7 +187,8 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
 | Folders | One list of normal rows: folders first, then tracks with their length as the value. Scrollbar. The title is the current folder's name. |
 | Now playing (a, cover left) | The cover of size `cover.a` at the content's left. To its right: the title (role heading, up to two lines), the artist (body), the album (body, `text_dim`), year and track (caption, `text_dim`), and the equalizer sprite at the cover's bottom edge. Below: the progress, then the info line. No now-playing bar. |
 | Now playing (b, cover top) | The cover of size `cover.b`, centred. Below, centred: the title (heading) and artist · album (body, `text_dim`). Then the progress and the info line. |
-| Settings | One list of normal rows with each setting's value. |
+| Now playing (the player failed) | In place of the track, centred in the content band: "Can't play" (heading), the cause (body) and the fix (body, `text_dim`), wrapped at spaces and never cut (UI backlog L-12). No progress, no cover. |
+| Settings | One list of normal rows with each setting's value: the look first (Theme, Font, Row size, Now playing, Battery %), then Wheel, Screen off, Backlight, EQ, EQ bands, Keys and About. |
 
 ## Implementation (munix ui/core, ui/screens)
 * **Generated per product and board** (the `[[generated]]` entries of ui/core; D-030):
@@ -219,7 +220,7 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   decoder (T16 measured a 150 × 150 cover at 96 ms on the device). So a cover is decoded once per track. When Now
   playing updates its progress, only the progress area is redrawn, never the cover; that is partial redrawing, for
   the screens' owner.
-* **Info line:** keeps its case in every theme, so units read "kHz" and "dB" in retro too.
+* **Info line:** keeps its case in every theme, so units read "kHz" in retro too.
 * **The shell (ui/shell, T19):**
   * owns the screens and turns input events into navigation;
   * takes data and playback from its owner through callbacks, and keeps its own UI preferences (`struct ui_prefs`),

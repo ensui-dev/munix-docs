@@ -480,6 +480,8 @@ has the wrong length or is out of range gives that one setting its default at lo
 | 0x0105 | list row size (D-026) | u8, 0 compact / 1 normal / 2 large (row heights are UI tokens: 20 / 24 / 28 px, ui.md) | 1 |
 | 0x0106 | accent colour (D-026) | u8, 0-5 (0 teal) | 0 |
 | 0x0107 | font style (D-027) | u8, 0 smooth / 1 pixel | 0 |
+| 0x0108 | battery percentage (UI backlog L-10) | u8, 0 off / 1 on: the percentage beside the battery icon | 0 |
+| 0x0109 | text size (UI backlog F-5) | u8, 0 normal / 1 large: the UI maps it to its font sizes | 0 |
 | 0x0110 | EQ | u8 on, u8 bands (≤ 10), i16 preamp in 0.1 dB (−240-0), then per band u8 type (0 peak, 1 low shelf, 2 high shelf), u32 f0 (20-24000 Hz), i16 gain in 0.1 dB (±120), u16 Q × 100 (10-2000) | off |
 | 0x0120 | resume point | u8 volume (0 internal, 1 microSD), u8 flags (bit 0 playing), u32 folder hash, u32 file-name hash (`player_name_hash`), u32 frame | none |
 | 0x0121 | resume folder path | u8 n (0-8), n × u32: a hash of each level's folder name from the root (`player_name_hash` of its first 47 characters, as the browser keeps it); 0 = the root, or a point from before the path (then the folder hash above names a folder of the root). Written with the resume point (built 2026-12-24). | none |
