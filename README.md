@@ -8,6 +8,8 @@ written from, and how each milestone was tested on a real device.
   exception, a draft; SDK MIT).
 * **The device itself** (hardware, stock firmware, formats, recovery): [ap30.ensui.dev](https://ap30.ensui.dev), a
   separate project.
+* **How the device was reverse engineered** (methods, experiments, board tracing):
+  [ap30re.ensui.dev](https://ap30re.ensui.dev), a separate project.
 * **The emulator** most milestone pages cite ("ap30emu" runs): [ap30emu.ensui.dev](https://ap30emu.ensui.dev), code at
   [ensui-dev/ap30emu](https://github.com/ensui-dev/ap30emu), a separate project.
 * **Aerogel** ([mime-r/aerogel](https://github.com/mime-r/aerogel)): community firmware for the AP30, by others. The
