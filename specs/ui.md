@@ -157,6 +157,8 @@ The row heights move from D-026's first 18 / 22 / 26 px to the 4 px grid: 20 / 2
 | `border_out`, `border_in` | retro window borders (2 px outer, 1 px gap, 1 px inner) and the bars' edge line |
 | `shadow` | the cover's drop shadow (modern), the word mark's shadow (retro) |
 | retro only | `cursor`, a colour per sprite, `segments` (progress colours by position), `word` (word-mark letters), `eq`, `palette` (covers are ordered-dithered to it) |
+| `panel` | raised panels that are not bars: the menu's tiles, the volume overlay; the `surface` unless a theme sets it |
+| a theme's own (UI backlog S-4, S-5; the built-in themes set none) | `on_surface` (everything on the status bar and the now bar in this one ink, for a theme whose bars take its colour), `on_select` (the selected row's or tile's label, value and icon; such a band has no accent stripe, it is the mark), `band_cut` (the selection band's right end cut at 1:4, the top the longer edge), `nowbar` (the now bar's fill under a 2 px hem of the `surface`), `progress = "segmented"` (retro's segments, the unplayed ones filled in `divider`, with the round handle in `text` at the played end) |
 
 **Themes (draft 3):**
 * **dark** and **light:** modern style, smooth font.
