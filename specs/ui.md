@@ -335,8 +335,9 @@ compares the scene with full redraws (a navigation step 981 µs to draw against 
 ## Rules
 * **Panel shape:** content stays inside the visible span of its own rows (architecture.md § 6.5). Bars fill the
   whole width; their content sits inside the span.
-* **Fitting:** text that doesn't fit is cut with an ellipsis, never wrapped. The one exception is the Now playing
-  title, which may take two lines.
+* **Fitting:** text that doesn't fit is cut with an ellipsis, never wrapped. Two exceptions: the Now playing
+  title, which may take two lines; and the fix on the failed player's screen (UI backlog L-12), wrapped at spaces
+  and never cut, since it says what to do and must read whole.
 * **Case:** retro shows text in capitals; modern keeps it as written. The info line keeps its case everywhere
   (units).
 * **One source:** a new screen uses these components. A new visual need becomes a token or a component here first.

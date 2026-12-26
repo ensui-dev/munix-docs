@@ -643,9 +643,24 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
        sample.
      - **Cost:** estimated at about 490 k cycles per 20 ms stereo frame (about 25 MHz of core B). **ap30emu measured
        about 63 MHz** (2026-12-26): 628 ms of decode() per second of 48 kHz stereo at 88 kbit/s, about 37 million
-       instructions per second of audio, so the estimate was off by 2.5 times. The IMDCT alone takes 25.5 MHz. A
-       faster signal half is being written. Not yet measured on the device. 17 KB state, 24 KB scratch, 36 KB code
-       and tables.
+       instructions per second of audio, so the estimate was off by 2.5 times. The IMDCT alone took 25.5 MHz, and
+       above about 240 kbit/s the decoder no longer kept up (bug M-019).
+     - **The faster signal half (2026-12-26),** written by a second clean implementer: the IMDCT as a 15 x p
+       prime-factor FFT with 3-multiply twiddles, PVQ codewords from a V(n,k) table, a two-samples-a-pass comb, SSAT
+       outputs. The bitstream half is still bit-exact and the PCM still within 1 LSB (whole-file SNR 97.6 / 88.1 /
+       97.0 dB, 0.3 dB lower). ap30emu, core B at 100 MHz:
+
+       | kbit/s | Before | After |
+       |---|---|---|
+       | 88 | 62.8 % | 33.5 % |
+       | 129 | 69.8 % | 37.6 % |
+       | 193 | 81.8 % | 41.0 % |
+       | 257 | too slow | 44.1 % |
+       | 513 | too slow | 48.2 % |
+       | VBR tones, 238 | too slow | 61.6 % |
+
+       The IMDCT went from 25.3 to 10.1 MHz, and PVQ at 257 kbit/s from 38.1 to 4.6. M-019 is fixed. Not yet
+       measured on the device. Code 48.5 KB of the 56 KB slot, data 39.8 KB.
      - **Not yet:** packet-loss concealment (§ 4.4), redundancy frames, the § 4.5 mode-switch resets, and a check of
        hybrid frames (`start` = 17), which needs SILK.
 5. SILK (§ 4.2), then hybrid and mode switches (§ 4.5): vectors 02-06, then 08-12.
@@ -657,10 +672,13 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
      - **SILK and hybrid** are refused cleanly: COREB_DEC_EFORMAT at open() if the first audio packet is one, or at
        the packet mid-stream. The player then marks the track "FORMAT NOT SUPPORTED" and moves on. Low-bitrate and
        speech files are skipped until SILK.
-     - **Size:** 38.7 KB of code (56 KB slot); data 41.4 KB of the 48 KB slot (Ogg 9.3 KB, CELT state 9.7 KB, scratch
+     - **Size:** now 48.5 KB of code (56 KB slot) and 39.8 KB of data (48 KB slot), with seeking and the faster
+       signal half; when the module was first built, 38.7 KB and 41.4 KB (Ogg 9.3 KB, CELT state 9.7 KB, scratch
        18 KB, PCM 3.8 KB).
-     - **Cost:** about 63 MHz of core B for 48 kHz stereo in ap30emu (above), not yet measured on the device. With
-       the 10-band EQ also on core B that may not fit: to be checked.
+     - **Cost:** 33.5-61.6 % of core B in ap30emu with the faster signal half (above). The EQ runs on Opus with a
+       smaller share of core B than for the PCM formats (24 %: four bands at 48 kHz), so the costliest file seen stays
+       near 85 %; with five bands chosen, the one with the smallest gain is left out, and pl_status.dsp_off tells the
+       UI why.
    * **Tests:** host decodes of Ogg files made from the vector packets are exact in length and within 1 LSB of
      RFC 8251's outputs. Files ffmpeg's libopus wrote decode to the source's length to the sample, at about 45 dB
      against the source at 128 kbit/s. A 24 kbit/s file is refused as hybrid. libFuzzer ran 5 minutes, clean.
@@ -693,9 +711,9 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
        | 400 ms | 85.7 dB | 94.5 dB |
        | 600 ms | 93.6 dB | bit for bit |
 
-       The cost is the decoding at a seek: in ap30emu 251-276 ms of core B at 100 MHz, about 0.63 of the pre-roll
-       (300 ms would save 55-60 ms). seek() itself takes 3-63 ms, mostly waiting for read_at. A resume gives sound
-       379-476 ms after the key, against 212-215 ms for WAV and FLAC. A target in the first 400 ms is decoded from
+       The cost is the decoding at a seek: in ap30emu 139-149 ms of core B at 100 MHz for an 88 kbit/s file with the
+       faster signal half (253-272 ms before it). seek() itself takes 3-63 ms, mostly waiting for read_at. Before the
+       faster decoder a resume gave sound 379-476 ms after the key, against 212-215 ms for WAV and FLAC. A target in the first 400 ms is decoded from
        the start, bit for bit (§ 4.6).
      - **In ap30emu** (the ap30-player image with seeking and the M-018 fix; 240 s files with 1 s, 3 s and 20 ms
        pages):
@@ -704,7 +722,7 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
        - the length shows 4:00;
        - 30 of 30 pauses resume within 0.3 ms;
        - no underrun, no fault.
-     - **Size:** code 41.5 KB (+2.8), data 41.5 KB (+0.1).
+     - **Size of the seeking:** code 41.5 KB (+2.8), data 41.5 KB (+0.1), before the faster signal half.
      - **Host tests** (tests/host/test_opus_seek.c counts the reads), under ASan and UBSan:
        - files made from the vector packets, and a 60 s libopus file;
        - cropped, interleaved and chained streams;
@@ -717,8 +735,8 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
        seek at most: 18 on the vector streams, 5 on the 60 s libopus file (the tests); and on 240 s libopus files,
        57 seeks each: 9 with 1 s pages, 24 with 3 s pages, 1 with 20 ms pages (worst 90.4 dB over the first 200 ms).
        Damaged streams stay within the budgets.
-   * **Next:** a faster signal half (the IMDCT first), the device (the decoder's cost, the pre-roll's time), then
-     SILK and hybrid (§ 4.2, § 4.5).
+   * **Next:** the device (the decoder's cost, the pre-roll's time, the EQ's share for Opus), then SILK and hybrid
+     (§ 4.2, § 4.5).
 
 **Built for the RKNanoD (D-030).**
 * Cortex-M3: 32 × 32 → 64-bit multiply (`SMULL` / `SMLAL`), a hardware divide (`UDIV`, 2-12 cycles), no DSP or SIMD
