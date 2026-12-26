@@ -134,7 +134,8 @@ for the position:
 * the play state (stopped, playing, paused, card out), repeat, muted, the volume in dB;
 * the track's index and count, its length and position in ms, its format and rate;
 * title, artist and album (UTF-8, 32 bytes each), and the file name (40 bytes);
-* the folder's name;
+* the folder's name (empty at a volume's top) and its id (`folder_id`, 2026-12-26: which folder it is, § 6;
+  0: none);
 * change counters: track, position, state, tags, DSP;
 * the playback errors (underruns, skipped files) for a diagnostics screen.
 
@@ -149,16 +150,24 @@ One browser session per app (`services/browser`, its current folder in chunks of
 | `BRS_ROOT` = 1 | w1 = volume (0 = the microSD, 1 = the internal user volume) | w1 = entries, w2 = folders |
 | `BRS_ENTER` = 2 | w1 = entry index | w1 = 1 entered / 0 a file; w2 = entries, w3 = folders |
 | `BRS_UP` = 3 | | w1 = 1 / 0 at the root; w2 = entries, w3 = folders |
-| `BRS_READ` = 4 | w1 = first entry, w2 = count, w3 = buffer, w4 = its size | w1 = entries copied, as `struct brs_item` {name[48], hash, size, kind} (60 bytes) |
+| `BRS_READ` = 4 | w1 = first entry, w2 = count, w3 = buffer, w4 = its size | w1 = entries copied, as `struct brs_item` {name[48], hash, size, kind} (60 bytes); `size` is a file's bytes, or a folder's id |
 | `BRS_INFO` = 5 | w1 = buffer for the title (48 bytes: the folder's name; at the root the volume's name, or "microSD" / "Internal" without one) | w1 = depth, w2 = entries, w3 = folders, w4 = entries left out (past 4096), w5 = the last fs error |
 | `BRS_VOLS` = 8 (2026-12-24) | (no session needed; nothing is read) | w1 = bit v set: volume v is there, w2 = a counter that changes whenever a volume goes or comes back |
+| `BRS_ID` = 9 (2026-12-26) | | w1 = the id of the folder listed |
+
+**Folder ids (2026-12-26):** two folders can share a name ("CD1" in two albums), so a UI that marks the folder or
+track playing compares ids, not names. An id is volume << 31 | (first cluster + 1), with cluster 0 for a volume's
+top; it is never 0. `BRS_ID` gives the listed folder's, `size` in a folder's row that folder's, and `folder_id` in
+the player's status page (§ 5) the playing one's; the track counter there moves when the folder changes. Apps treat
+the number as opaque. It holds only while the counter of `BRS_VOLS` stands: another card may give it to another folder.
 
 A UI copies only the rows it shows: 10 rows are 600 bytes, one call. A volume that goes away (a card pulled) ends
 the session only when the session is on it. A UI with a list of volumes asks `BRS_VOLS` to keep that list current:
 the AP30 player's UI does so once a second while the list or a volume's root is on the screen.
 
 **The playing track's picture (built 2026-12-24):** `BRS_PIC` = 6 returns its kind (none, JPEG, PNG, other), its
-length and a token that changes with the track; `BRS_PIC_READ` = 7 copies up to 512 bytes at an offset. The UI app
+length and a token (the file's name hash; 0 for a track without a picture, so the player page's track counter is what
+tells a track change); `BRS_PIC_READ` = 7 copies up to 512 bytes at an offset. The UI app
 decodes the picture itself, row by row into its canvas, so neither side holds a whole picture: the base keeps only
 where each track's picture is (the tag reader finds it). On the browser's server, whose task may block on the
 card.
