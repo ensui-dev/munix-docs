@@ -185,7 +185,8 @@ used. No session is needed.
 * **Names:** a theme is known by the short name in its file, not by the file's name or a position, so a card swap
   cannot turn one theme into another. A name on both volumes is the internal volume's.
 * **The list** is read once per change of the volumes (32 themes at most, sorted without case) and then answered from
-  RAM. `THM_READ` is refused (`SYS_ESTATE`) when a volume changed during the read.
+  RAM. `THM_READ` is refused (`SYS_ESTATE`) when a volume changed during the read. While the chosen theme's file is on
+  no volume, `THM_READ` answers from the internal copy (storage.md, area sectors 64-79); `THM_LIST` does not show it.
 * **Checks:** the base checks the fixed fields (magic, version, frame-buffer order, lengths, name); the reader checks
   the CRCs before it draws anything.
 * **Swaps:** the requests run on the browser's task inside its busy flag, so taking a volume from the browser and
@@ -205,7 +206,7 @@ store.
 | Request | Words | Reply |
 |---|---|---|
 | `SYSI_STATUS` = 1 | | w1 = status-page address, w2 = size, w3 = version |
-| `SYSI_POWER_OFF` = 2 | | the system's power-off path (settings flushed, the player's resume point saved) |
+| `SYSI_POWER_OFF` = 2 | | the system's power-off path (settings flushed, the player's resume point saved, the theme's power-off screen); no reply. `SYS_ENOSYS` in an image without one |
 | `SYSI_POLICY` = 3 | w1 = screen-off after (s, 0 = never), w2 = backlight (0-100 %) | applied at once and saved as settings 0x0130 / 0x0131 |
 | `SYSI_STATE_SAVE` = 4 | w1 = data, w2 = length (≤ 256) | kept in RAM by the base for the next start of the same app id (lost at power-off) |
 | `SYSI_STATE_LOAD` = 5 | w1 = buffer, w2 = its size | w1 = the length kept (0 = none) |
@@ -216,7 +217,12 @@ each with a change counter. `APP_EV_SYSTEM` is set on a change of percent, charg
 `SYSI_STATUS_HAS`): the kernel's and the product's versions (SemVer, D-024: `kernel/VERSION` and the product's
 `[product] version`, which also sets the image header's x.y.z) and the storage read errors since boot. The AP30
 player's UI shows them in Settings → About with the uptime, the battery and the player's underruns and skipped
-files, for a tester's report.
+files, for a tester's report. Appended 2026-12-26: `can`, what the image can do (`SYSI_CAN_POWER_OFF` = 1), fixed from
+the start.
+
+**Power held alone for 2 s** takes the same path in the AP30 player, with the screen on or off. A press with any other
+key in it (the kill chord) does not count, nor does the press that started the player. Where USB power keeps the chip
+on, the screen stays dark until Power is pressed anew.
 
 ## 9. The UI app's place [built in part, emulator]
 * **Bundled, loaded from flash.** The UI app's container stays in the image file on the internal flash, outside the

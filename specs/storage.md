@@ -410,7 +410,13 @@ MUNIX's 0x63800. Aerogel image D reads and writes no internal sector at all: its
 | Area sectors | Content |
 |---|---|
 | 0-63 | settings ring: 32 slots of 2 sectors |
-| 64-2047 | reserved for MUNIX (favourites, bookmarks, the library index: beta) |
+| 64-79 | a copy of the chosen theme's file, for the start-up and power-off screens and for a start without its card |
+| 80-2047 | reserved for MUNIX (favourites, bookmarks, the library index: beta) |
+
+**The theme's copy** (built, emulator; written only with the option `flash_settings`): the `.mthm` file as it is, from
+sector 64, zeros after its end; one copy, no header. The file's own CRCs tell a copy cut short by a power loss, and it
+counts only while its name equals setting 0x010A. The base writes it when the theme is chosen and when the UI reads a
+changed file, only the sectors that differ (4 for a 1.6 KB theme). A chosen theme without a file leaves it as it is.
 
 **Slot format** (little-endian):
 | Offset | Size | Field |
