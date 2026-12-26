@@ -271,6 +271,11 @@ built to be more efficient than the hand-written redraws, not only easier.
    fill across the screen is one run per column, so each row filling its own band had cost a screen change 80 % of
    its extra time over the hand-written path (ap30emu profile). T21: a screen change 3191 -> 2535 µs (the
    hand-written path 2510), navigation 1217 -> 1025 µs.
+   An overlay is drawn over the screen as it is (`UI_NODE_OVER`, 2026-12-26): when such a node appears, nothing
+   under it is repainted, only it and the nodes after it in its box, after the rectangles and sent as one more
+   (joined to the last if there are 4 already). When it goes, its box is damage as any node's. The volume overlay is
+   two nodes: that frame, whose arguments leave the level out, and an opaque core (the box less its rounded corner
+   rows) that holds the level, so a detent repaints the core alone and never a cover under it.
 5. **Scroll (2026-12-24, UI backlog C-1).** A builder may say that an area's pixels move by dy rows
    (`ui_scene_scroll`). The commit moves them in the frame buffer (per column on the AP30, where columns are
    contiguous), and moves the previous build's movable nodes (`UI_NODE_MOVES`: a list row, whose hash leaves out
