@@ -57,7 +57,11 @@ the four symbols (D-023); everything else comes from **font files** on the inter
 
 **Lookup, per character:** the built-in font for the role, then the font file's strike for the role's style and
 size, then a **replacement box** (a hollow rectangle the size of the font's digits), also for a malformed byte (one
-box per bad byte). The '?' fallback goes.
+box per bad byte). The '?' fallback goes. **Large text** (F-5, D-039): a Large size the
+image has no table for keeps only its metrics built in, so measuring and fitting never fetch. Its built-in characters
+are drawn from the image's own font file, `large.mfnt` in the slot's resource store (a complete strike of that style
+and size), and only from it; every other character's lookup never goes to a complete strike. Without that file
+Large is not offered.
 
 **The fonts (D-035):**
 | Style | Source | Strikes | Covers |
@@ -130,9 +134,9 @@ rate while scrolling a Japanese folder.
 |---|---|---|
 | grid | unit 4 | Every size and position is a multiple of 4, except type sizes and 1 px lines |
 | space | xs 2, s 4, m 8, l 12, xl 16 | Gaps and paddings come only from this scale |
-| type | caption 11/12, body 13/14, label 13/14 bold, title 13/14 bold, heading 17/16 bold, hero 24/32 bold (smooth / pixel px) | Text uses a role, never a size |
+| type | caption 11/12, body 13/14, label 13/14 bold, title 13/14 bold, heading 17/16 bold, hero 24/32 bold (smooth / pixel px); Large text (Settings > Text size, F-5, D-039): caption 13/14, body 17/16, label 17/16 bold, heading 24/16 bold, title and hero as they are; the bars (status, now-playing) keep their Normal text | Text uses a role, never a size; Large moves each content role one step up this scale, never to a size off it |
 | bars | status_h 20, now_h 24 (with the progress line), progress_h 4, status_percent off (the Battery % setting's default), now_artist off | Every screen has the same two bars |
-| list | row_h 20 / 24 / 28 (compact / normal / large, D-026), icon 16 (12 until UI backlog L-8), icon_gap 8, pad 12, value_gap 8, scrollbar_w 3 | Every list is one component |
+| list | row_h 20 / 24 / 28 (compact / normal / large, D-026), 32 (large with Large text: Large text takes the next row height, so it keeps its spacing), icon 16 (12 until UI backlog L-8), icon_gap 8, pad 12, value_gap 8, scrollbar_w 3 | Every list is one component |
 | content | margin 12 | The minimum gap between content and the panel edge, on top of the panel's own corner spans |
 | cover | a 112, b 96 | The two Now playing layouts |
 | progress | h 4, segment 8, handle 10 | |
@@ -185,10 +189,10 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
 |---|---|
 | Main menu | Modern (since UI backlog L-4): a 2 × 2 grid of tiles, each the item's icon at twice the icon size above its label, the selected tile in `select`, the others in `surface`; Up / Down change the row, Left / Right the column. Retro: a list of large rows: the word mark (role hero, one `word` colour per letter, shadow 2 px), then the list in a window. Library is disabled until the beta (value "soon"). |
 | Folders | One list of normal rows: folders first, then tracks with their length as the value. Scrollbar. The title is the current folder's name. A frame never waits for the card (UI backlog C-9): a row not read yet draws empty and the selection moves at once, then the rows are read and the page drawn again before any key that came meanwhile; while a key repeats or the wheel turns, rows are read as they are drawn, so each page passed shows its names. |
-| Now playing (a, cover left) | The cover of size `cover.a` at the content's left. To its right: the title (role heading, up to two lines), the artist (body), the album (body, `text_dim`), year and track (caption, `text_dim`), and the equalizer sprite at the cover's bottom edge. Below: the progress, then the info line. No now-playing bar. |
+| Now playing (a, cover left) | The cover of size `cover.a` at the content's left. To its right: the title (role heading, up to two lines), the artist (body), the album (body, `text_dim`), year and track (caption, `text_dim`), and the equalizer sprite at the cover's bottom edge. The title is cut last, since it names the track: when two title lines and every line under them do not fit beside the cover, the year line gives way, then the album line, before the title is cut to one line (Large text: "Morning / Light", the artist, the album). Below: the progress, then the info line. No now-playing bar. |
 | Now playing (b, cover top) | The cover of size `cover.b`, centred. Below, centred: the title (heading) and artist · album (body, `text_dim`). Then the progress and the info line. |
 | Now playing (the player failed) | In place of the track, centred in the content band: "Can't play" (heading), the cause (body) and the fix (body, `text_dim`), wrapped at spaces and never cut (UI backlog L-12). No progress, no cover. |
-| Settings | One list of normal rows with each setting's value: the look first (Theme, Font, Row size, Now playing, Battery %), then Wheel, Screen off, Backlight, EQ, EQ bands, Keys and About. While the file playing runs fewer EQ bands than chosen, or none, the EQ row's value gives the player's reason after the preset: "Bass · off for DSD", "Bass · fewer bands for OPUS" (UI backlog L-13; no count, which is the player's). |
+| Settings | One list of normal rows with each setting's value: the look first (Theme, Font, Text size, Row size, Now playing, Battery %), then Wheel, Screen off, Backlight, EQ, EQ bands, Keys and About. While the file playing runs fewer EQ bands than chosen, or none, the EQ row's value gives the player's reason after the preset: "Bass · off for DSD", "Bass · fewer bands for OPUS" (UI backlog L-13; no count, which is the player's). |
 
 ## Implementation (munix ui/core, ui/screens)
 * **Generated per product and board** (the `[[generated]]` entries of ui/core; D-030):
