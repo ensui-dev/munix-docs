@@ -608,7 +608,7 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
 2. Packets (§ 3): TOC, framing codes 0-3, padding, the § 3.4 validity rules (`R1`-`R7`): **done**, `opus_packet.c`.
    Tested against a second parser written in the test from the same prose (6,000 random and hand-made packets, the
    § 3.2.5 padding examples), and every packet of the 12 official vectors parses as well formed.
-3. Ogg demux (RFC 3533) + `OpusHead` / `OpusTags` (RFC 7845): **done** except seeking.
+3. Ogg demux (RFC 3533) + `OpusHead` / `OpusTags` (RFC 7845): **done** (the output gain and seeking are in the module: step 6).
    * `ogg.c`: one logical stream, chosen by the magic of its first packet. **Streaming (2026-12-25):** only a page's
      header and one packet are held, and the packets go out as the body is read. Each page's CRC is checked when its
      last byte has been read: a damaged page is counted, and a packet it left open is dropped. So a damaged page's
@@ -624,7 +624,8 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
      packet the samples to drop (pre-skip, § 4.2) and to keep (end trimming, § 4.4), with § 4.5's validity rules.
      Tested against a whole-stream model on 250 written files (cropped starts, end trims, invalid streams), and on
      files ffmpeg wrote: the samples kept equal the source's length to the sample (7 s, 1.2345 s, 10 ms, 3.3 s).
-   * Still to do: seeking by granule (bisection over pages, then the 80 ms pre-roll of RFC 7845 § 4.6).
+   * The output gain and seeking by granule (a bisection over pages, then the pre-roll of RFC 7845 § 4.6, 400 ms
+     here) are done in the module: step 6.
      Bisection reads the file at several offsets per seek: module ABI 1.5's `svc->read_at` (in open() and seek()),
      which the player answers from core A. Tags go through `services/library` (Vorbis comments, as FLAC already does).
    * Memory: 9,268 bytes (one packet of 8 KiB, a header, a 794-byte look-ahead). The CRC uses a 64-byte nibble
@@ -632,16 +633,19 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
 4. CELT (§ 4.3) until vectors 01, 07 and 11 match `rng` on every packet and pass the PCM measure. Music Opus is
    almost always CELT, so this step plays most `.opus` files.
    * A first CELT layer (2026-12-25) was written with the reference code in view. It was never committed and has
-     been deleted. CELT is now written again in two parties from the prose and that spec, and is proven on the
-     vectors' final range values and the PCM measure (against RFC 8251's vectors).
+     been deleted. CELT is now written again in two parties from the prose and [opus_celt.md](opus_celt.md), and is proven on the
+     vectors' final range values and the PCM measure ([M](opus_celt.md#m-the-tests), against RFC 8251's vectors).
    * **The CELT layer is done (2026-12-25)**, written by a separate implementer that worked only from the RFC prose
-     and that spec, and did not have the reference code.
+     and [opus_celt.md](opus_celt.md), and did not have the reference code.
      - **Final range:** equal on all 11,058 CELT packets (01, 07, 11 and the CELT packets of 08, 09, 10).
      - **PCM at 48 kHz stereo** against RFC 8251's outputs, whole file / worst 20 ms window:
        01: 97.9 / 69.0 dB; 07: 88.4 / 63.5 dB; 11: 97.3 / 69.4 dB (pass 48 dB). It is within 1 LSB on every
        sample.
-     - **On the device (estimated):** about 490 k cycles per 20 ms stereo frame, about 25 MHz of core B, not yet
-       measured; 17 KB state, 24 KB scratch, 36 KB code and tables.
+     - **Cost:** estimated at about 490 k cycles per 20 ms stereo frame (about 25 MHz of core B). **ap30emu measured
+       about 63 MHz** (2026-12-26): 628 ms of decode() per second of 48 kHz stereo at 88 kbit/s, about 37 million
+       instructions per second of audio, so the estimate was off by 2.5 times. The IMDCT alone takes 25.5 MHz. A
+       faster signal half is being written. Not yet measured on the device. 17 KB state, 24 KB scratch, 36 KB code
+       and tables.
      - **Not yet:** packet-loss concealment (§ 4.4), redundancy frames, the § 4.5 mode-switch resets, and a check of
        hybrid frames (`start` = 17), which needs SILK.
 5. SILK (§ 4.2), then hybrid and mode switches (§ 4.5): vectors 02-06, then 08-12.
@@ -655,8 +659,8 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
        speech files are skipped until SILK.
      - **Size:** 38.7 KB of code (56 KB slot); data 41.4 KB of the 48 KB slot (Ogg 9.3 KB, CELT state 9.7 KB, scratch
        18 KB, PCM 3.8 KB).
-     - **Cost on the device:** not measured yet. The estimate is about 25 MHz of core B for 48 kHz stereo, with the
-       hot loops at -O2.
+     - **Cost:** about 63 MHz of core B for 48 kHz stereo in ap30emu (above), not yet measured on the device. With
+       the 10-band EQ also on core B that may not fit: to be checked.
    * **Tests:** host decodes of Ogg files made from the vector packets are exact in length and within 1 LSB of
      RFC 8251's outputs. Files ffmpeg's libopus wrote decode to the source's length to the sample, at about 45 dB
      against the source at 128 kbit/s. A 24 kbit/s file is refused as hybrid. libFuzzer ran 5 minutes, clean.
@@ -665,7 +669,56 @@ held until 2026-12-25 (D-036, amended: the CELT layer is written in two parties;
      - the two CELT files play at 48 kHz, gaplessly, 14 s of the right tones;
      - the hybrid file between them is skipped;
      - the output re-clocks to 44.1 kHz for the WAV, and back for the next Opus file.
-   * **Next:** seeking (read_at with a fixed read limit, tested on a damaged file), then SILK and hybrid (§ 4.2, § 4.5).
+   * **Length and seeking (2026-12-25, not yet on the device).** Both use `svc->read_at` with a fixed number of reads, so
+     no stream, however damaged, holds the player longer: at most 12 in open(), 32 in a seek.
+     - **The length** comes from the first audio page (the initial granule position, RFC 7845 § 4.5) and the last page
+       (§ 4.4). It is exact, also for a cropped stream that starts above granule 0. With a second stream chained after
+       the first it is unknown (0), because the search from the end gives up within its reads.
+     - **A seek** bisects over pages, weighted by the granule positions, for the latest page at least 400 ms before
+       the target. The input restarts there. Whole packets up to 400 ms before the target are passed without decoding;
+       the rest is decoded from the reset state, and its samples before the target are dropped. Each probe scans at most
+       4 windows of 8.3 KB, so pages of other streams or junk cost a few reads, not the budget. A pre-roll that begins
+       within a second of the start, a failed read, or a spent budget restarts from the first audio page instead
+       (from the first byte when the comment header does not finish its page). The seek always lands on the frame asked
+       for.
+     - **The pre-roll is 400 ms**, not § 4.6's minimum of 80 ms, because of what we measured. Started 80 ms early, our
+       decoder still differs from a decode of the whole stream by 20-37 dB over the first 300 ms, while the coarse
+       energies converge. A pause and resume reopens the track and seeks, so this would be heard there. The worst
+       first 20 ms after the target, over 30 random targets (libopus file / CELT vectors):
+
+       | Pre-roll | libopus file | CELT vectors |
+       |---|---|---|
+       | 80 ms | 25.4 dB | 19.8 dB |
+       | 200 ms | 61.3 dB | 35.0 dB |
+       | 400 ms | 85.7 dB | 94.5 dB |
+       | 600 ms | 93.6 dB | bit for bit |
+
+       The cost is the decoding at a seek: in ap30emu 251-276 ms of core B at 100 MHz, about 0.63 of the pre-roll
+       (300 ms would save 55-60 ms). seek() itself takes 3-63 ms, mostly waiting for read_at. A resume gives sound
+       379-476 ms after the key, against 212-215 ms for WAV and FLAC. A target in the first 400 ms is decoded from
+       the start, bit for bit (§ 4.6).
+     - **In ap30emu** (the ap30-player image with seeking and the M-018 fix; 240 s files with 1 s, 3 s and 20 ms
+       pages):
+       - every seek starts on the exact frame, and its first 20 ms are 85.6 dB or better against a straight play;
+       - read_at per seek: 3, 5-10, 10-23;
+       - the length shows 4:00;
+       - 30 of 30 pauses resume within 0.3 ms;
+       - no underrun, no fault.
+     - **Size:** code 41.5 KB (+2.8), data 41.5 KB (+0.1).
+     - **Host tests** (tests/host/test_opus_seek.c counts the reads), under ASan and UBSan:
+       - files made from the vector packets, and a 60 s libopus file;
+       - cropped, interleaved and chained streams;
+       - every read_at failing;
+       - a comment header sharing its page;
+       - 40 damaged and crafted streams: random, falling or missing granules, lost pages, junk, floods of fake
+         headers with the stream's serial, cuts.
+
+       Every seek lands exactly and plays to the exact end, at 87.8 dB or better over its first 20 ms. Reads per
+       seek at most: 18 on the vector streams, 5 on the 60 s libopus file (the tests); and on 240 s libopus files,
+       57 seeks each: 9 with 1 s pages, 24 with 3 s pages, 1 with 20 ms pages (worst 90.4 dB over the first 200 ms).
+       Damaged streams stay within the budgets.
+   * **Next:** a faster signal half (the IMDCT first), the device (the decoder's cost, the pre-roll's time), then
+     SILK and hybrid (§ 4.2, § 4.5).
 
 **Built for the RKNanoD (D-030).**
 * Cortex-M3: 32 × 32 → 64-bit multiply (`SMULL` / `SMLAL`), a hardware divide (`UDIV`, 2-12 cycles), no DSP or SIMD
