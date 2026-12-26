@@ -142,7 +142,7 @@ for the position:
 when it redraws its progress bar each second.
 
 ## 6. Folder browser (`MAPP_P_MUSIC`) [P]
-One browser session per app (`services/browser`, the BR_MAX = 256 entries of its current folder in system RAM).
+One browser session per app (`services/browser`, its current folder in chunks of 64 entries, up to BR_MAX = 4096 since 2026-12-24, F-005).
 
 | Request | Words | Reply |
 |---|---|---|
@@ -150,7 +150,7 @@ One browser session per app (`services/browser`, the BR_MAX = 256 entries of its
 | `BRS_ENTER` = 2 | w1 = entry index | w1 = 1 entered / 0 a file; w2 = entries, w3 = folders |
 | `BRS_UP` = 3 | | w1 = 1 / 0 at the root; w2 = entries, w3 = folders |
 | `BRS_READ` = 4 | w1 = first entry, w2 = count, w3 = buffer, w4 = its size | w1 = entries copied, as `struct brs_item` {name[48], hash, size, kind} (60 bytes) |
-| `BRS_INFO` = 5 | w1 = buffer for the title (48 bytes: the folder's name; at the root the volume's name, or "microSD" / "Internal" without one) | w1 = depth, w2 = entries, w3 = folders, w4 = entries left out (past 256), w5 = the last fs error |
+| `BRS_INFO` = 5 | w1 = buffer for the title (48 bytes: the folder's name; at the root the volume's name, or "microSD" / "Internal" without one) | w1 = depth, w2 = entries, w3 = folders, w4 = entries left out (past 4096), w5 = the last fs error |
 | `BRS_VOLS` = 8 (2026-12-24) | (no session needed; nothing is read) | w1 = bit v set: volume v is there, w2 = a counter that changes whenever a volume goes or comes back |
 
 A UI copies only the rows it shows: 10 rows are 600 bytes, one call. A volume that goes away (a card pulled) ends
@@ -162,6 +162,26 @@ length and a token that changes with the track; `BRS_PIC_READ` = 7 copies up to 
 decodes the picture itself, row by row into its canvas, so neither side holds a whole picture: the base keeps only
 where each track's picture is (the tag reader finds it). On the browser's server, whose task may block on the
 card.
+
+**Theme files (built 2026-12-26, host tests and ap30emu; UI backlog S-1).** The same capability serves requests from 32
+(`BRS_MORE`) up for other files of the same volumes; today the `.mthm` theme files in `/MUNIX/THEMES`
+(munix `svc_theme.h`, `services/appsrv/theme`). They share the capability because apps have eight slots and seven are
+used. No session is needed.
+
+| Request | In | Out |
+|---|---|---|
+| `THM_LIST` = 32 | w1 = index, w2 = a `struct thm_item`, w3 = its size | w1 = 1 filled / 0 past the last, w2 = the change counter (as `BRS_VOLS`) |
+| `THM_READ` = 33 | w1 = the theme's name (16 bytes, zero-filled), w2 = offset, w3 = buffer, w4 = bytes | w1 = copied, w2 = the change counter |
+
+* **Names:** a theme is known by the short name in its file, not by the file's name or a position, so a card swap
+  cannot turn one theme into another. A name on both volumes is the internal volume's.
+* **The list** is read once per change of the volumes (32 themes at most, sorted without case) and then answered from
+  RAM. `THM_READ` is refused (`SYS_ESTATE`) when a volume changed during the read.
+* **Checks:** the base checks the fixed fields (magic, version, frame-buffer order, lengths, name); the reader checks
+  the CRCs before it draws anything.
+* **Swaps:** the requests run on the browser's task inside its busy flag, so taking a volume from the browser and
+  waiting for it covers them.
+* **Open:** the internal volume's files change over USB once USB writes exist; that must move the counter too.
 
 ## 7. Settings (`MAPP_P_SETTINGS`) [P]
 | Request | Words | Reply |
