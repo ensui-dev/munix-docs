@@ -184,11 +184,11 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
 | Screen | Content |
 |---|---|
 | Main menu | Modern (since UI backlog L-4): a 2 × 2 grid of tiles, each the item's icon at twice the icon size above its label, the selected tile in `select`, the others in `surface`; Up / Down change the row, Left / Right the column. Retro: a list of large rows: the word mark (role hero, one `word` colour per letter, shadow 2 px), then the list in a window. Library is disabled until the beta (value "soon"). |
-| Folders | One list of normal rows: folders first, then tracks with their length as the value. Scrollbar. The title is the current folder's name. |
+| Folders | One list of normal rows: folders first, then tracks with their length as the value. Scrollbar. The title is the current folder's name. A frame never waits for the card (UI backlog C-9): a row not read yet draws empty and the selection moves at once, then the rows are read and the page drawn again before any key that came meanwhile; while a key repeats or the wheel turns, rows are read as they are drawn, so each page passed shows its names. |
 | Now playing (a, cover left) | The cover of size `cover.a` at the content's left. To its right: the title (role heading, up to two lines), the artist (body), the album (body, `text_dim`), year and track (caption, `text_dim`), and the equalizer sprite at the cover's bottom edge. Below: the progress, then the info line. No now-playing bar. |
 | Now playing (b, cover top) | The cover of size `cover.b`, centred. Below, centred: the title (heading) and artist · album (body, `text_dim`). Then the progress and the info line. |
 | Now playing (the player failed) | In place of the track, centred in the content band: "Can't play" (heading), the cause (body) and the fix (body, `text_dim`), wrapped at spaces and never cut (UI backlog L-12). No progress, no cover. |
-| Settings | One list of normal rows with each setting's value: the look first (Theme, Font, Row size, Now playing, Battery %), then Wheel, Screen off, Backlight, EQ, EQ bands, Keys and About. |
+| Settings | One list of normal rows with each setting's value: the look first (Theme, Font, Row size, Now playing, Battery %), then Wheel, Screen off, Backlight, EQ, EQ bands, Keys and About. While the file playing runs fewer EQ bands than chosen, or none, the EQ row's value gives the player's reason after the preset: "Bass · off for DSD", "Bass · fewer bands for OPUS" (UI backlog L-13; no count, which is the player's). |
 
 ## Implementation (munix ui/core, ui/screens)
 * **Generated per product and board** (the `[[generated]]` entries of ui/core; D-030):
