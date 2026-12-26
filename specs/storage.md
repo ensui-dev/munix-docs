@@ -481,7 +481,7 @@ has the wrong length or is out of range gives that one setting its default at lo
 | 0x0100 | volume | u8, attenuation 20-80 dB | 40 |
 | 0x0101 | theme (D-025, D-029) | u8, 0 dark / 1 light / 2 retro (coloured) / 3 retro LCD | 0 (a product sets its own default: the AP30 product 2) |
 | 0x0102 | wheel (D-025) | u8, 0 volume only / 1 volume on Now playing, lists scroll | 0 |
-| 0x0103 | key remap (D-025) | up to 8 × {u8 from, u8 to}, key codes 1-31, from ≠ to | none |
+| 0x0103 | key remap (D-025) | up to 8 × {u8 from, u8 to}, key codes 1-31, from ≠ to; to: the key whose own action it takes (7, Function: Now playing), or 16 = nothing | none |
 | 0x0104 | Now playing layout (D-026) | u8, 0 cover left / 1 cover top | 0 |
 | 0x0105 | list row size (D-026) | u8, 0 compact / 1 normal / 2 large (row heights are UI tokens: 20 / 24 / 28 px, ui.md) | 1 |
 | 0x0106 | accent colour (D-026) | u8, 0-5 (0 teal) | 0 |
