@@ -26,6 +26,14 @@ path first ([AP30 recovery guide](https://ap30.ensui.dev/guides/recovery)). The 
 can brick or damage your device. MUNIX and this site are not affiliated with Hidizs or Rockchip.
 
 ## Start here
+| You are… | Read |
+|---|---|
+| an AP30 owner who wants to know if MUNIX is ready | [Where MUNIX stands](overview/project_status.md) |
+| new here and want to build it and see it run | [Getting started](overview/getting_started.md) |
+| writing an app | [Your first app](overview/first_app.md) |
+| changing the player's colours | [Making a theme](overview/making_a_theme.md) |
+| putting an image together or adding a part | [Components and images](overview/components_and_images.md) |
+
 * [Overview](overview/README.md): goals, design in one page, the roadmap and where it stands.
 * [Specifications](specs/README.md): architecture, decisions, and one specification per subsystem.
 * [Milestones and tests](milestones/README.md): building MUNIX, and each milestone's test image, procedure and
@@ -35,6 +43,12 @@ can brick or damage your device. MUNIX and this site are not affiliated with Hid
 ```
 overview/
   README.md            goals, design summary, roadmap and status, licence, clean-room rules
+  project_status.md    for owners: what works, what is missing, can I install it
+  getting_started.md   tools, build, first run in the emulator
+  running_in_the_emulator.md  card folders, keys, scripted runs
+  first_app.md         a small app, step by step
+  making_a_theme.md    a theme file, step by step
+  components_and_images.md  component.toml and image.toml by example, build errors
 specs/
   README.md            what the specifications are and how facts are tagged
   architecture.md      kernel, dual-core model, memory, apps, components, audio engine, roadmap

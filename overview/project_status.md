@@ -1,0 +1,57 @@
+# Where MUNIX stands
+
+In plain words, for AP30 owners who found this site. State of 27 December 2026.
+
+**MUNIX is not ready to install.** There is no download, no installer and no release. It is a new firmware for the AP30, written
+from scratch, and its music player already works on the developer's own player. It still lacks things
+that most people need every day, and a mistake while installing it can leave a player that does not start.
+
+## What works today
+
+On one AP30, in daily use since 26 December 2026:
+
+* plays WAV, FLAC, MP3, DSD and Opus from the microSD card and the internal storage, without gaps between tracks (the formal test runs are still to be done);
+* browses folders, shows covers and track information;
+* an equaliser, themes, text sizes, and a choice of what the keys do;
+* keeps its settings and its place in the music when it is switched off;
+* a computer can read the card and the internal storage over USB, but not write to them.
+
+## What is missing
+
+These come before the first test release ("alpha"):
+
+* the music library: artists, albums, search, playlists, and favourites;
+* copying music over USB (today the card goes into a card reader);
+* AAC files (`.m4a`);
+* Bluetooth, and use as a USB sound card;
+* an updater that goes back to the old version by itself when a new one fails;
+* an install and recovery guide.
+
+The exact list, with the state of every point: [Releases](../milestones/releases.md). There is no date.
+
+## Who gets the first versions
+
+The alpha is for the developer and a few people who know the recovery path. The beta after it is for more testers. A version for
+everyone comes only when it has been used for longer, and when updates have proved that they can fail without harm.
+
+## What can I do now?
+
+| You want | Look here |
+|---|---|
+| help with your AP30 and its official firmware | [ap30.ensui.dev](https://ap30.ensui.dev) |
+| to see MUNIX without any risk | build it and run it on your computer: [Getting started](getting_started.md) |
+| to see other firmware for the AP30, made by others | [community projects](https://ap30.ensui.dev/related/community_projects). The same care applies: a backup and a practised way back first |
+| to report something or help | [the project on GitHub](https://github.com/ensui-dev/munix) |
+
+## Questions
+
+**Will it cost anything?** No. It is free software; see the [licence](README.md#licence).
+
+**Is it from Hidizs?** No. MUNIX is not connected to Hidizs or Rockchip, and they do not support it.
+
+**Will it run on other players?** The design allows for other players with the same chip. The Snowsky Echo Mini is the next
+candidate; that is planned, not done.
+
+**Can the official firmware come back afterwards?** Yes, that is how the tests work: every test ends with putting the earlier firmware
+back, through the player's own boot loader, which MUNIX does not touch. It takes a computer and the
+[recovery procedure](https://ap30.ensui.dev/guides/recovery), which is not a beginner's task.
