@@ -374,7 +374,7 @@ The computed part 2 start (0x82000) and size (442 368 sectors) match the measure
   journal/two-copy scheme and never during a track transition. **Built (munix services/cfgstore, 2026-12-23):** see
   § Writes and the settings store.
 
-## The file service (MUNIX, D-037, approved 2026-12-27; not built yet)
+## The file service (MUNIX, D-037, approved 2026-12-27; phase 1 in work)
 
 ### Why
 Today the file system is a library (`services/storage/fs.c`, FAT32 and exFAT, read-only) that each user mounts on
@@ -426,6 +426,32 @@ drives, file-level USB transfer and phone sync.
 6. **The only writer** (when D-017's stages come): metadata in a power-cut-safe order (data, then the FAT or bitmap,
    then the directory entry; a copy goes to a temporary name and is renamed at the end), never during a track
    transition, and the volume detached first whenever a computer gets it block by block (USB mass storage).
+
+### Phase 1 as built (2026-12-27, in ap30emu, not yet on the device)
+Reading the code showed that one owner per volume needs no new task and no lock:
+
+* **The owner is the device's block server.** It already does all of a device's reads, one after the other, with
+  priority inheritance. `blk_run(b, fn, arg)` runs a step in its task, in turn with the reads. A step makes at most one
+  short device access and uses at most 128 bytes of the server's stack, so the player waits for a step, never a pass.
+* **What is shared is small:** only the window into the FAT (4 KiB) changes while a volume is mounted. A look into it
+  is a step (`struct fs_share`); one step follows a chain to the window's end, up to 1,024 clusters. A folder pass
+  keeps its state at the caller (`struct fs_dir`), so an open listing costs the service nothing.
+* **One `struct fs_vol` per volume** for the browser, player, fonts, themes and resume lookup (`fs_mount_shared`).
+  Users keep the pointer over a card swap. The player has no volume of its own any more (it was 4.2 KiB).
+* **Two counters:** `gen` moves with each mount (odd: one is under way), and what was open before answers `FS_ESTALE`,
+  also for entries already in its buffer. `changes` moves when files are created, removed or moved, or the FAT
+  changes, not for writes in place; the caller compares it itself, so a pass is not lost to a change elsewhere.
+  `fs_state`: no volume, ready, being mounted. After `FS_ESTALE` a folder is not tried again by its entry, whose
+  cluster number is the old card's: it is found again by its path.
+* **`fs_dir_turn`:** a caller's function runs before each read of a folder's sectors, so the player keeps the music
+  going through a long pass.
+* **Places where a card goes silent** (munix M-064) are remembered in the card's task for every reader
+  (`deadspot.c`), FAT and folders included.
+* **Different from the plan above:** the sorted, paged listing (principle 2) stays a library that each client runs in
+  its own task on the shared volume. Order and identity are still defined once.
+* **A folder's entry** is to get the time of last change as stored (for the library, with phase 2).
+* **Phase 2:** writes (`fsw.c`) as steps of the same task; a write in place checks `gen` in the same step, so nothing
+  lands on a card that was swapped in between.
 
 ### Agreed with the media and UI areas (before approval)
 * **A listing brings its own memory.** A pager's state (its samples, counts and heap: 3.5-4.7 KiB today) is the
