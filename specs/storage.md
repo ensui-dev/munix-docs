@@ -71,7 +71,9 @@ use_hold_reg (29), start (31). The TRM requires `use_hold_reg` = 1 in SDR12/SDR2
   register the firmware addresses as CRU ids 0x6b / 0x6c (id = register × 16 + bit, see the
   [hardware section](https://ap30.ensui.dev/hardware/) of the AP30 documentation).
 * Soft reset: the firmware releases CRU reset id 0x11 for both controllers [AP30]; whether that is one shared reset
-  or a selectable one (`sdmmc_srst_sel` in the TRM) is not settled [?].
+  or a selectable one (`sdmmc_srst_sel` in the TRM) is not settled [?]. The loader pulses `CRU_SOFTRST1` bit 1
+  (`sdmmc_srst`) for 100 us before it starts the image, and the internal flash's host still had its registers at entry
+  (M6a): that bit does not reach the internal flash's host [AP30, 2026-12-27].
 * Clock change procedure (TRM ch. 10.5.1): wait for data not busy, disable `CLKENA` with an update-clock-only command,
   change `CLKDIV`/`CLKSRC` with another update command, re-enable with a third. The stock driver follows this order
   [AP30 stock SD bus-clock code].
@@ -188,7 +190,8 @@ physical            loader LBA        size      content                         
 0x000000-0x00003F   (hidden)          32 KiB    unknown, never read by us [?]             NEVER
 0x000040-0x0017FF   (hidden)          ~3 MiB    "boot area": IDB copies 0-4 at 0x40+0x400·i NEVER (loader = recovery path)
                                                 (loader 4.15/4.16, RC4 stages), sector 3 of copy 0 =
-                                                identity (serial/UID/BT MAC), FAT16 leftover;
+                                                place of a product identity (all zero on our
+                                                unit), sector 0x38 = FLASH_INFO, FAT16 leftover;
                                                 stock FW reads/writes copy 0 sectors 1-2 (FWUP tag)
 0x001800-0x001BFF   (hidden)          512 KiB   "reserved area" (stock raw access code)   NEVER
 0x001C00-0x001FFF   (hidden)          512 KiB   erased (all 0xFF, M6a)                    NEVER
@@ -467,6 +470,9 @@ The rest of the slot is zero.
   3. A host-starvation timeout (HTO) only pauses the card clock (TRM block-write step 7), so it is not an error for
      writes.
   4. The busy phase is waited out: STATUS data_busy, at most 600 ms, below the watchdog.
+* **Measured [AP30, M12b, 2026-12-27]:** passed on the internal flash (100 timed commits, 1 power cut while idle, 6
+  during commits; nothing outside the area changed). A commit of 2 sectors with its read-back takes 1.13 ms at least,
+  5 to 6.5 ms on average and up to 95 ms, about one in 19 near that. A writer must let other tasks run meanwhile.
 * **Card verdict.** After the write, CMD13 is polled until the card leaves the programming state. The write counts
   only if every R1 error bit is clear and the card is back in the transfer state. The internal card is byte-addressed
   (SD 2.0 standard capacity, § Internal storage), so the address is the sector × 512 there.
@@ -481,7 +487,7 @@ has the wrong length or is out of range gives that one setting its default at lo
 | 0x0100 | volume before the levels | u8, attenuation 20-80 dB; read only when 0x010B is missing or invalid (the level with the same attenuation), deleted at the next write | none |
 | 0x0101 | theme (D-025, D-029) | u8, 0 dark / 1 light / 2 retro (coloured) / 3 retro LCD | 0 (a product sets its own default: the AP30 product 2) |
 | 0x0102 | wheel (D-025) | u8, 0 volume only / 1 volume on Now playing, lists scroll | 0 |
-| 0x0103 | key remap (D-025) | up to 8 × {u8 from, u8 to}, key codes 1-31, from ≠ to; to: the key whose own action it takes (7, Function: Now playing), or 16 = nothing | none |
+| 0x0103 | key actions (D-025, F-010) | up to 16 × {u8 from, u8 to}, codes 1-31. from: 1-8 a key's short press, 19-24 the long press of Left, Right, A, B, Function, Play (key + 16). to: 1-8 that key's own action (7, Function: Now playing; a long press: 5-8 only), 16 nothing, 17 next track, 18 previous, 19 forward 10 s, 20 back 10 s, 21 mute on / off, 22 up not used yet. from = to only from 17 up. An older image refuses more than 8 pairs and uses the default keys | none: short = the key's own action, long = nothing |
 | 0x0104 | Now playing layout (D-026) | u8, 0 cover left / 1 cover top | 0 |
 | 0x0105 | list row size (D-026) | u8, 0 compact / 1 normal / 2 large (row heights are UI tokens: 20 / 24 / 28 px, ui.md) | 1 |
 | 0x0106 | accent colour (D-026) | u8, 0-5 (0 teal) | 0 |
@@ -499,7 +505,9 @@ has the wrong length or is out of range gives that one setting its default at lo
 | 0x0131 | backlight | u8 percent, 5-100 | 60 |
 
 **When the settings service writes** (munix services/settings):
-* **A changed setting:** 3 s after the last change, so turning the wheel through 20 steps is one write. At most one
+* **A changed setting:** 3 s after the last change, so turning the wheel through 20 steps is one write. While the
+  volume or its limit is below the stored one: 0.5 s after the last change (0.7 s with the player's looks every
+  100 ms; ap30emu), without the 2 s between writes, so a power loss after that does not bring the louder one back. At most one
   write every 2 s.
 * **The play position:** at pause, stop and track change, and once a minute while playing, so a power cut loses at most
   a minute of position.

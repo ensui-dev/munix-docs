@@ -310,8 +310,8 @@ the UART0/UART2 choice applies to requests "5 and 6"; the table puts it on 8 and
 |---|---|---|
 | Core / mode | core A, privileged thread mode, MSP = word 0 of the table at 0x03004000, VTOR = 0x03004000 | set VTOR to the final table |
 | NVIC | all lines disabled (ICER0-7); pending bits not cleared by the loader | clear pending, set priorities |
-| SysTick, SHCSR | not touched by stage C | stop SysTick and clear SHCSR first, as the stock trampoline does [AP30] |
-| PRIMASK / FAULTMASK | not known [?] | set explicitly |
+| SysTick, SHCSR | both cleared by the loader [AP30, 2026-12-27] | stop SysTick and clear SHCSR all the same |
+| PRIMASK / FAULTMASK | PRIMASK 0 (interrupts enabled) [AP30]; NVIC lines disabled, their **pending bits kept**; FAULTMASK not known [?] | set explicitly; clear the pending bits before any line is enabled |
 | `PMU_SYS_REG3` low half | **0x18DF = booted from FW1, 0x18CF = booted from FW2** | read it to know the slot; clear only if the FW2 stickiness is unwanted |
 | POWERHOLD (GPIO2_6) | output, high | keep high; drive low only to power off |
 | PLL | 48 MHz normal mode if it was not already (refdiv 1, fbdiv 32, postdiv 4 × 4: VCO 768 MHz); APB divider /2; fixed ~1 ms wait, no lock poll | reprogram clocks |

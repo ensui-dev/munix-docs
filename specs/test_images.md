@@ -172,8 +172,8 @@ need a decision first (stress, low power, USB, forcing charge lines).
 **Toolchain and image** [design; container facts AP30, platform.md § RKnanoFW image, [image format](https://ap30.ensui.dev/formats/)]
 * `arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -Os -ffreestanding -nostdlib`, our own startup file, linker script and
   register headers written from the TRM and the specs (no SDK headers, no newlib needed).
-* One ELF becomes **stage3 with three records** (records 1 and 2 have zero sizes; whether the loader accepts
-  `count` < 3 is unverified, so don't rely on it [AP30 platform.md]): `base` = 0x03050000, section 0 code at
+* One ELF becomes **stage3 with three records** (records 1 and 2 have zero sizes; the loader always copies three
+  records and never reads `count` [AP30], so all three must be there): `base` = 0x03050000, section 0 code at
   `code_pa` 0x03050000, section 0 data at `data_pa` **0x03004000 starting with our vector table** (word 0 = SP,
   word 1 = reset handler | 1), bss after it. `*_va` = 0x03050000 + file offset, past the 0x68-byte record table.
 * The image packer's `build_image(header_raw, [("stage", 3, stage3)])` with the HIFIYF18 header as template; the other blobs stay
