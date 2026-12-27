@@ -56,4 +56,5 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t21](t21.md) | T21: the UI scene against full redraws |
 | [t22](t22.md) | T22: emulator calibration probes (built 2026-12-24: parts 1-3 and 5-8; part 4 in M13a's place, W gated) |
 | [t23](t23.md) | T23: the UI as an app |
+| [t24](t24.md) | T24: USB power and the silent output |
 | [ui_backlog](ui_backlog.md) | UI polish backlog |
