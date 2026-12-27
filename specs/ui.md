@@ -111,8 +111,8 @@ ASCII paths are inlined, and T21 got slightly faster (scene SECOND 335 -> 322 µ
 per strike, one sector of offsets per block, a small sector LRU), the generator (`tools/fontfile.py`: Unifont 16 px
 and Noto Sans CJK JP 11/13/17 px, the board's line order; `--chars` for a subset), the service (`services/appsrv/
 font`, 328 B, on the browser's server) and the UI app's cache (`apps/ui/glyph_cache.c`: records as they arrive in a
-ring, a 128-slot hash index, the oldest go first; the ring is the JPEG decoder's 6 KiB work buffer, emptied before a
-cover is decoded, so the cache costs no RAM of its own). The cache asks again once a second whether the font set
+ring, a 128-slot hash index, the oldest go first; the ring has 6 KiB of its own since 2026-12-26, because a cover is
+now decoded between frames that draw text, so it can no longer share the JPEG decoder's work buffer). The cache asks again once a second whether the font set
 changed. Host tests: the file against the generator record for record, and the cache's pictures against
 a direct read in a pixel and a smooth font, both line orders, with evictions. In ap30emu with the 16.3 MB file
 (Unifont + 3 Noto sizes, 42,121 glyphs each) on the internal volume, the Japanese folder and file names draw in both
@@ -171,7 +171,10 @@ up to five **marks**, each a one-colour coverage mask: the theme's glyph at 16 p
 (the menu's Now playing tile), its number for Now playing, and two numbers for the boot and charging screens. The app
 checks the whole of its part (CRC-32, every length and box) before it uses any of it; a damaged file changes nothing.
 The quiet number is drawn in the file's `quiet` shade, right-aligned on the content edge with its foot on the cover's,
-and only when the text above leaves its whole box free: it is never overlapped or cut.
+and only when the text above leaves its whole box free: it is never overlapped or cut. The lines as wide as the column
+(title, artist, album) must end above it; the short year and track line counts with its real end, space.l away, so the
+number stays, in the same place and size, with a title of two lines in Normal smooth text (2026-12-26; Large text
+and the pixel font still take the room).
 
 The AP30 product starts in retro (D-029). Other products choose their own default.
 
@@ -181,7 +184,7 @@ chunkier pixel look.
 ## Components
 | Component | Spec |
 |---|---|
-| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, sized from the icon box (22 × 12 at 16 px icons, the outline plus a 2 px tip), filled (modern) or in 3 segments (retro); the percent beside it when the user's Settings > Battery % is on (UI backlog L-10; a fresh store starts from `status_percent`). Before the battery, space.m apart (two groups: twice the gap inside one): the **volume**, a speaker icon (a muted one when muted, the level then `text_dim`), space.s, and the step level in role caption (`PL_VOL_DB_QUIET` - vol_db, 0 the quietest; UI backlog L-9; while the wheel turns the volume, an overlay over the content band shows the level in role hero above 30 progress segments, in a `surface` panel of radius `row` (retro: a window), until `UI_VOL_OVERLAY_MS` after the last detent). **Title** (role title) centred between the two sides, cut with an ellipsis; Now playing has none (the screen is self-evident, and the bar holds its state). Retro text is in capitals. |
+| **Status bar** | `status_h` tall, `surface` fill (retro: plus a `border_in` line). **Left:** the playback state (play / pause icon, `accent`). **Right:** the battery, sized from the icon box (22 × 12 at 16 px icons, the outline plus a 2 px tip), filled (modern) or in 3 segments (retro); the percent beside it when the user's Settings > Battery % is on (UI backlog L-10; a fresh store starts from `status_percent`). Before the battery, space.m apart (two groups: twice the gap inside one): the **volume**, a speaker icon (a muted one when muted, the level then `text_dim`), space.s, and the step level in role caption (`PL_VOL_DB_QUIET` - vol_db, 0 the quietest; UI backlog L-9; when the volume changes, whoever changes it, an overlay over the content band shows the level in role hero above 30 progress segments, in a `surface` panel of radius `row` (retro: a window), until `UI_VOL_OVERLAY_MS` after the last change). **Title** (role title) centred between the two sides, cut with an ellipsis; Now playing has none (the screen is self-evident, and the bar holds its state). Retro text is in capitals. |
 | **Now-playing bar** | `now_h` tall at the bottom of every screen except Now playing. The play icon, the track title (role body; artist too if `now_artist`), and the time on the right (role caption): elapsed / length, or only the elapsed time when the theme sets `now_time = "elapsed"` (both retro themes, which leaves room for the bold title). Its last `progress_h` rows hold the progress: a 2 px line (modern) or segments (retro). |
 | **List** | Rows of `row_h`, each with an optional icon, a label (role body; the selected row's label is role label in modern) and an optional value (role caption, right-aligned). The text column is shared by all rows: the deepest corner span among them plus `pad`. **Selected:** modern = `select` fill with radius `row` and a 3 px `accent` stripe; retro = the 8 × 8 cursor sprite plus a `select` fill. **Disabled:** `text_dim`. Dividers (modern only) run between unselected rows. Scrollbar: `scrollbar_w` wide, rounded (modern) or a dotted track (retro). |
 | **Window** | Retro only. 2 px `border_out`, 1 px gap, 1 px `border_in`, `window` fill. A list inside it uses the window's inner box instead of the panel spans. |
@@ -231,7 +234,11 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   That is 10-18 % of a panel frame. Before word-wide fills and no overdraw under windows it was 4.3-7.0 ms.
   The next saving is for the screens' owner: redraw only what changed, e.g. two rows for a selection move.
 * **Covers (T18):** a 240 × 240 JPEG decoded into the 112 px box takes 55 ms in ap30emu, almost all of it the
-  decoder (T16 measured a 150 × 150 cover at 96 ms on the device). So a cover is decoded once per track. When Now
+  decoder (T16 measured a 150 × 150 cover at 96 ms on the device). So a cover is decoded once per track, and never inside a frame (2026-12-26):
+  Now playing is drawn at once with the empty box, then the app decodes a slice a pass of its loop (`jpeg_slice`) and
+  sends the finished rows in groups of 8, with keys, the time and track changes served in between. The decode pauses
+  while the volume overlay is up and is dropped when the screen or the track changes. The next track with the same
+  picture (its length and 192 bytes from inside the coded data, hashed) keeps the cover on the screen. When Now
   playing updates its progress, only the progress area is redrawn, never the cover; that is partial redrawing, for
   the screens' owner.
 * **Info line:** keeps its case in every theme, so units read "kHz" in retro too.
