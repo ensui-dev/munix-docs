@@ -410,6 +410,33 @@ Full mux table: the RKNanoD datasheet pin tables; board wiring: [AP30 hardware](
    SysTick and the watchdog.
 6. Power PD_HIGH down unless core B or HIGHRAM is needed soon ([dualcore.md](dualcore.md)).
 
+### 1a. A small first stage (2026-12-27; runs on the device)
+The loader reads the image's sections one sector per command and prints a line after each at 115200 baud: about 3.56 ms
+a sector [AP30, code], so about 1.2 s for the 340 sectors of the AP30 player. The same bytes take some
+20 ms with 4 bits, 50 MHz and DMA.
+* **First stage:** 9.4 KiB of code at 0x03012000, which the main image does not load into (the player's frame buffer);
+  only its boot vector table lies at 0x03004000. With it the loader reads some 20 sectors instead of 340. It sets
+  200 MHz, brings the internal flash up (read-only driver), finds the booted slot by the marker, and reads the main
+  image's code and data from the slot's resource store ("main.code", "main.data") to their places, each checked by its
+  CRC-32. Then it starts the main image as the loader would: MSP and VTOR from the table at 0x03004000, interrupts
+  enabled, nothing pending, the card in idle.
+* **A read error or damaged data:** three tries in all. With USB power, then the reboot into the loader's USB mode
+  (marker 0x18AF), where a damaged slot can be written again; never a loop. Without it that mode would leave the
+  player on and stuck until the long press, so POWERHOLD goes low and it switches off.
+* **Not covered:** damage to the first stage itself; the loader checks no data (only the header and its copy).
+* **In ap30emu:** the player starts 27 ms later than without it (the loader's own time is not modelled), shows the same
+  picture, and a changed byte in the code, the data or the store's head ends in the loader's USB mode after 0.02 to
+  0.08 s (switched off, without a cable).
+* **Unchanged:** the container the loader checks, the slot, the loader. Only FW1 is written, as today.
+* **Before it** [measured, AP30, the computer's USB log, resets out of the loader's USB mode, 2026-12]: back in the
+  loader's USB mode after 0.62 s (51 restarts, median), MUNIX's player on USB after 2.71 to 2.73 s (6 restarts). The
+  player's own part up to there is 1.05 s in ap30emu, which starts the image without the loader's time; that leaves
+  about 1.7 s before our first instruction, and about 1.2 s of it for reading the image. Two small test images were
+  there after 1.2 s.
+* **With it** [measured the same way, 2026-12-27, one restart]: MUNIX's player on USB after 1.53 s, about 1.2 s
+  sooner. Part of that is the player's own start, made shorter in the same image. More restarts, and starts on the
+  battery: to do. The way out of a read error has run in ap30emu only.
+
 ### 2. Changing the PLL / core clocks [TRM ch3.5-3.6, ch3.10; AP30 stock PLL code; EM §3.0]
 1. Quiesce clock users (protocol above): core B, DMA channels whose peripheral clock derives from the PLL.
 2. Switch the system to the crystal (`MODE_CON` bit 0 = 0), set the core dividers to 1 and the APB divider to /2.
