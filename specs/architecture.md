@@ -552,6 +552,11 @@ the idle task does not reset the device. Details: munix docs/m10a.md.
   resumes the track and frame saved twice a second: the music was back 0.72 s after each reboot in the emulator.
 * Not caught: stores into data that changes (kernel variables, buffers); shown by the test. Only an MPU or the
   interpreted tier (M11b) close it. Details: munix docs/m11a.md.
+* **Base tasks too** (built 2026-12-27, ap30emu only): the saved stack pointer of every task is compared with its
+  stack's start at each switch. An app below it ends (STACK), a base task below it means that a neighbour's RAM is
+  gone: controlled reboot (`K_CORRUPT_STACK`), the task recorded. The canary alone missed a real case: a call chain
+  stepped over the zone without writing to it. It finds a task only if it is switched out while it is that deep; a
+  deep call that has returned by then is not seen.
 
 ---
 
