@@ -122,7 +122,8 @@ cp build/my-app/apps/*.mapp card/APPS/
 ../ap30emu/build/ap30emu build/my-app/MYAPP.IMG --sd-dir card
 ```
 
-Up and Down choose an app in the list, A (X on the keyboard) starts it. Put some music into `card/MUSIC` and it plays
+The list is sorted by name, so Counter is at the top and already selected. Up and Down choose another app, A (X on the
+keyboard) starts it. Put some music into `card/MUSIC` and it plays
 on while your app runs.
 
 If an app hangs, hold **Power + B** for one second: the system ends it. A crash ends only the app. The launcher shows a
@@ -130,6 +131,7 @@ message when it cannot use a file:
 
 | Message | Meaning |
 |---|---|
+| `NO DATA` | the file could not be read |
 | `NOT AN APP` | not a `.mapp` file |
 | `WRONG ABI` | built for a newer or different app interface |
 | `HASH MISMATCH` | the file is damaged |
@@ -177,4 +179,6 @@ perms = ["display", "input"]
 vm = "wasm"
 ```
 
-There is no `crt0.c` and no `ldscript` here. Start from `tests/images/m11b/image.toml` instead of M10b's. This build needs `clang` and `wasm-ld`.
+There is no `crt0.c` and no `ldscript` here. Start from a copy of `tests/images/m11b/image.toml` instead of
+M10b's, and add `"apps/counter_vm"` to its list of components. This build needs `clang` and `wasm-ld`. Afterwards copy **all** the
+`.mapp` files to the card folder again: `wasmvm.mapp` is the interpreter that runs the others.

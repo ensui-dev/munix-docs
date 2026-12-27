@@ -10,7 +10,8 @@ that most people need every day, and a mistake while installing it can leave a p
 
 On one AP30, in daily use since 26 December 2026:
 
-* plays WAV, FLAC, MP3, DSD and Opus from the microSD card and the internal storage, without gaps between tracks (the formal test runs are still to be done);
+* plays WAV, FLAC, MP3, DSD and Opus from the microSD card and the internal storage, without gaps between tracks (the formal test runs are still to be done; rare exceptions are in the
+  [bug list](../milestones/bugs.md));
 * browses folders, shows covers and track information;
 * an equaliser, themes, text sizes, and a choice of what the keys do;
 * keeps its settings and its place in the music when it is switched off;
@@ -25,7 +26,10 @@ These come before the first test release ("alpha"):
 * AAC files (`.m4a`);
 * Bluetooth, and use as a USB sound card;
 * an updater that goes back to the old version by itself when a new one fails;
-* an install and recovery guide.
+* a way into the recovery mode from the computer, without holding buttons;
+* a build tool for choosing the parts you want;
+* an install and recovery guide;
+* the device tests that are still open, and a two-hour test of the alpha itself in mixed use.
 
 The exact list, with the state of every point: [Releases](../milestones/releases.md). There is no date.
 
@@ -52,6 +56,6 @@ everyone comes only when it has been used for longer, and when updates have prov
 **Will it run on other players?** The design allows for other players with the same chip. The Snowsky Echo Mini is the next
 candidate; that is planned, not done.
 
-**Can the official firmware come back afterwards?** Yes, that is how the tests work: every test ends with putting the earlier firmware
-back, through the player's own boot loader, which MUNIX does not touch. It takes a computer and the
+**Can the official firmware come back afterwards?** Yes. The firmware on the player is saved before each installation, and it can be put back through the player's own boot
+loader, which MUNIX does not touch. That has been done after many test runs. It takes a computer and the
 [recovery procedure](https://ap30.ensui.dev/guides/recovery), which is not a beginner's task.

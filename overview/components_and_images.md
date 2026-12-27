@@ -117,7 +117,7 @@ The generator reports a problem as `gen: error: ...` and builds nothing. The usu
 | a memory range | the image or a buffer is too large, or lies in memory the boot loader uses |
 | a licence | the component's licence is not allowed in its layer, or two licences in one unit do not go together |
 
-Two pins on the AP30 are always refused, because charging and the recovery over USB depend on them. Do not work around
+Two pins on the AP30 are always refused, GPIO0_14 (the USB switch) and GPIO1_0 (charge control), because charging and the recovery over USB depend on them. Do not work around
 that check.
 
 ## What the build writes
