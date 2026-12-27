@@ -72,6 +72,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m6a](m6a.md) | M6a: storage, read-only (T4, part 1) |
 | [m6b](m6b.md) | M6b: storage read-only, part 2: partitions, file systems, DMA (T4) |
 | [t11](t11.md) | T11: storage read tuning |
+| [t25](t25.md) | T25: the first files written on a microSD card |
 | [m12b](m12b.md) | M12b: settings store, the first flash writes |
 | [m13a](m13a.md) | M13a: USB mass storage, read-only |
 
