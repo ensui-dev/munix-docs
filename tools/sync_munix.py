@@ -28,7 +28,7 @@ GROUPS = [
     ("Audio", "m7a m7b m7c m7d m8a m8b m9 m12a t24"),
     ("Storage, settings and USB", "m6a m6b t11 t25 m12b m13a"),
     ("Display, keys and power", "m4 m4d m4n t13 m5 m5b t12 t14 t15"),
-    ("Measurements and Bluetooth", "t10 t22 t20"),
+    ("Measurements and Bluetooth", "t10 t22 t20 t27"),
 ]
 
 
