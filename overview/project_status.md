@@ -21,8 +21,10 @@ On one AP30, in daily use since 26 December 2026:
 
 These come before the first test release ("alpha"):
 
-* the music library: artists, albums, search and playlists;
-* favourites: storing them is built and tested in the emulator, but nothing on the screen uses it yet;
+* the music library: artists, albums, search and playlists. Its screens, without search, are written and tested with made-up data, but
+  nothing reads the music for them yet, so the player shows "soon" there;
+* favourites: in the newest source you can mark the playing track in the track menu, and it stays marked after a restart. This has
+  run in the emulator only, not on a player yet, and the list of your favourites is still missing;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
 * Bluetooth, and use as a USB sound card;
