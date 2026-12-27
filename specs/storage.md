@@ -374,7 +374,7 @@ The computed part 2 start (0x82000) and size (442 368 sectors) match the measure
   journal/two-copy scheme and never during a track transition. **Built (munix services/cfgstore, 2026-12-23):** see
   § Writes and the settings store.
 
-## The file service (MUNIX, D-037, approved 2026-12-27; phase 1 in work)
+## The file service (MUNIX, D-037, approved 2026-12-27; phases 1 and 2 built, in ap30emu)
 
 ### Why
 Today the file system is a library (`services/storage/fs.c`, FAT32 and exFAT, read-only) that each user mounts on
@@ -449,9 +449,32 @@ Reading the code showed that one owner per volume needs no new task and no lock:
   (`deadspot.c`), FAT and folders included.
 * **Different from the plan above:** the sorted, paged listing (principle 2) stays a library that each client runs in
   its own task on the shared volume. Order and identity are still defined once.
-* **A folder's entry** is to get the time of last change as stored (for the library, with phase 2).
-* **Phase 2:** writes (`fsw.c`) as steps of the same task; a write in place checks `gen` in the same step, so nothing
-  lands on a card that was swapped in between.
+* **A folder's entry** gives the time of last change as stored (`struct fs_entry` `time`), for the library's "has this
+  file changed".
+
+### Phase 2 as built: MUNIX's own files (2026-12-27, in ap30emu, not yet on the device, not used by the player)
+`fsw.c` creates folders and files, overwrites a file in place and deletes files, on FAT32 and exFAT. It is the groundwork
+for D-017's first stage; the test image T25 is its only user so far.
+
+* **A file has a fixed size and lies in one piece.** So it can be written by sector number like an area of the flash,
+  which is what the library's index (8 MiB) needs. Without a free piece that long the answer is `FSW_EPIECES`, with too
+  little space `FSW_ENOSPC`. Growing files, long names and larger folders are not there yet; copying music needs them.
+* **Each write is a step of the block server's task** (`blk_run`) and looks at `gen` first: a card put in meanwhile gets
+  nothing, the answer is `FS_ESTALE`. A write to the FAT, the bitmap or a folder moves `changes` and drops the FAT window;
+  a write in place (`fsw_over`) does neither. One task writes at a time.
+* **Order against power cuts:** clusters are marked used before an entry names them, and freed after the entry is gone.
+  An exFAT entry's records come and go with one write. Every write to the FAT, the bitmap or a folder is read back.
+* **What a cut leaves** (ap30emu, 78 cuts at 13 points, three kinds of torn sector): no other file harmed in any. exFAT:
+  fsck finds nothing. FAT32: at worst unused clusters marked used, a wrong count of free ones, or two FATs that differ;
+  a repair on a computer clears them.
+* **Refused:** a volume that a computer left marked as not cleanly removed (`FSW_EDIRTY`), one marked as failing
+  (`FSW_EROFS` on exFAT, `FSW_EDIRTY` on FAT32), one with only one of several FATs kept up to date, an exFAT volume with
+  two FATs (`FSW_EROFS`). The boot sector is never written.
+* **The write guard decides last:** an image without a guard for the card writes nothing there, whatever calls `fsw.c`.
+* **Where the search for space looks on FAT32:** first for a run whose FAT sectors no other file uses, so that a torn FAT
+  sector takes no other file's chain with it.
+* **Open:** the time writes take on a real card (T25 measures 8 sectors at once and single sectors, in a row and
+  scattered).
 
 ### Agreed with the media and UI areas (before approval)
 * **A listing brings its own memory.** A pager's state (its samples, counts and heap: 3.5-4.7 KiB today) is the
