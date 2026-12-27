@@ -1,8 +1,9 @@
 # Music library, favourites and playlists (MUNIX)
 
-**Status: a design agreed with the base and the UI, 2026-12-27; no image has a library yet.** Written and host-tested,
-but not on MUNIX's main branch yet: the favourites' store, the tag reader's new fields, the order of names. The index,
-the player's source and the requests aren't written. Decisions: D-040 (part of the alpha), D-017 (each kind of write passes
+**Status: a design agreed with the base and the UI, 2026-12-27; no image has a library yet.** On MUNIX's main
+branch: the favourites' store with its requests (tested on the host and in ap30emu, not on the device; no screen uses it
+yet). Written and host-tested, but not on the main branch yet: the tag reader's new fields, the order of names. The index,
+the player's source and the library's other requests aren't written. Decisions: D-040 (part of the alpha), D-017 (each kind of write passes
 on the device before the next). It builds on the file service (D-037, [storage.md](storage.md), The file service).
 Every size and time marked [est] is an estimate and has to be measured.
 
