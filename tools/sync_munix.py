@@ -19,6 +19,19 @@ OUT = os.path.join(HERE, "milestones")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
+# Groups of the folder index, in order. A page that is in none of them is listed under "Other", so it cannot get lost.
+GROUPS = [
+    ("Build and project", "building releases owners bugs ui_backlog design_review device_queue"),
+    ("The player", "ap30-player t23 t19 t18 t17 t21 t16"),
+    ("Apps and services", "m10b m10a m11a m11b t26"),
+    ("Kernel and core B", "t0 m2 m3 m3b"),
+    ("Audio", "m7a m7b m7c m7d m8a m8b m9 m12a t24"),
+    ("Storage, settings and USB", "m6a m6b t11 m12b m13a"),
+    ("Display, keys and power", "m4 m4d m4n t13 m5 m5b t12 t14 t15"),
+    ("Measurements and Bluetooth", "t10 t22 t20"),
+]
+
+
 def rank(f):
     return "0" if f == "building.md" else "1" if f == "t0.md" else "2" + f
 
@@ -59,10 +72,21 @@ def index(pages):
            "[`tests/results/`](%s/tree/main/tests/results)." % CODE, "",
            "**Before running any of them on a device**, read [Building](building.md) and [T0](t0.md), and have a",
            "working recovery path (https://ap30.ensui.dev/guides/recovery).", "",
-           "| Page | Title |", "|---|---|"]
+           ]
+    title = {}
     for name, text in pages:
         h = re.match(r"#\s+(.+)", text)
-        out.append("| [%s](%s) | %s |" % (name[:-3], name, (h.group(1) if h else name).replace("|", "\\|")))
+        title[name[:-3]] = (h.group(1) if h else name).replace("|", "\\|")
+    groups = [(g, names.split()) for g, names in GROUPS]
+    listed = {n for _, names in groups for n in names}
+    groups.append(("Other", [n for n in title if n not in listed]))
+    for g, names in groups:
+        names = [n for n in names if n in title]
+        if names:
+            out += ["## " + g, "", "| Page | Title |", "|---|---|"]
+            out += ["| [%s](%s.md) | %s |" % (n, n, title[n]) for n in names] + [""]
+    while out[-1] == "":
+        out.pop()
     return "\n".join(out) + "\n"
 
 
