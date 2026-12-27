@@ -143,8 +143,8 @@ interrupts per 512-byte sector.
 
 **Measured (munix M6a, 2026-11-30):** the internal chip is an **SD physical layer 2.0, standard-capacity card**:
 answers CMD55, echoes CMD8, OCR 0x80FF8000 with **CCS = 0, so byte addressing** (not SDHC block addressing as
-guessed here before); CSD structure 1.0; 983 040 sectors = 480 MiB. Its CID
-says MID 0xC8, OID 0x55AA, PNM "APPSD", PRV 0xC8 (none of these name Titan Micro; the package
+guessed here before); CSD structure 1.0; 983 040 sectors = 480 MiB. CID (serial number and date left out):
+MID 0xC8, OID 0x55AA, PNM "APPSD", PRV 0xC8 (none of these name Titan Micro; the package
 marking stays the only vendor hint). SCR 02A50000 00000000: SD_SPEC 2, 1- and 4-bit. 4-bit (ACMD6) and the CMD6
 switch to High Speed are both accepted [measured]. A FOSS kernel must therefore handle byte addressing (CCS = 0)
 and still auto-detect, because the board has an eMMC footprint and another production run might fit it.
@@ -373,6 +373,118 @@ The computed part 2 start (0x82000) and size (442 368 sectors) match the measure
 * `cfgstore`: small records in part 1 (settings, favourites by path hash + location, bookmarks), written with a
   journal/two-copy scheme and never during a track transition. **Built (munix services/cfgstore, 2026-12-23):** see
   § Writes and the settings store.
+
+## The file service (MUNIX, D-037, approved 2026-12-27; not built yet)
+
+### Why
+Today the file system is a library (`services/storage/fs.c`, FAT32 and exFAT, read-only) that each user mounts on
+its own: the browser has a volume view (with its 4 KiB FAT cache), the player another, the base borrows a third for
+the resume and font lookups, and USB storage reads the raw blocks. That costs RAM (one FAT cache and directory buffer
+per view), and nothing coordinates the views: on 2026-12-24 the font lookup had to be moved into the browser's task
+because two tasks reading one view race, and the folder pager's shared heap raced between the browser and the player
+(munix bugs M-005). Every later goal needs one owner per volume: writes (D-017), copying between volumes, USB flash
+drives, file-level USB transfer and phone sync.
+
+### Shape
+```
+ apps and services (player, browser, UI, a file manager, a copy or sync app)
+        |  handles and folder capabilities (granted from the app's manifest)
+ +------v--------------------------------------------------------------+
+ | file service: complete listings (sorted, paged), extent leases,     |
+ | server-side copy, change counters, the only writer                  |
+ +--+---------------+----------------+---------------------------------+
+    | internal      | microSD        | a USB drive (later: host mode)
+    | block server  | block server   | block server
+ exports to a computer or phone: USB mass storage (the volume detached) | MTP (file-level, later)
+```
+
+**Principles:**
+1. **One owner per volume.** A server task per device holds the volume's state (`fs_vol`: the FAT cache, the
+   directory buffers) and serves every request for it. Nobody else reads the volume's metadata, so no two tasks race
+   on it, and there is one FAT cache per volume instead of one per user (D-030: SRAM).
+2. **A listing is complete and truthful.** The service lists every entry of a folder (hidden ones flagged); filters
+   (playable files only, no hidden names) and the sort order are the client's choice in the request, so the player's
+   browser shows music while a file manager shows everything. The sorted, paged listing (today's folder pager,
+   F-005) moves into the service, so every client pages a 4,000-entry folder at about one directory pass a page.
+3. **Streaming does not pay a request per sector.** For playback the service hands out a file's extents (read-only,
+   valid until a change counter moves), as `FSCTL_GET_RETRIEVAL_POINTERS` on Windows or FIEMAP on Linux do; the
+   player and core B read them straight through the block server, which already gives the player's reads priority
+   over listings (requirement L1). The font reader works this way today.
+4. **Permissions by place, not per file.** FAT and exFAT have no owner or permission field, and a card must stay a
+   plain card any computer reads. So a permission is a folder capability with rights (read; create; write), granted
+   at an app's load from its manifest, as on Fuchsia and QNX (capabilities to directories) and in the spirit of
+   Android's scoped storage and iOS's app containers:
+   * `music/` and the volume roots for listing: shared, read for apps that ask;
+   * `apps/<id>/`: an app's private folder (its saves and caches), read and write for that app only;
+   * `MUNIX/` (the font files in `MUNIX/FONTS`, the library index, the sync manifest): the system's; the user may add
+     font files there by hand (from a computer), apps read fonts only through the font service.
+   Ownership is the place an app was given; nothing is stored per file.
+5. **Change counters per volume**, the generalisation of `BRS_VOLS` and the font set's counter: any client (the
+   browser, the font cache, a sync app) knows when its view is stale after a card swap or a write. A change also
+   raises an app event (`APP_EV_STORAGE`), so an app sleeps instead of polling (the UI app polls each second today for
+   the volume list, a reopen after a swap and the font counter: the screen-off and battery work wants it asleep).
+6. **The only writer** (when D-017's stages come): metadata in a power-cut-safe order (data, then the FAT or bitmap,
+   then the directory entry; a copy goes to a temporary name and is renamed at the end), never during a track
+   transition, and the volume detached first whenever a computer gets it block by block (USB mass storage).
+
+### Agreed with the media and UI areas (before approval)
+* **A listing brings its own memory.** A pager's state (its samples, counts and heap: 3.5-4.7 KiB today) is the
+  client's: a service client passes a pointer, as today; apps get a small fixed pool in the service. The service's
+  RAM does not grow with every open listing; the chunk slots stay with the client.
+* **Priority inside the service.** Requests are served by the client's priority, and a pass (about 500 sectors for
+  2,000 long names) runs in steps of a few directory sectors with a look at the queue between them: a player request
+  waits one step, never a pass (requirement L1, F-004).
+* **Extent leases for the player:** a lease may cover a file's first N extents, with "the next N from extent k" on
+  request (fragmented files exist); a lease revoked by a card swap looks like today's card-out to the player (reads
+  fail at once, no timeout); tag and picture reads (the first 64 KiB, an APIC / PICTURE block) use the same lease.
+* **Listing by key as well as by position:** "the next entry after key K" and "the one before K", so the player
+  steps to the next track across a chunk edge without loading a chunk (the gapless join there, F-005's last gap).
+* **One order and one identity.** The order for a given filter and sort is defined once in the service, so the
+  browser's position i is the player's position i; an entry's identity is `pg_name_hash` (FNV-1a of the name in
+  capitals), on which resume points, favourites and the UI's kept path depend.
+
+### What the later goals need from it
+* **Copying between volumes** (a USB drive, the internal volume, the microSD): a copy engine inside the service,
+  chunk by chunk through the block servers' DMA buffers, no file data through an app; resumable after a power cut
+  (temporary name, rename at the end); progress on a status page. An app only asks for it with two folder
+  capabilities.
+* **USB flash drives:** one more volume provider. The controller supports host mode (4 channels, one root port; TRM
+  ch14; `peripherals.md` § 2). The software is a DWC2 host driver plus the mass-storage class (bulk-only transport,
+  SCSI), about the size of the device stack M13a built, and hot-plug like the microSD's. **Open hardware question:**
+  the AP30 seems unable to power a drive (no PMIC; VBUS is only an input to the power diode-OR; no 5 V output seen),
+  so a powered OTG adapter or hub may be needed; and the USB-C port's role pins are unknown.
+* **Transfer to a computer or phone:** two exports over the same service.
+  * USB mass storage (built, read-only): works with Windows, macOS, Linux, Android (OTG) and iPhone / iPad (Files
+    app on USB-C models); block-level, so the volume is detached from MUNIX while the computer has it.
+  * MTP (later): file-level, so the player keeps reading and writing the volume, and the permissions above apply
+    (only `music/` and `fonts/` shown, say); native on Windows, Linux and Android, macOS through an app, not on
+    iOS.
+* **Phone sync:** over USB only (the Bluetooth chip carries audio and its own control protocol, not data;
+  `peripherals.md` § 3). By files, not a custom protocol: MUNIX keeps a manifest in `MUNIX/` (files, sizes, times, the
+  library index's ids), and a phone app reads and writes it through the platform's own file access (Files on iOS over
+  mass storage; MTP or mass storage on Android). iOS apps cannot use a custom USB protocol without MFi.
+
+### Cost (D-030), to measure when built
+* RAM: one volume state per device (today 4.1 KiB a view with an 8-sector FAT window) instead of one per user: the
+  AP30 player has four views today (browser, player, base, internal), so the service saves about 8 KiB; a server
+  task stack each (~1 KiB); the listing chunk per client stays the client's memory.
+* Time: a request is one message round trip (~30 µs measured for the display lease, T23); listings and lookups pay
+  it per call, streaming does not (extents).
+
+### Phases
+1. **Read-only consolidation:** the service, its client interface for services (in the base), the browser, the
+   player, the fonts and the resume lookup moved onto it, the pager inside it. No behaviour change for apps: the UI's
+   folder list stays on the browser's requests (`BRS_*`, the music view, its chunk reply), and the font file's change
+   counter feeds `FNT_INFO`'s. Less RAM; the races gone. Joint work: the service is the base's, its clients are
+   media's and UI's.
+2. **The app interface:** `svc_file.h` with folder capabilities from the manifest, and `APP_EV_STORAGE`; a
+   file-manager view possible. Each listed entry carries its kind (folder, audio, picture, font, other) and its
+   hidden flag, so a UI parses no extensions; the client chooses the name length per request (a list row's 40 bytes,
+   or the full 255-byte name of one entry for details or a rename).
+3. **Writes** in D-017's stages: MUNIX's own files (`MUNIX/`), then app folders, then copies between volumes, then
+   USB writes from a computer. Copies and the USB export get a status page (the file, bytes done of the total, an
+   error, a volume detached while a computer holds it) and a cancel request, its format agreed with the UI area.
+4. Then MTP or USB host (the user's order), and the sync manifest.
 
 ## Writes and the settings store (MUNIX, decision D-017 stage 1)
 **Where.** MUNIX keeps its own data in the **last 1 MiB of part 1** (physical 0x83800-0x83FFF on the AP30;

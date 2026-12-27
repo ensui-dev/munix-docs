@@ -100,7 +100,8 @@ protection unit).
   writes, recoverable by the D-pad Right + Power path [AP30].
 
 ### Boot chain [TRM ch2.2; AP30]
-1. **MaskROM** (16 KiB at 0x00000000) can boot from SD card, eMMC, SPI NAND/NOR or USB [TRM ch2.2]. On the AP30 it
+1. **MaskROM** (16 KiB at 0x00000000) tries SPI NOR, SPI NAND, eMMC, SD card, then USB, always in this order
+   [AP30 ROM code, 2026-12-27]. On the AP30 it
    reads the IDB from the eMMC hidden area (5 identical, RC4-scrambled copies 1024 sectors apart) [AP30]. Its USB-boot
    entry pointer is the word at ROM 0x8C [AP30, used by the stock reboot path].
 2. **Stages A/B** (2 KiB each, identical, stack 0x03002000) then **stage C**, the main loader (18 KiB, linked at
@@ -452,8 +453,9 @@ re-enters at once [TRM ch2.3].
   from the GRF leaves the loader invisible on USB [munix M13a R1 and R2, 2026-12-21/22: the player detached and
   nothing enumerated, with or without a re-plug; the stock path restores them]. Turn the backlight off
   first: the panel keeps its last picture through the reset, and a black screen is the cue.
-* **Reboot into MaskROM USB:** ROM-at-0, VTOR = 0, jump to the address stored at ROM 0x8C (stock), or marker 0x18BF and
-  a reset (loader path, unused by stock).
+* **Reboot into MaskROM USB:** ROM-at-0, VTOR = 0, jump to the address stored at ROM 0x8C (stock; not
+  yet tried by MUNIX on the device). Never through marker 0x18BF and the loader: the ROM then stops the PLL the CPU runs on [AP30
+  code; the hang is ?].
 * **Power off:** stop the watchdog, POWERHOLD low. With USB power present the board stays powered (VBUS holds the
   supply) [EVK Sch22 p.8; AP30 charge-screen boot].
 * **Watchdog:** program TORR and CR (response mode as wanted), restart with 0x76, then enable. The timeout is in pclk

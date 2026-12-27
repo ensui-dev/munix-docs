@@ -17,8 +17,9 @@ written from, and how each milestone was tested on a real device.
   after each one).
 * Other AP30 projects: [ap30.ensui.dev, community projects](https://ap30.ensui.dev/related/community_projects).
 * **Status:** a developer project. Kernel, core B, display, input, storage (read-only), audio output, apps from the
-  microSD card and crash containment have passed on an AP30. Playback (M8, M9) and the integrated player image are built
-  and checked in the emulator, and wait for their device runs. There is no music player for end users yet.
+  microSD card and crash containment have passed on an AP30. The [player image](milestones/ap30-player.md) plays music
+  from the microSD card and has been in use on one AP30 since 2026-12-26; its formal playback tests (M8, M9) are still
+  to be run. There is no release for end users yet.
 
 **Before you flash anything:** MUNIX test images replace the AP30's firmware in its FW1 slot. Have a working recovery
 path first ([AP30 recovery guide](https://ap30.ensui.dev/guides/recovery)). The software comes with no warranty; you

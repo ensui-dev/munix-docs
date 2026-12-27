@@ -1,4 +1,4 @@
-# MUNIX: service interfaces for apps (app ABI 1.3) and DSP modules (module ABI 1.4)
+# MUNIX: service interfaces for apps (app ABI 1.3) and DSP modules (module ABI 1.5)
 
 Draft 3, 2026-12-23 (draft 3: badges, the headers and servers built and host-tested; draft 2: the split kept from Linux's display model and what it leaves out, shared UI tables, the
 flush state as a memory word, the UI app loaded from flash with its state kept by the base). Follows D-031 to D-034
@@ -44,7 +44,8 @@ server with its own task, so they never hold up a flush.
 | 3 | `MAPP_P_MUSIC` (`fs.music.read`) | folder browser over the music volumes | `munix/svc_browser.h` |
 | 4 | `MAPP_P_SETTINGS` (`settings.system`) | system settings keys 0x0100-0x0FFF | `munix/svc_settings.h` |
 | 5 | `MAPP_P_SYSTEM` (`power.control`) | battery, USB, power-off, screen-off policy, status page | `munix/svc_system.h` |
-| 6, 7 | reserved | USB modes, Bluetooth (player v1, D-022) | |
+| 6 | `MAPP_P_FONT` (`fonts.read`) | glyphs from the system's font files (D-035; ui.md § Text beyond ASCII) | `munix/svc_font.h` |
+| 7 | reserved | USB modes, Bluetooth (D-022) | |
 
 Slots 2, 4 and 5 are for system apps only: apps bundled in the image or signed by the product (the trust tiers of
 § 5.6). The UI app is one.
@@ -118,7 +119,7 @@ ABI 1.0 events stay. New in 1.3: `APP_KEY_WHEEL` = 9, type `APP_IN_TURN` = 5, w4
 | Request | Words | Reply / effect |
 |---|---|---|
 | `PL_STATUS` = 1 | | w1 = status-page address, w2 = its size, w3 = `PL_STATUS_VERSION` |
-| `PL_CMD` = 2 | w1 = `PLAYER_NEXT / PREV / SEEK / PAUSE / REPEAT / MUTE / VOLUME`, w2 = argument (as `player_cmd`) | |
+| `PL_CMD` = 2 | w1 = `PL_C_NEXT / PREV / SEEK / PAUSE / REPEAT / MUTE / VOLUME`, w2 = argument (as `player_cmd`) | |
 | `PL_OPEN` = 3 | w1 = name hash of a file in the caller's current browser folder (0 = its first file) | that folder plays from that file |
 | `PL_DSP_INFO` = 4 | w1 = stage index | w1 = the stage's id (FourCC, 0 = past the last), w2 = its parameter-block size, w3 = flags (on / off) |
 | `PL_DSP_SET` = 5 | w1 = stage id, w2 = parameters (in the caller's memory), w3 = length; length 0 = stage off | taken within a few ms; `SYS_ENOSYS` when the stage isn't in this image |
@@ -131,12 +132,15 @@ leave it alone.
 **The status page** (`struct pl_status`), updated by the player task when something changes, at most every 100 ms
 for the position:
 * seq, size, version;
-* the play state (stopped, playing, paused, card out), repeat, muted, the volume in dB;
+* the play state (stopped, playing, paused, card out, failed; `fail` says why it failed), repeat, muted, the volume (level 0-100, its exact attenuation, the
+  highest level allowed, and a counter of the steps that limit refused);
 * the track's index and count, its length and position in ms, its format and rate;
 * title, artist and album (UTF-8, 32 bytes each), and the file name (40 bytes);
 * the folder's name (empty at a volume's top) and its id (`folder_id`, 2026-12-26: which folder it is, § 6;
   0: none);
-* change counters: track, position, state, tags, DSP;
+* change counters: track, state, tags, volume, DSP, errors (the position has none);
+* `dsp_off`, why the EQ runs fewer bands than chosen, or none (the format, or core B's time), and `card_swaps`, a
+  counter that moves each time the card goes;
 * the playback errors (underruns, skipped files) for a diagnostics screen.
 
 `APP_EV_PLAYER` is set on every change of the track, state or tags, not of the position: the UI reads the position
@@ -150,7 +154,7 @@ One browser session per app (`services/browser`, its current folder in chunks of
 | `BRS_ROOT` = 1 | w1 = volume (0 = the microSD, 1 = the internal user volume) | w1 = entries, w2 = folders |
 | `BRS_ENTER` = 2 | w1 = entry index | w1 = 1 entered / 0 a file; w2 = entries, w3 = folders |
 | `BRS_UP` = 3 | | w1 = 1 / 0 at the root; w2 = entries, w3 = folders |
-| `BRS_READ` = 4 | w1 = first entry, w2 = count, w3 = buffer, w4 = its size | w1 = entries copied, as `struct brs_item` {name[48], hash, size, kind} (60 bytes); `size` is a file's bytes, or a folder's id |
+| `BRS_READ` = 4 | w1 = first entry, w2 = count, w3 = buffer, w4 = its size | w1 = entries copied, as `struct brs_item` {name[48], hash, size, kind} (60 bytes); `size` is a file's bytes, or a folder's id. w2 = the first index and w3 = the count of the chunk (up to 64 entries) that holds `first`: the copy stops at its end |
 | `BRS_INFO` = 5 | w1 = buffer for the title (48 bytes: the folder's name; at the root the volume's name, or "microSD" / "Internal" without one) | w1 = depth, w2 = entries, w3 = folders, w4 = entries left out (past 4096), w5 = the last fs error |
 | `BRS_VOLS` = 8 (2026-12-24) | (no session needed; nothing is read) | w1 = bit v set: volume v is there, w2 = a counter that changes whenever a volume goes or comes back |
 | `BRS_ID` = 9 (2026-12-26) | | w1 = the id of the folder listed |
@@ -218,7 +222,8 @@ each with a change counter. `APP_EV_SYSTEM` is set on a change of percent, charg
 `[product] version`, which also sets the image header's x.y.z) and the storage read errors since boot. The AP30
 player's UI shows them in Settings → About with the uptime, the battery and the player's underruns and skipped
 files, for a tester's report. Appended 2026-12-26: `can`, what the image can do (`SYSI_CAN_POWER_OFF` = 1), fixed from
-the start.
+the start. Appended 2026-12-27: `resume_in_s`, the seconds until playback goes on after USB power arrived (0: not
+waiting).
 
 **Power held alone for 2 s** takes the same path in the AP30 player, with the screen on or off. A press with any other
 key in it (the kill chord) does not count, nor does the press that started the player. Where USB power keeps the chip
@@ -241,9 +246,9 @@ on, the screen stays dark until Power is pressed anew.
     power-off.
 
   Playback is untouched throughout (§ 5.5). **Built (T23):** the restart with the kept state, and the recovery
-  screen after 3 ends within 60 s. The state holds the screen and the selections, not yet the folder path. In the
+  screen after 3 ends within 60 s. The state holds the screen, the selections and the folder path. In the
   emulator the kill chord restarts the UI within about 0.6 s, and the music plays on without a gap.
-* **Leaves room.** About 16 KB of code plus the scene's 7.2 KB and a stack, in the 160 KB app area. A game can run
+* **Leaves room.** About 16 KB of code plus the scene's 7.2 KB and a stack, in the 109 KB app area. A game can run
   while the UI app stays loaded, so coming back to the UI needs no reload.
 * **Replaceable.** Another UI app from the card can take its place: a setting names the UI app's id, and holding a
   key at boot (Function) falls back to the bundled one.
@@ -312,7 +317,7 @@ as a module").
 * **The UI app from the flash (2026-12-24):** the resource store (architecture.md § 8.1); T23 reads the app from the
   booted slot; the storage driver gives each controller its own DMA channel, so a restart's read and the music's
   card reads can run at once.
-* **Folders as large as the browser's (2026-12-24, UI backlog A-2):** the player keeps 256 tracks (a 16-byte entry
+* **Folders as large as the browser's (2026-12-24, UI backlog A-2; folders of up to 4096 files since the pager, F-005):** the player kept 256 tracks then (a 16-byte entry
   each, the names in an 8 KB pool, the details of the four in use: tags read as a track opens), so every file the
   browser lists can be played; a track is named by the hash of its full name on both sides. `player_track()` copies
   one out for any task. The UI app keeps its folder path across a restart; the root is titled with the volume's
@@ -326,7 +331,9 @@ as a module").
 * **Key remaps (2026-12-24):** Settings → Keys. The D-pad, A, B, Function and Play each take one of eight actions; the
   map is stored as `SETK_KEYMAP` (0x0103, n × {u8 from, u8 to}, APP_KEY_* codes) and applied by the UI app to the
   events it receives. A map that leaves no key for Up, Down, OK or Back is never made (the screen skips such steps)
-  and is dropped when read. Power and the wheel are not remappable; the base's chords use the physical keys.
+  and is dropped when read. Power and the wheel are not remappable; the base's chords use the physical keys. **Since
+  2026-12-27** a key's long press has an action too, and the player's own actions can be chosen (next and previous
+  track, 10 s forward and back, mute): the codes are in `munix/svc_settings.h`.
 
 ## 12. Order of work
 1. **SDK headers.** `svc_player.h`, `svc_browser.h`, `svc_settings.h`, `svc_system.h`, plus ABI 1.3 additions to

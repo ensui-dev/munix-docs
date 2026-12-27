@@ -536,7 +536,7 @@ Sample both phases fast enough to see every edge: the stock firmware samples at 
 take the direction from B, and debounce by requiring a valid A/B relationship. Then drop steps that arrive in
 the 3 s after boot. GPIO edge interrupts on GPIO2_0/2_9 are an alternative to polling [TRM ch19, ?]. MUNIX's
 low-wake mode combines both: an edge interrupt only starts the sampled decoder, which stops after 50 quiet ms, so
-the decoding stays the sampled one M5 proved and only the idle wake-ups go (munix T12, device pending) [EMU].
+the decoding stays the sampled one M5 proved and only the idle wake-ups go (munix T12, passed on the device 2026-12-21).
 
 ---
 

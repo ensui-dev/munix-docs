@@ -48,19 +48,21 @@ device run are in [Milestones and tests](../milestones/README.md).
 | M5 | Input and power: key ladder, wheel, power-off, charge screen | passed on the device (two open points: 4.4 mm jack detect, wake from power-off) |
 | M6 | Storage, read-only: internal SD NAND and microSD, FAT32 / exFAT | passed on the device |
 | M7 | Audio out: I2S, DMA ring, CS43198, six sample rates, soak, power cycle | passed on the device (the rate-reading check is redone in M8a) |
-| M8 | First playback: WAV on core A (M8a); the two-core engine with WAV and our own FLAC and MP3 decoders on core B (M8b) | built and emulator-checked; device runs pending |
-| M9 | Gapless across tracks and codecs; every codec module fuzzed | built and emulator-checked (the M8b image is its test); device run pending |
+| M8 | First playback: WAV on core A (M8a); the two-core engine with WAV and our own FLAC and MP3 decoders on core B (M8b); DSD and CELT-only Opus added since | built and emulator-checked; used on the device in the player image, the formal test runs are pending |
+| M9 | Gapless across tracks and codecs; every codec module fuzzed | built and emulator-checked (the M8b image is its test); the formal device run is pending |
 | M10 | App runtime: container, loader, system-call ABI, SDK | M10a (user tasks, syscalls, crash containment) and M10b (`.mapp` container, `mkapp`, loader from the microSD, display / input services, kill chord, three sample apps, all while the player service plays) passed on the device (2026-12-21) |
 | M11 | Protection without an MPU | M11a (guard zones, task seals, integrity monitor, controlled reboot that resumes the music) and M11b (the interpreted tier: our own WebAssembly VM, hostile modules trapped) passed on the device (2026-12-21) |
-| M12 | The player: library, UI, settings, FAT32 writes, EQ | M12a (the parametric EQ on core B, fixed-point coefficients, time budget; tag readers), M12b (the settings store, MUNIX's first flash writes) and the integrated player image with the UI as an app built and emulator-checked, device runs pending; the UI shell passed a device run with a fake library (T19, 2026-12-23); the library index and FAT32 writes come with the beta |
-| M13 | USB mass storage and the updater | M13a (our own USB device driver, the internal volume and the microSD as read-only USB disks, the reboot-to-loader command): USB storage passed on the device (2026-12-21), the loader command failed there and its fix waits for a new run; writing and the updater come with the beta |
+| M12 | The player: library, UI, settings, FAT32 writes, EQ | M12b (the settings store, MUNIX's first flash writes) passed on the device (2026-12-27); M12a (the parametric EQ on core B, fixed-point coefficients, time budget; tag readers) is built and emulator-checked, its device run pending; the [player image](../milestones/ap30-player.md) with the UI as an app has been in use on one AP30 since 2026-12-26; the UI shell passed a device run with a fake library (T19, 2026-12-23); the library index and FAT32 writes come with the alpha (D-040) |
+| M13 | USB mass storage and the updater | M13a (our own USB device driver, the internal volume and the microSD as read-only USB disks, the reboot-to-loader command): USB storage passed on the device (2026-12-21), the loader command failed there and its fix waits for a new run; writing and the updater come with the alpha (D-040) |
 | M14 | Second board: Snowsky Echo Mini | planned |
 
 ## Licence
 * Kernel, SoC layer, drivers, board support, services, tools: **GPL-2.0-only**, with the **MUNIX module and
   application exception**: separately built apps and codec modules that use only the documented module interface may
   carry any licence. The exception is a **draft** that has not had a legal review yet; it can only add permissions.
-* SDK (public app headers, system library, app linker script, app packer): **MIT**.
+* SDK (public app headers, system library, app linker script, app packer), and the UI's drawing and scene parts
+  (`ui/core`, `ui/scene`): **MIT**.
+* The Opus module links constant tables from RFC 6716 under **BSD-3-Clause**, a recorded exception.
 * Contributions: Developer Certificate of Origin (`Signed-off-by:`), no CLA.
 
 ## Clean room

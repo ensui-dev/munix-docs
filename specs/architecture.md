@@ -32,9 +32,9 @@ used or paraphrased here, only the specs' behavioural facts (README rules).
   isolation** between the cores ([dualcore.md](dualcore.md) § Isolation). So the split buys **fault containment** (core
   A detects, kills and restarts a crashed core B), not a security boundary. Core B's executive is part of the trusted
   computing base.
-* **MPU unknown [P]:** every protection feature is designed twice, once with the Cortex-M3 MPU (if T0 / T1 find one)
-  and once without it (unprivileged mode alone, checked ABI, watchdogs, and an interpreted app tier for untrusted
-  code).
+* **No MPU on either core [AP30 device, T0 and M3, 2026-11-25]:** protection is unprivileged mode alone, a checked ABI,
+  watchdogs, and an interpreted app tier for untrusted code (§ 4.6). The variants "with an MPU" below date from before
+  the measurement; they stay for a board that has one.
 * **Gapless [P]:** I2S never stops between tracks of the same rate. One continuous DMA ring is fed by core B. Core B
   decodes ahead, and the queued PCM covers the next track's open time (and, if needed, a module switch). Only a
   sample-rate change re-clocks the output (target < 30 ms, click-free).
@@ -64,7 +64,7 @@ used or paraphrased here, only the specs' behavioural facts (README rules).
 | Fact | Consequence for the design | Source |
 |---|---|---|
 | 2 × Cortex-M3: no cache, no FPU; 5 priority bits; 41 level-triggered IRQ lines; private SCS (NVIC, SysTick, SCB) per core | fixed-point DSP; cache maintenance never needed; 32 IRQ priority levels | platform.md § CPU cores |
-| **MPU: undocumented, never used by stock, presence unknown** | protection must work with and without it | platform.md § Privilege and protection (PL-1) |
+| **No MPU on either core** (undocumented; measured on the device, 2026-11-25) | protection has to work without it | platform.md § Privilege and protection (PL-1) |
 | Unprivileged thread mode cannot write PRIMASK / BASEPRI / FAULTMASK, cannot execute `CPS`, and cannot access the SCS (NVIC, SysTick, SCB, MPU), except `STIR` when `CCR.USERSETMPEND` is set. This holds **with or without an MPU** | even without an MPU, an app cannot disable interrupts or reprogram the NVIC/VTOR, so the kernel can always pre-empt it, unless the app corrupts RAM or peripherals | [ARM] |
 | 1 MiB SRAM in five blocks; HIGHRAM (384 KiB) exists only while PD_HIGH is powered | fixed memory layout; HIGHRAM belongs to core B | memory_map.md § Address map |
 | Loader areas 0x0304A000-0x0304FFFF and 0x03088000-0x0308FFFF must not be loaded | NOLOAD buffers only | memory_map.md § What the IDB loader occupies |
@@ -370,6 +370,9 @@ stream, and in ap30emu through the executive). Modules built for 1.2 keep workin
 **Module ABI 1.4 (munix, 2026-12-24):** DSP stages (`MMOD_TYPE_DSP`, `struct coreb_dsp`: configure / run / reset;
 services.md § 10), placed by core A into the DSP code area (HIGHRAM0) and DSP data area (HIGHRAM1) and registered with
 `COREB_R_DSP` (executive protocol 3.0, which retires `COREB_R_EQ`). Codec modules built for 1.2-1.3 keep working.
+**Module ABI 1.5 (executive protocol 3.1):** `svc->read_at(off, dst, n)`, valid only during `open()` and `seek()`: n bytes
+of the stream at any offset, while core B waits for core A. It returns fewer bytes only at the stream's end, and 0 when
+core A can't answer. The sequential stream does not move. For lengths and exact seeks in files without an index (Ogg).
 
 ### 3.5 Module residency for gapless [P]
 * **HIGHRAM0 = executive (8 KiB) + DSP library (12 KiB) + two module code slots (56 + 52 KiB).** HIGHRAM1 holds a data
@@ -401,7 +404,7 @@ loader areas [memory_map.md § What the IDB loader occupies]).
 | 0x0302D500-0x0304FFFF | 138.75 | **frame buffer** 296 × 240 × 2 = 142,080 B; its top 24 KiB lies in the loader area 0x0304A000-0x0304FFFF, which is fine because it is NOLOAD | NOLOAD |
 | **SYSRAM1** 0x03050000-0x03087FFF | 224 | all core-A code + rodata (kernel ~12, SoC + device drivers ~40, FS ~24, audio engine + DAC ~12, UI toolkit + font renderer ~40, USB device stack ~16, BT link ~4, app runtime ~10, library ~16, settings / log / libc ~12: ~186 KiB [est], ~38 KiB spare) | yes (section 0 code) |
 | 0x03088000-0x0308FFFF | 32 | loader area, NOLOAD: storage scratch (cluster bounce buffer, USB MSC sector buffers), cover-art decode input | NOLOAD |
-| **PMU-SRAM** 0x03090000-0x0309BFFF | 48 | **fallback PCM ring** (if DMAC1 cannot stream from HIGHRAM1, § 10 R2; the Echo Mini FOSS firmware puts its ring here [EM audio.md]); otherwise glyph / thumbnail cache | NOLOAD |
+| **PMU-SRAM** 0x03090000-0x0309BFFF | 48 | **fallback PCM ring** (DMAC1 streams from HIGHRAM1: M3b, 2026-12-22, so it is not needed for that; § 10 R2; the Echo Mini FOSS firmware puts its ring here [EM audio.md]); otherwise glyph / thumbnail cache | NOLOAD |
 | 0x0309C000-0x0309EFFF | 12 | kernel log ring (survives soft resets [EM memory_map.md]) | NOLOAD |
 | 0x0309F000-0x0309FFEF | 4 | persistent record: boot counter, last crash record, update trial state, resume position | NOLOAD |
 | 0x0309FFF0-0x0309FFFF | 0.02 | left alone (stock reboot flag area) [memory_map.md] | — |
@@ -414,13 +417,27 @@ loader areas [memory_map.md § What the IDB loader occupies]).
   everything when the app returns. The **band alternative** (296 × 40 × 2 = 23 KiB) frees ~115 KiB for apps
   permanently, at the price of re-rendering per band. **Decided after T2 (2026-11-25): full buffer** (D-006
   confirmed; full-frame DMA flush ~5 ms at 200 MHz, CPU free meanwhile). **Implemented (munix services/display,
-  2026-12-21; emulator-checked, device run T13 pending):** the buffer in the panel's native order (MADCTL 0x00, so
+  2026-12-21; emulator-checked; T13 passed on the device the same day):** the buffer in the panel's native order (MADCTL 0x00, so
   flushes run with the scan, display_input.md § Tearing), dirty screen-column ranges flushed as contiguous native
   rows, at most once per panel period (16.68 ms), the task sleeping during the DMA. ap30emu: at the same 60 fps it
   leaves ~65 % more CPU than drawing through panel windows.
 * **Code space is the tightest budget** (224 KiB). Relief valve [P]: rarely used services (library scanner, USB mass
   storage mode screen, settings UI, BT pairing UI) are built as **system apps**: same container as apps, shipped in
   the firmware slot, trusted, loaded into the app arena only when needed (§ 4.3).
+
+**As built (the AP30 player, 2026-12-27; core A).** The table above is the first plan; this is what the image uses.
+The buffers' places are in the product's `component.toml`, the build checks them.
+
+| Range | Size (KiB) | Use |
+|---|---|---|
+| 0x03000000-0x03003FFF | 16 | main stack, from 0x03004000 down |
+| 0x03004000-0x03011FFF | 56 | vector table; data and bss of the kernel, the drivers and the services (about 2 KiB free) |
+| 0x03012000-0x03034AFF | 138.75 | frame buffer |
+| 0x03034B00-0x0304FFFF | 109.25 | app area: the UI app |
+| 0x03050000-0x03083FFF | 208 | code and constants (173 used) |
+| 0x03084000-0x03087FFF | 16 | the player's sector buffer |
+| 0x03088000-0x0308FFFF | 32 | image fonts, the browser's chunk and its app side |
+| 0x03090000-0x0309FFFF | 64 | the player's folder tables, fonts, themes, settings store, USB buffers, resume lookup, internal volume; largest hole about 4.5 |
 
 ### 4.2 Budget (core B side, HIGHRAM, only while PD_HIGH is on) [P]
 | Range | Size | Use |
@@ -434,7 +451,7 @@ loader areas [memory_map.md § What the IDB loader occupies]).
 | 0x01023000-0x0102EFFF | 48 | module data slot A (data + bss + scratch) |
 | 0x0102F000-0x0103AFFF | 48 | module data slot B |
 | 0x0103B000-0x0104AFFF | 64 | **input ring** (compressed stream bytes, written by core A's stream service) |
-| 0x0104B000-0x0105AFFF | 64 | **PCM output ring** (read by DMAC1 → I2S1), if DMAC1 streaming from HIGHRAM1 works (T1 DC-5 / T5 AU-A13) |
+| 0x0104B000-0x0105AFFF | 64 | **PCM output ring** (read by DMAC1 → I2S1), DMAC1 streaming from HIGHRAM1 works (M3b, 2026-12-22 and 26) |
 | 0x0105B000-0x0105BFFF | 4 | decode scratch: one block of 512 stereo frames, where the stages run in place |
 | 0x0105C000-0x0105FBFF | 15 | DSP data area: the stages' data and bss, packed |
 | 0x0105FC00-0x0105FFFF | 1 | DSP parameter area (`COREB_R_DSP` CONFIG) |
@@ -466,7 +483,7 @@ loader areas [memory_map.md § What the IDB loader occupies]).
 * An app declares its code, data, bss, stack and heap needs in its header. The loader refuses an app that does not
   fit (or asks for a fullscreen lease when it needs more than 117 KiB).
 
-### 4.5 MPU region plan, if T0 / T1 find an MPU (ARMv7-M PMSA: up to 8 regions, power-of-two sizes ≥ 32 B aligned to their size, 8 subregions per region ≥ 256 B, higher region number wins on overlap, `PRIVDEFENA` keeps the default map for privileged code [ARM]) [P]
+### 4.5 MPU region plan, for a chip that has one; the AP30's cores have none (ARMv7-M PMSA: up to 8 regions, power-of-two sizes ≥ 32 B aligned to their size, 8 subregions per region ≥ 256 B, higher region number wins on overlap, `PRIVDEFENA` keeps the default map for privileged code [ARM]) [P]
 **Core A, app task (normal mode)**:
 | Region | Range | Attributes | Why |
 |---|---|---|---|
@@ -489,7 +506,8 @@ slot (RW, XN), the input ring (RO, XN), the executive's PCM scratch (RW, XN), th
 Context-switch cost: up to 8 `RBAR`/`RASR` pairs ≈ 16 stores, a few hundred nanoseconds at 200 MHz [est].
 
 ### 4.6 Fallback without an MPU [P]
-**Applies on core A: T0 found no MPU (2026-11-25).** This section is the core-A protection design, not a fallback.
+**Applies to both cores: neither has an MPU (T0 and M3, 2026-11-25).** This section is the protection design, not a
+fallback.
 Layered, each layer cheap:
 1. **Unprivileged mode anyway.** Apps run in unprivileged thread mode on PSP: they still cannot mask interrupts, use
    `CPS`, or touch the NVIC, SysTick, SCB or VTOR [ARM]. Kernel pre-emption, time slicing and the per-app watchdog
@@ -802,7 +820,8 @@ On the AP30 (radius 60 px, margin 2): row 0 loses 62 px at each end, row 9 loses
 is full width (display_input.md DI-14).
 
 ### 6.6 Services, apps and optional modules (D-031, D-032, D-033) [P]
-MUNIX ships nothing a user didn't choose. It is built from three kinds of parts:
+MUNIX ships nothing a user didn't choose. It is built from three kinds of parts (a fourth, services loaded on demand:
+§ 6.7):
 
 | Part | What it is | Examples | How it is chosen |
 |---|---|---|---|
@@ -828,7 +847,7 @@ MUNIX ships nothing a user didn't choose. It is built from three kinds of parts:
   Later a tool lets a user choose by needs, and computes live from the component manifests and the build's memory
   report whether the result fits: flash, RAM, image size.
 
-The interfaces themselves: **services.md** (app ABI 1.3, module ABI 1.4).
+The interfaces themselves: **services.md** (app ABI 1.3, module ABI 1.5).
 
 **Order of work:**
 1. Service interfaces for the player (commands, the DSP chain, a status page), settings, browser data, power and USB,
@@ -839,7 +858,7 @@ The interfaces themselves: **services.md** (app ABI 1.3, module ABI 1.4).
 5. The configurator.
 
 The integrated alpha image (gate A-2) is step 4. **Steps 1-3 built (munix, 2026-12-23 / 24: services.md), step 4
-phase 1 built (2026-12-24, `products/ap30-player`) [emulator]:** the base with the UI app and the four codec modules from the slot's
+phase 1 built (2026-12-24, `products/ap30-player`) [emulator]:** the base with the UI app and the codec modules (four then, five since Opus) from the slot's
 resource store (the modules read on demand into core B's code slots: the base's code 56 KB smaller), the EQ stage (the stored setting applied at boot and on change) and the power manager
 (screen off by Power and timeout, pocket control, panel sleep and 50 MHz while off; the app draws nothing and its
 flushes are held). **Phase 2 (same day):** USB storage mode, read-only, with the music playing on, and the vendor
@@ -848,6 +867,29 @@ internal flash (after M12b). Resume at boot is built (the folder found again by 
 levels; through resets now, power-offs with the flash store), card swaps at any time (the card identified
 again inside its block server's task; the browser, the player and USB follow it), and cover art (phase 3: the UI app decodes the playing track's embedded JPEG itself from bytes the
 browser server hands out, services.md § 6).
+
+### 6.7 Services loaded on demand (D-041) [P]
+Codecs, DSP stages and the UI are read from the slot's resource store (§ 8.1) already; the base's own services are
+linked in. A service that is used rarely, Bluetooth first, is a fourth kind of part: it costs flash always, but RAM and
+code space only while it is switched on.
+
+| Part | Where | What it does |
+|---|---|---|
+| **Host** | in the base, small | takes the apps' requests, keeps the state they see (a status page), owns the hardware lines that must be right with the service gone (power, pins), decides when to load and to stop |
+| **Service** | a container of type 3 in the resource store; the layout of an app (§ 5.2) | the protocol and its logic; an unprivileged task that reaches the system through system calls only, with its host at capability slot 0 |
+| **Slot** | a named buffer of the product, with guard zones | RAM for one service at a time; two services that never run together may share one |
+
+* **Direction of calls.** An app talks to the host only, never to the service. The service asks its host for work and
+  hands results back, so it needs no endpoint of its own and no new system calls, and nothing waits for a service that
+  hangs.
+* **Start:** found in the store, read into the slot, checked against the store's CRC-32, laid out, started. Its
+  container type keeps it apart from apps: a launcher refuses it, and a service is never read from a card.
+* **Stop:** the service gets a stop bit and returns. If it does not within its limit, it is ended by force. The host then
+  puts the hardware into its off state in every case.
+* **Crash:** a fault ends the service, the host sees it and the slot is free again. Neither core has an MPU, so a wild
+  write can still reach other memory; the guard zones find only the near ones (§ 4.6).
+* **Interrupts** stay in the base: a driver there fills a buffer, the service fetches it.
+* **Absent means absent.** An image without the container answers "not there", and a UI hides the entry.
 
 ## 7. The audio engine (gapless)
 
@@ -880,7 +922,7 @@ browser server hands out, services.md § 6).
   is ever replayed.
 * **Position = what is heard:** play position = DMA read position mapped through the segment queue, not "frames
   decoded".
-* **Fallback placement (R2):** if DMAC1 cannot stream from HIGHRAM1 reliably, the PCM ring moves to PMU-SRAM (48 KiB)
+* **Fallback placement (R2; not needed, M3b passed 2026-12-22):** if DMAC1 cannot stream from HIGHRAM1 reliably, the PCM ring moves to PMU-SRAM (48 KiB)
   and core B writes it across the bridge (the Echo Mini prior art [EM audio.md]); the HIGHRAM1 PCM space then
   becomes a decode-ahead FIFO in front of it.
 
@@ -1158,10 +1200,10 @@ The kernel can reach v1 before the player does.
 
 | Stage | What it is | Gates (all on the device unless marked) |
 |---|---|---|
-| **Alpha** | A player you can use that keeps its settings (D-018) but has no library index yet. For the developer and a few people who know the recovery path (D-019). | 1. Device runs passed: M8a, M8b, M12a, M13a, T14, T15, plus M3b R2 (the DMA priority fix). 2. One integrated image: player service, power manager, USB mass storage (read-only), EQ, cover art, battery monitor. 3. A minimal player UI: folder and file browser, now-playing screen, volume, play / pause / skip / seek. 4. A 2-hour mixed-use soak without a reboot or an underrun. 5. The vendor reboot reaches loader mode, so an alpha can always be left without the button combination. 6. The journaled settings store (D-017 stage 1). 7. A tagged release with published hashes and an install / recovery guide. |
-| **Beta** | Daily-driver complete: M12 and M13 done. For testers beyond the developer. | 1. Storage writes (D-017): FAT32 writes, the library index, favourites by path, then USB writes from the computer. 2. Our updater: FW2 = previous good, header-last writes, trial boot, rollback (D-010), and the return to the official firmware. 3. M12's criteria: a week of daily use without a reboot; an unclean power cut does not force a library rebuild; favourites survive a card swap (F-001). 4. The format decisions settled (DSD128, EQ band budget). 5. A released USB identity from pid.codes (D-020), in place of the test PID. |
+| **Alpha** | A complete player (D-040, 2026-12-27; before that: no library index). For the developer and a few people who know the recovery path (D-019). | 1. Device runs passed: M8a, M8b, M12a, M13a, T14, T15, plus M3b R2 (the DMA priority fix). 2. One integrated image: player service, power manager, USB mass storage (read-only), EQ, cover art, battery monitor. 3. A minimal player UI: folder and file browser, now-playing screen, volume, play / pause / skip / seek. 4. A 2-hour mixed-use soak without a reboot or an underrun. 5. The vendor reboot reaches loader mode, so an alpha can always be left without the button combination. 6. The journaled settings store (D-017 stage 1). 7. A tagged release with published hashes and an install / recovery guide. 8. Added by D-040: storage writes (D-017), the library index and favourites that survive a card swap (F-001), the actions menu for a track, USB writes from the computer; our updater (FW2 = previous good, header-last writes, trial boot, rollback, D-010) and the return to the official firmware; our own AAC decoder (D-021); Bluetooth and the USB DAC hand-over (D-022); loader mode from the computer without administrator rights; the build tool with the configurator (D-033). |
+| **Beta** | The alpha proven in longer use (D-040). For testers beyond the developer. | 1. M12's criteria: a week of daily use without a reboot; an unclean power cut does not force a library rebuild; favourites survive a card swap (F-001). 2. The format decisions settled (DSD128, EQ band budget). 3. A released USB identity from pid.codes (D-020), in place of the test PID. |
 | **Kernel v1** | The kernel's interfaces frozen: after v1, anything built for 1.x keeps working (append-only, as § 5 already requires for system calls). | 1. A beta in use long enough to show what the ABIs miss, then the freeze: app ABI, module ABI, containers, settings and library on-disk formats. 2. The updater proven repeatedly: interrupted updates (power cut at random points, dozens of runs), failed trial boots rolling back, the return to the official firmware. 3. Robustness: multi-day soaks, power cuts during writes, a real battery rundown (thresholds now use stock's figures), fuzzing of everything that parses card data (FAT32 / exFAT, tag readers, JPEG; the codec modules are fuzzed already). 4. More than one AP30 unit (flash, panel and DAC can differ between batches). 5. Every design-review experiment answered on the device; no release-blocking item in the bug list. 6. Reproducible release images with published hashes, and recovery documentation for users. |
-| **Player v1** | Kernel v1, plus a finished player. | The player UI and library finished; our own AAC decoder (D-021); Bluetooth (powering and switching the JieLi chip) and the USB DAC hand-over to the Realtek chip (D-022); non-ASCII text from font files on the card or the user volume, the image keeping ASCII only (D-023). |
+| **Player v1** | Kernel v1, plus a finished player. | What the beta's testers find in the player, settled; presets on the base image (D-033); non-ASCII text from font files on the card or the user volume, the image keeping ASCII only (D-023). |
 
 ---
 
@@ -1184,7 +1226,7 @@ All accepted as proposed on 2026-11-23 (decisions.md D-004..D-011).
 ## Provenance
 | Statement | Tag | Where |
 |---|---|---|
-| CPU features, 5 priority bits, 41 IRQs, MPU unknown, unused CONTROL / SVC in stock | [TRM] / [AP30] | platform.md § CPU cores, § Privilege and protection |
+| CPU features, 5 priority bits, 41 IRQs, no MPU, unused CONTROL / SVC in stock | [TRM] / [AP30] | platform.md § CPU cores, § Privilege and protection |
 | Unprivileged restrictions (PRIMASK / BASEPRI / FAULTMASK, CPS, SCS access), MPU region rules, `PRIVDEFENA`, `CLZ`, `SMLAL` | [ARM] | ARMv7-M Architecture Reference Manual (B1.4, B3.2, B3.5); Cortex-M3 TRM |
 | RAM blocks, sizes, PD_HIGH, loader areas, vector table placement, stage3 records 0-2 | [TRM] / [AP30] | memory_map.md § Address map, § What the IDB loader occupies; platform.md § RKnanoFW image |
 | No isolation between the cores, kill switch, no hardware semaphore / global monitor, mailbox layout | [TRM] / [AP30] / [EM] | dualcore.md § Isolation, § What the TRM does not provide, § Mailbox |

@@ -426,7 +426,7 @@ Entry, all three paths [AP30]:
 * **Buttons:** with USB connected, hold **D-pad Right** (ADC ch1 ≤ 0x40, about 500 samples) and VBUS through the
   boot; a hung image is reached through the 8 s Power long-press while holding D-pad Right.
 * **Software:** the vendor command above, or any boot that finds `PMU_SYS_REG3` low half = 0x18af / 0x18ef.
-* MaskROM: the 0x18bf marker or a direct call of `ROM[0x8c]`.
+* MaskROM: a direct call of `ROM[0x8c]` (not the 0x18bf marker: platform.md).
 Behaviour [AP30]:
 * The loader serves Rockusb only while VBUS is present. On unplug it prints "power down" and spins with POWERHOLD
   still high, until the 8 s reset.
