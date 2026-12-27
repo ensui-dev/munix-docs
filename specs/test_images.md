@@ -122,7 +122,7 @@ in this series**).
 | DI-7 | A stock settings field and the {80, 100} key filter gate | code | — | stock comparison | none |
 | DI-8 | ~~Encoder edges per detent, detents per turn, direction~~ **done, M5 2026-11-29** | img | T3 | wheel decoder | none |
 | DI-9 | ~~Wheel push on PLAYON?~~ **done: yes (M5)** | img / mm | T3, non-image | power key design | none |
-| DI-10 | Why Power is masked 5 s after VBUS insertion (M5: no PLAYON rise seen at 1 ms) | img (log GPIO2_5) / scope | T3 | power key design | none |
+| DI-10 | Why Power is masked 5 s after VBUS insertion (T24: PLAYON rises by itself for about 197 ms in two of three insertions; M5: not seen) | img (log GPIO2_5) / scope | T3 | power key design | none |
 | DI-11 | Role of GPIO2_14 | img (toggle with panel running) + mm | T2 (and T5) | pin ownership | low; not panel-related (M4 R1); role open |
 | DI-12 | ~~Real ladder timings~~ **done (M5): settle 0-13 ms, downward ramp** | img | T3 | key scan rate | none |
 | DI-13 | Key mapping across YF26 / YF05 / YF18 | code (comparing firmware versions) | — | compatibility | none |

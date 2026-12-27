@@ -95,11 +95,12 @@ use **bit 1** as "USB power present" [AP30].
 
 * **Battery:** 1200 mAh, 3.8 V nominal, 4.56 Wh Li-po (`923033`), soldered to pads BAT+/BAT-/NTC, with its own
   protection PCB [AP30 photo].
-* **Charger IC: not identified.** Candidates from the board photos: `DP1 165` (leadless, six pads per side visible,
-  a molded power inductor beside it, side A right edge) or one of the SOT-23 parts `06T2` / `S2ZQ` / `70562?`
-  [AP30 photo; identification ?]. A part with an inductor would be a switching charger [?]. Reviewers measure about
+* **Charger IC: likely the part** marked `70562B`, right behind the battery pads: a Southchip SC70562B-class
+  linear charger (B = 4.35 V float, 800 mA, battery NTC, input-voltage limit) [WEB datasheet; identification ?, medium:
+  the datasheet lists only a DFN2x2-8 package, the part on the board has eight gull-wing leads]. `DP1 165` (leadless, with
+  a molded inductor beside it, side A right edge) is then another power part [?]. Reviewers measure about
   1 h to full on a fast charger and 3-4 h from a PC USB-A port [WEB reviews],
-  which suggests a charge current near 1 A that the charger sets itself [?].
+  which fits a charge current of 0.8 to 1 A that the charger sets itself [?].
 * **NTC:** since the firmware reads only ADC ch0 (battery) and ch1 (keys), the NTC wire most likely goes to the charger's
   temperature input, so battery-temperature protection is in hardware [?].
 * **Long-press reset:** external circuit, not the SoC and not the firmware. It fires **~8 s** after Power is pressed
@@ -441,7 +442,7 @@ with Rockusb opcodes:
 | 0xAA | READ_CAPABILITY | answers more than 8 bytes (overflow) |
 | 0x14 | READ_LBA | loader LBA 0 = FW1 at physical 0x2000; **≤ 16 sectors per command** (128 wedges the loader) |
 | 0x15 | WRITE_LBA | proven by full FW1 + FW2 rewrites |
-| 0x04 | READ_SECTOR | IDB view: physical − 64, one 528-byte sector per command (512 data + 16 filler) |
+| 0x04 | READ_SECTOR | IDB view: physical − 64, 528 bytes per one-sector command: 512 data, then 16 stale bytes of the loader's buffer, no flash data. For n sectors: n × 512 data bytes in a row, then n × 16 stale ones [AP30 loader code] |
 | 0xFF | DEVICE_RESET | sub 0 boots (see 0x18ef above) |
 Host-side constraints: USB autosuspend off; no infinite timeouts (rkdeveloptool `rl` hangs, a client with timeouts
 works); never erase (`ef`) and never download (`db`/`ul`) foreign loaders.

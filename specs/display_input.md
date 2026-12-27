@@ -390,8 +390,10 @@ controller datasheet.
 
 * **GPIO2_5 = PLAYON**, input, pull disabled, **high = pressed**. It is read before the ladder on every scan and
   wins over any ladder key (key code `0x001`).
-* For **5 s after VBUS is inserted** the firmware ignores the Power input and reads only the ladder. On our unit
-  plugging USB did **not** raise PLAYON (1 ms sampling, two insertions) [measured, M5 R1]; the mask's reason stays open.
+* For **5 s after VBUS is inserted** the firmware ignores the Power input and reads only the ladder. The likely reason:
+  **plugging USB in can raise PLAYON by itself**, for about 197 ms, starting within 0.2 s of VBUS (two of three insertions,
+  nobody at the key) [measured, T24, 2026-12-27]. It does not happen every time: the third insertion and the two of
+  M5 R1 (1 ms sampling) showed nothing. The cause is open [?]. So firmware has to ignore Power after VBUS appears.
 * **External long-press reset:** holding Power ~8 s cuts power and reboots, repeating every ~10.5 s while held. It
   works under the loader and under the stock firmware alike, so it is hardware outside the SoC's software. It
   clears `PMU_SYS_REG3`. D-pad Right held through it lands in loader mode [AP30, measured].
@@ -649,7 +651,7 @@ Counts are distinct (author, thread) pairs in public reviews and forum threads (
 | 7 | Meaning of the config byte behind the {80, 100} gate on the screen-off key filter | Stock firmware: find every writer of that byte and the settings entry that sets it |
 | 8 | ~~Encoder edges per detent, detents per turn, which direction is "up"~~ **Answered (M5, 2026-11-29):** one edge per phase per detent, 12 detents per revolution (T12, 2026-12-21; M5 said 15), "up" = negative ×4 count (see Volume wheel) | — |
 | 9 | ~~Is the wheel push switch on PLAYON?~~ **Answered: yes** (M5 R1) | — |
-| 10 | Why the Power input is masked for 5 s after VBUS insertion. **M5 R1:** PLAYON does not rise on insertion (1 ms sampling); a sub-millisecond pulse or a stock-side reason remain | Scope GPIO2_5 during USB insertion; study the stock VBUS service |
+| 10 | Why the Power input is masked for 5 s after VBUS insertion. **Likely answered (T24, 2026-12-27):** PLAYON rose by itself for about 197 ms in two of three insertions (none of the two in M5 R1); why the board does it is open | Scope GPIO2_5 during USB insertion; study the stock VBUS service |
 | 11 | Role of GPIO2_14 (output, set by the stock firmware; **not** visibly panel-related, see Display wiring) | Continuity to the FPC; toggle it in a test image with the panel running |
 | 12 | ~~Real ladder timings~~ **Answered (M5):** settle 0-13 ms with a downward ramp through higher slots (see Key ladder); the stock ADC rotation effect is from code only | — |
 | 13 | Key mapping and lock behaviour across HIFIYF26 / HIFIYF05 / HIFIYF18 | Compare the key scan, key event and settings code of the three images |
@@ -684,7 +686,7 @@ Counts are distinct (author, thread) pairs in public reviews and forum threads (
 | 8 tact switches, no power switch, FPC marking, encoder | [AP30 photo] | board photos of an opened unit |
 | Wheel press = power | [WEB] + [?] | reviews of the key mapping (6 reviews); reconciliation is our inference |
 | Power key polarity, VBUS 5 s mask, 2 s power-off | [AP30] | key ladder routine, VBUS service, key scan |
-| Ladder settled codes and settle times, wheel detents and bounce, wheel press = PLAYON, no PLAYON on USB insertion | [measured] | munix M5 R1 / R2, https://github.com/ensui-dev/munix/blob/main/tests/results/2026-11-29-m5-ap30.toml |
+| Ladder settled codes and settle times, wheel detents and bounce, wheel press = PLAYON | [measured] | munix M5 R1 / R2, https://github.com/ensui-dev/munix/blob/main/tests/results/2026-11-29-m5-ap30.toml |
 | Input-service timings on the device (20 ms decision, long 400 ms, repeat 120 ms), early-code offsets, endless wheel, turns while the wheel is held | [measured] | munix M5b R1, https://github.com/ensui-dev/munix/blob/main/tests/results/2026-11-29-m5b-ap30.toml |
 | External 8 s reset | [AP30, device] | device tests on the AP30 |
 | Encoder pins, 200 µs timer poll, ×2 decoding, 3 s boot mask, backlog clamp | [AP30] | stock encoder poll and event routines; stock key init (timer 0, period argument 200 µs) |
