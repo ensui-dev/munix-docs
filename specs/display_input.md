@@ -31,7 +31,8 @@ Tags: [AP30] firmware V1.7.8 or device · [TRM] / [DS] Rockchip documents · [EV
 * The Power key has no tact switch of its own on the board. Reviewers describe the wheel press as the power button,
   which fits PLAYON being wired to a push switch in the encoder [AP30 photo + WEB, ?].
 * **Screen off = key lock:** the stock firmware stops the backlight, suppresses drawing and filters keys according
-  to the "Screen-Off Button Settings" (4 modes) [AP30]. This is the most-reported user pain area (7 reviews).
+  to the "Screen-Off Button Settings" (4 modes) [AP30]. There is no separate lock: "key lock" here means that the
+  screen is off (one flag for both). This is the most-reported user pain area (7 reviews).
 * A FOSS firmware needs **its own font** (font1's CJK glyphs are HZK16, with no licence) and its own artwork.
 
 ---

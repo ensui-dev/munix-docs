@@ -176,7 +176,8 @@ measures the cell's curve.
 
 **1.6 Backlight and idle [AP30 stock backlight code].**
 * Auto-off after 15 / 30 / 60 / 180 / 300 / 1800 s of no activity (or never), chosen in settings; any key or UI activity
-  restarts the timer (67 callers). A short Power press also turns the backlight off and engages the key lock.
+  restarts the timer (67 callers). A short Power press also turns the backlight off and engages the key lock
+  (one flag for both).
 * Screens that must stay lit (games, BT Music) "hold" the auto-off.
 * Backlight off = stop PWM0 channel 0; on = start it with the configured duty.
 
@@ -623,7 +624,7 @@ module (EchoPod hardware notes). On the AP30 GPIO2_0 is the wheel, and no routin
 
 ### Behaviour
 
-**3.1 Power-up handshake [AP30 stock BT module power-on / pins-low code].**
+**3.1 Power-up handshake [AP30 stock BT module power-on code].**
 1. Drive GPIO2_7/16/17 low and wait 100 ms; this resets the module by power cycle.
 2. Mux GPIO2_16 to UART1A TX and GPIO2_17 to RX, set 115200 8N1, enable the RX interrupt.
 3. GPIO2_7 high and wait 100 ms; mark "Bluetooth on".
