@@ -105,6 +105,9 @@ image must carry the module as a resource. `coreb/modules/wav` is the smallest e
 
 [Your first app](first_app.md) does exactly this.
 
+To write a firmware of your own instead of an app, start from `products/stopwatch`, a small complete one that is not a
+player: [Writing a firmware with MUNIX](../milestones/new-firmware.md). It has run in ap30emu only, not on a device.
+
 ## When the build stops
 
 The generator reports a problem as `gen: error: ...` and builds nothing. The usual ones:

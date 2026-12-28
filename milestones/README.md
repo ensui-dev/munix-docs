@@ -13,6 +13,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | Page | Title |
 |---|---|
 | [building](building.md) | Building MUNIX |
+| [new-firmware](new-firmware.md) | Writing a firmware with MUNIX |
 | [releases](releases.md) | Releases: alpha, beta, v1 |
 | [owners](owners.md) | Who owns what |
 | [bugs](bugs.md) | Bugs |

@@ -31,8 +31,8 @@ The full design is in [the architecture specification](../specs/architecture.md)
 * **Audio:** the I2S output never stops between tracks of the same rate: one continuous DMA ring is fed ahead of the
   play position. Only a sample-rate change re-clocks the output.
 * **Updates** (designed, not built yet): a new version is written to FW2 and started from there on trial; only when it has
-  shown itself good is it copied over FW1. Until then the old version stays whole in FW1. Images are written header-last. The stock boot loader and its loader USB mode stay untouched, so the device is always
-  recoverable.
+  shown itself good is it copied over FW1. Until then the old version stays whole in FW1. Images are written header-last.
+  The stock boot loader and its loader USB mode stay untouched, so the device is always recoverable.
 
 ## Roadmap and status
 Each milestone ends with a test image that shows something on the device. The procedures and the record of every
