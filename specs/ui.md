@@ -3,6 +3,17 @@
 Status: draft 9 (2026-12-23: the scene, declarative updates, prototyped and measured (T21)). Decisions: D-025 (alpha UI basics), D-026 (layouts), D-027 (own font, two styles),
 D-028 (generic UI, configured), D-029 (retro themes). The architecture is in architecture.md § 6.5.
 
+**The AP30 player has a look of its own since 2026-12-28** (munix `products/ap30-player/ui/look`), run in the emulator so
+far, not on a device: one look in two colourings, blue and pale, with four shades each, pixel letters, a band at the top and one at the foot
+that names the keys, and rows of 24 pixels. This page describes MUNIX's building blocks and its four themes, which other
+firmwares use. Where it describes the player's screens (§ Screen template), it still shows them in those themes, as they were
+before the new look. What differs now:
+* Settings has Colours in place of Theme, and no Font, Row size or Cover rows.
+* Theme files can't be used in the player: they build on the dark or light theme, which it no longer contains.
+* Left no longer goes back in lists, Back does. In a list sorted by name and longer than the screen, Left shows all letters to
+  jump to ([UI backlog](../milestones/ui_backlog.md), L-7).
+* The info line is short, "FLAC 96 / 24", without "HR"; only lossless formats show a depth (L-11).
+
 Every screen in every theme is built from **one set of tokens** and **one set of components**. A theme maps the
 colour roles and picks a style (modern or retro) and a font style (smooth or pixel). The tokens are configuration, not
 code. They are written in TOML, the form a product's UI configuration takes, and the draft is munix
@@ -178,7 +189,7 @@ always in the same place and size, with every title in every text setting (2026-
 height ends space.l before it, so nothing overlaps: in practice a long album name with Large text, and a long year line
 gives up its year, never a figure of the track. A track without an album does not keep that line's height.
 
-The AP30 product starts in retro (D-029). Other products choose their own default.
+The AP30 player started in retro (D-029) until it got its own look (2026-12-28); it now starts in blue. Other products choose their own default.
 
 A theme may set `weight = "bold"`, which puts every text role in the bold weight. Both retro themes do, for the
 chunkier pixel look.

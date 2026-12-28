@@ -70,7 +70,7 @@ More: [Running MUNIX in the emulator](running_in_the_emulator.md).
 | You want to… | Read |
 |---|---|
 | write an app | [Your first app](first_app.md) |
-| change the player's colours | [Making a theme](making_a_theme.md) |
+| change the colours | [Making a theme](making_a_theme.md); today's player has its own two colourings and can't use theme files |
 | understand how an image is put together, or add a part | [Components and images](components_and_images.md) |
 | know why it is built this way | [Overview](README.md), then the [architecture](../specs/architecture.md) |
 | see what works and what does not | [Where MUNIX stands](project_status.md), [bugs](../milestones/bugs.md) |

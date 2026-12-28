@@ -32,7 +32,7 @@ can brick or damage your device. MUNIX and this site are not affiliated with Hid
 | an AP30 owner who wants to know if MUNIX is ready | [Where MUNIX stands](overview/project_status.md) |
 | new here and want to build it and see it run | [Getting started](overview/getting_started.md) |
 | writing an app | [Your first app](overview/first_app.md) |
-| changing the player's colours | [Making a theme](overview/making_a_theme.md) |
+| changing the colours of a firmware | [Making a theme](overview/making_a_theme.md) |
 | putting an image together or adding a part | [Components and images](overview/components_and_images.md) |
 
 * [Overview](overview/README.md): goals, design in one page, the roadmap and where it stands.

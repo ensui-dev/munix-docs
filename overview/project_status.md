@@ -18,13 +18,17 @@ On one AP30, in daily use since 26 December 2026:
 * keeps its settings and its place in the music when it is switched off;
 * a computer can read the card and the internal storage over USB, but not write to them.
 
+**New in the source since 28 December 2026, so far only run in the emulator:** the player has a look of its own in two
+colourings, blue and pale, instead of the themes it had before. The last line of each screen names the keys that do something
+there. Theme files don't work with this look, and Left no longer goes back in lists; the Back key does.
+
 ## What is missing
 
 These come before the player's first test release ("alpha"):
 
 * the music library: artists, albums, search and playlists. Its screens, without search, and the part that sorts the music
-  for them are written and have run in the emulator with up to 20,000 songs. It is still switched off, so the player shows "soon"
-  there: it has to write to the internal storage, and that is tried on a player first. Search and playlists are still missing;
+  for them are written and have run in the emulator with up to 20,000 songs. It is still switched off, so the player shows
+  "Not in this version" there: it has to write to the internal storage, and that is tried on a player first. Search and playlists are still missing;
 * favourites: in the newest source you can mark the playing track in the track menu, and it stays marked after a restart. This has
   run in the emulator only, not on a player yet. The list of your favourites is written too and is switched on together with the
   library;

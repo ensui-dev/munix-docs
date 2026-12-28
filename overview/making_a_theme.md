@@ -1,7 +1,13 @@
 # Making a theme
 
-A theme file changes the colours of the AP30 player, and can add small one-colour drawings. It is a file on the card:
-you do not build the firmware for it, and you need only Python 3.11 or newer and the
+> [!IMPORTANT]
+> **The AP30 player in today's source can't use theme files.** Since 28 December 2026 it has a look of its own in two
+> colourings, blue and pale (**Settings**, then **Colours**). A theme file builds on MUNIX's dark or light theme, and the
+> player no longer contains those, so it shows the file as "Damaged" even when nothing is wrong with it. Theme files stay a part of MUNIX, for
+> firmwares that have the dark or the light theme. To try this page, use the source from just before the change (step 3).
+
+A theme file changes the colours of a firmware built with MUNIX, and can add small one-colour drawings. It is a file on the
+card: you do not build the firmware for it, and you need only Python 3.11 or newer and the
 [munix source](https://github.com/ensui-dev/munix). This page makes one from start to finish.
 
 ## 1. Write the colours
@@ -60,8 +66,9 @@ file.
 
 ## 3. Look at it
 
-Put it into the folder `MUNIX/THEMES` of a card folder, and start the player in the emulator
-([how to build both](getting_started.md)):
+The last source in which the player uses theme files is `87ae156`. Get it with `git checkout 87ae156` in the `munix`
+folder and build the player from it ([how to build it and the emulator](getting_started.md)); `git checkout main` brings
+you back afterwards. Then put the theme into the folder `MUNIX/THEMES` of a card folder and start the player:
 
 ```
 mkdir -p card/MUNIX/THEMES
@@ -114,7 +121,9 @@ What each part means in the design: [UI design system](../specs/ui.md), "Colour 
 
 Draw your own marks. Do not put logos, characters or artwork of others into a theme that you give away.
 
-## Changing the built-in themes
+## Changing the built-in colours
 
-The four themes in the image (dark, light, retro, retro LCD) come from `ui/theme/tokens.toml`. Changing that file means building the
-image again. A theme file is the better place for a personal look.
+This means building the image again.
+
+* **The AP30 player's** blue and pale are in `products/ap30-player/ui/look/tokens.toml`.
+* **MUNIX's** four themes (dark, light, retro, retro LCD), for other firmwares, are in `ui/theme/tokens.toml`.
