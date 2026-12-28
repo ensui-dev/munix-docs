@@ -63,5 +63,5 @@ everyone comes only when it has been used for longer, and when updates have prov
 candidate; that is planned, not done.
 
 **Can the official firmware come back afterwards?** Yes. The firmware on the player is saved before each installation, and it can be put back through the player's own boot
-loader, which MUNIX does not touch. That has been done after many test runs. It takes a computer and the
+loader, which MUNIX does not touch today. That has been done after many test runs. It takes a computer and the
 [recovery procedure](https://ap30.ensui.dev/guides/recovery), which is not a beginner's task.

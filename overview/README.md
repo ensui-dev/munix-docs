@@ -37,7 +37,8 @@ The full design is in [the architecture specification](../specs/architecture.md)
   play position. Only a sample-rate change re-clocks the output.
 * **Updates** (designed, not built yet): a new version is written to FW2 and started from there on trial; only when it has
   shown itself good is it copied over FW1. Until then the old version stays whole in FW1. Images are written header-last.
-  The stock boot loader and its loader USB mode stay untouched, so the device is always recoverable.
+  Today the stock boot loader and its loader USB mode are left as they are, so a firmware can be put back through them; on the
+  one AP30 used for the tests that has worked every time so far.
 
 ## Roadmap and status
 Each milestone ends with a test image that shows something on the device. The procedures and the record of every
