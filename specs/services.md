@@ -366,6 +366,20 @@ starts itself:
 Each was built with and without and compared in ap30emu: with it, pictures and sound as before the split; without it, no
 symbol of it left and the rest works. Nothing of this has run on the device yet.
 
+### 12.1 Shared code that used to be in the player's main program (2026-12-28) [built, emulator]
+Two helpers (`helper = true`: they come with the parts that need them), so that a second firmware doesn't copy them:
+
+* **`services/apprun`**: one app at a time from the slot's store, as an unprivileged task. `apprun_start` reads, checks and
+  places it; the firmware's `started` callback gives it its rights; after its end `apprun_ended` takes them back and says
+  `APPRUN_AGAIN`, or `APPRUN_STOP` at the third end within a minute. What is then shown is the firmware's affair.
+* **`services/cardslot`**: a memory card that may be pulled, put in or go silent at any time, as a block server's device.
+  Every access, the identification too, runs in the server's task. Two watchers (the system and a reader such as the player)
+  each see a silent card as a short removal, so neither misses it.
+
+Compared in ap30emu with the player before the move: the app stopped three times by its key chord, the card silent three times
+and pulled three times while music played. The same pictures (the recovery screen's log now says "app"), sound off and on at
+the same times to 10 ms.
+
 ## 13. Order of work
 1. **SDK headers.** `svc_player.h`, `svc_browser.h`, `svc_settings.h`, `svc_system.h`, plus ABI 1.3 additions to
    `app.h` / `mapp.h` / `sysno.h`.
