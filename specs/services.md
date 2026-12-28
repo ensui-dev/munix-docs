@@ -335,7 +335,38 @@ as a module").
   2026-12-27** a key's long press has an action too, and the player's own actions can be chosen (next and previous
   track, 10 s forward and back, mute): the codes are in `munix/svc_settings.h`.
 
-## 12. Order of work
+## 12. Optional parts of a firmware (2026-12-28) [built, emulator]
+A firmware's main program used to name every service it had, so nothing could be left out without editing it. Now a part
+starts itself:
+
+* **`SVC_PART(name, stage, start)`** puts a pointer into the linker section `.munix_part.<name>`. A component that isn't in
+  the image's list isn't linked, so its pointer and everything behind it are gone; no other file names it.
+* **`parts_start(stage)`**, called by the main program: `PART_EARLY` (the settings can be read, before the first picture),
+  `PART_READY` (storage and services run, before the first app), `PART_LATE` (parts that build on another part, such as the
+  music library, which passes requests on to the theme files' service). Within a stage: by name.
+* **`struct svc_hook`** (`munix/hooks.h`), what a running part can ask to be told: `tick`, `status` (the pages are about to
+  be written), `setting` (a key changed), `card` (0 = the card went, no sector address on it is used once the call returns;
+  1 = its volume can be read), and at switching off, in this order: `stopping` (start nothing new), the settings are
+  written, `keep` (write what has to last), `busy` (wait for the last write, 300 ms at most), `off`.
+* **The product's own header** (the player's `ap30_player.h`) holds what its parts need of it. A part that is only useful in
+  this product is glue in `products/<product>/<part>/`; what a second firmware could use is a service (`services/usbdisk`,
+  `services/powerloop`).
+* **What the apps see:** `SYSI_CAN_*` in the system page, or a missing service; the UI hides the rows of what isn't there.
+* **For the builder:** `[about]` (title and text for people), `helper = true` (of no use by itself: comes and goes with the
+  parts that need it), `[without]` (what a product changes besides its list when it leaves the part out).
+
+| Part of the player | Code saved without it | Fixed RAM saved | Note |
+|---|---|---|---|
+| USB drive | 9.4 KB | 19 KB PMU-SRAM | |
+| favourites | 5.4 KB | 2.3 KB PMU-SRAM | |
+| equaliser | 4.9 KB | | plus its module in the store |
+| theme files | 2.9 KB | 1.5 KB PMU-SRAM | the built-in themes stay |
+| font files | -18 KB (larger) | 5.3 KB | the store gets 60 KB smaller, but the sizes the screens need are then built in; with one font style nearly all of it comes back |
+
+Each was built with and without and compared in ap30emu: with it, pictures and sound as before the split; without it, no
+symbol of it left and the rest works. Nothing of this has run on the device yet.
+
+## 13. Order of work
 1. **SDK headers.** `svc_player.h`, `svc_browser.h`, `svc_settings.h`, `svc_system.h`, plus ABI 1.3 additions to
    `app.h` / `mapp.h` / `sysno.h`.
 2. **Servers as base components.** `services/appsrv` (display with the lease, input with the wheel), and one

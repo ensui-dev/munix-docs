@@ -1317,7 +1317,7 @@ All accepted as proposed on 2026-11-23 (decisions.md D-004..D-011).
 | D-007 | App container and ABI | own container generated from ELF (ABS32 relocations only), SVC ABI with append-only numbering, capability-based permissions (§ 5) |
 | D-008 | Untrusted code without an MPU | interpreted tier (VM as a system app); native apps only with explicit consent (§ 5.6) |
 | D-009 | Configuration format | TOML manifests + a Python generator; Kconfig only if needed (§ 6.1) |
-| D-010 | FW slot policy | the new version is tried in FW2, then copied over FW1 (order changed, § 8.3); before: FW1 = current, FW2 = previous good, header-last writes, trial boot with rollback, stock escape hatch always kept (§ 8.3) |
+| D-010 | FW slot policy | the new version is tried in FW2, then copied over FW1 (order changed 2026-12-27); before: FW1 = current, FW2 = previous good, header-last writes, trial boot with rollback, stock escape hatch always kept (§ 8.3) |
 | D-011 | Gapless scope v1 | same rate and format, any codec pair whose switch fits the PCM ring; re-clock otherwise (§ 7.2) |
 
 ---
