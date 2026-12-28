@@ -896,6 +896,82 @@ code space only while it is switched on.
 * **Interrupts** stay in the base: a driver there fills a buffer, the service fetches it.
 * **Absent means absent.** An image without the container answers "not there", and a UI hides the entry.
 
+### 6.8 A second system app for rare screens (D-042; so far only its font step is built)
+**Decided, not built** and not tried on the device, except for moving the large fonts, which is built and has run in ap30emu.
+
+The UI app has one arena (111,744 bytes usable), and with the library's screens about 5 KB of it are left. The arena
+lies between the frame buffer and the base's code, so it can't grow today.
+
+* **Change-over:** the UI app asks the base for the other app and ends. The base loads that one from the resource store
+  into the same arena. When it ends, the UI app is started again with its kept state, as after a crash. One word of state
+  goes each way (why it was opened, how it ended).
+* **What it costs:** its own copy of the drawing code in the firmware slot, and the time to read it (to be measured).
+* **What it gives:** the whole arena, and a crash there leaves the UI app alone. Music and the status bar's data live in
+  the base, so they go on as far as the mode allows it.
+* **Why no overlays:** parts loaded into a running app need relocation at run time, shared state, and a rule for every
+  pointer into a part that may be gone.
+* **Fonts out of the code region** (first step built 2026-12-27, services/appsrv/font): fonts and icons linked into the base take 56,446 bytes. First step: the four large
+  sizes (26,401 bytes of bitmaps) went to the resource store, and a small set of 17 characters stays
+  for the start and charging screens. The list sizes stay built in, so scrolling doesn't depend on the flash. Later
+  steps only after the glyph cache was measured with them.
+* **A store that can't be read:** the app then has no letters and must end with an error, so that the base's recovery
+  screen, which has its own font, takes over.
+
+**Interface (draft 2026-12-27, not built).** Modes: updater, computer (it has the
+player's volume), USB DAC. All three are screens of ONE second app, `modes.mapp` in the resource store. Four calls are
+added to the system service (svc_system.h), and nothing changes for an app that doesn't use them.
+
+| Call | Who | What |
+|---|---|---|
+| `SYSI_OPEN` (mode, and what asked for it) | the UI app | Checks first: the mode can run now, the app is in the store, its header is good and it fits the arena. An error comes back at once and nothing has happened. OK: the UI app saves its state and returns from `app_main` within 1 s, else it is ended |
+| `SYSI_LAUNCH` -> why, mode, how, reason | both, at the start | Why this start: first of a boot, after a crash of its own, opened as a mode, or back from one. A call instead of the start block's `arg`, so the loader stays as it is |
+| `SYSI_READY` | the second app | Theme and settings are read and the first frame is drawn. Only now does the base hand over the volume or start the mode |
+| `SYSI_MODE_END` | the second app | The user wants to leave. Refused (busy) while the updater writes |
+
+`how` in the way back: left by the user, ended from outside (cable; `reason` says if the computer had written and not ejected), finished, failed (with
+`reason`), crashed or stopped, could not start (with `reason`). The status page gets, appended: the mode, its phase
+(opening, ready, runs, ending) and a progress value; a change comes as `APP_EV_SYSTEM`.
+
+Rules for the base:
+1. **Change-over:** the UI app's end after an accepted `SYSI_OPEN` is no crash: it doesn't count for the "3 ends in
+   60 s" rule and shows no "UI RESTARTED". The last frame and the backlight stay until the new app's first frame.
+2. **Kept state:** the 256 bytes belong to the UI app. The second app's save is refused, so it can't overwrite them.
+3. **Keys:** the queue is emptied, and a key held during the change-over gives nothing until it was released.
+4. **If the second app fails to start or crashes,** the UI app is started again with that reason. The second app is
+   never restarted by itself. The mode is ended first: the volume back, the USB device closed.
+5. **`SYSI_READY` has a limit** of 5 s, then rule 4.
+6. **Way back:** the mode ends, the volume is mounted again (at most 3 s, the player's own limit for a slow card), then
+   the UI app starts.
+7. **Volume wheel, screen timeout, backlight and Power** stay the base's in every mode, as today; only the pictures
+   are an app's.
+8. **The updater writes in a base task.** The app shows its progress, so a crash of the app doesn't stop the writing.
+   While it writes, `SYSI_MODE_END` and Power through the software are refused and a pulled cable changes nothing; it
+   starts only with enough battery (level: open). The 8 s hold of Power is hardware and can't be refused. The slot that
+   runs is never the one being written (§ 8.3), so the resource store stays readable and rule 4 holds all the time.
+   **`SYSI_READY` starts no writing here:** the app asks for the list first and the user confirms.
+9. **Checked once per boot for each app:** the SHA-256 at its first start, the CRC after that (as for the UI app, K5),
+   so two entries instead of one.
+
+**Updater, own calls** (a service of its own, granted only to `modes.mapp`): the list (running version; the version kept
+for a return, if any; each update file with name, version, usable or why not); install entry n; return to the kept
+version. Steps on its status page, each with a progress value: checking, writing, reading back, restarting for the trial,
+trial, finishing, done; failed + reason. The trial's start opens this app by itself. Afterwards `SYSI_LAUNCH` tells the UI
+app once: updated, or went back + reason.
+
+**Computer mode:** music stops for that time: one state for the player's files instead of two. How a computer is offered at
+plug-in, and which volume it gets, is still being designed. On the status page: waiting for a computer, connected, the
+computer wrote in the last 2 s (a bit), ejected or not. Eject is what a computer reports with START STOP UNIT; one that only
+goes silent counts as connected. "Safe to unplug" = ejected. `SYSI_MODE_END` is obeyed in any state; asking first is the app's
+part. An eject doesn't end the mode: it stays, "safe to unplug", until the cable goes or the user leaves, and is "connected"
+again if the computer loads the volume. Cable out after a write that was not followed by an eject: `how` = outside with a
+reason of its own, so the UI app can say once that a copy may be incomplete. Until T25 has passed, the microSD is read-only
+here.
+
+**USB DAC mode:** the base ignores the wheel and leaves the stored volume alone (peripherals.md § 2.5: no way to tell the
+Realtek chip). The base doesn't know whether sound arrives. Charging is off as in stock.
+
+To measure: the time from `SYSI_OPEN` to the first frame. Over 0.3 s the UI app draws a waiting text before it ends.
+
 ## 7. The audio engine (gapless)
 
 ### 7.1 Pipeline [P]
@@ -1077,18 +1153,36 @@ licence id. That is the licence boundary (§ 8.4).
 Loader facts: it boots FW1 if FW1's header passes the check, else FW2; FW2 then stays preferred across soft resets
 (marker 0x18CF); a runtime crash never triggers the fallback [platform.md § Boot chain].
 
+**The update below is a design:** it is not built, and nothing of it has been tried on the device.
+
 | Event | What happens |
 |---|---|
 | **First install** (from stock) | the user copies our image as `HIFIYFnn.IMG` (or `ECHOMINI.IMG`) to the internal volume. The stock updater writes FW2, then copies it over FW1, so both slots hold ours [AP30 test_images.md § Loading method]. Advanced users / developers: a Rockusb write (`wl`) to FW1 only, keeping the official image in FW2 |
-| **Update** (our updater, from a file on internal or microSD) | (1) if FW1 is marked "good", copy FW1 → FW2 (FW2 = the previous good version); (2) **invalidate FW1's header**, write the body, read it back, write the header copy, then the header **last**; (3) set "trial" in the persistent record; reboot |
-| Power loss during step 2 | FW1's header is invalid → the loader boots FW2 = the previous good version, which reads its resources from FW2. Automatic recovery |
-| **Trial boot** | the new FW1 increments a boot counter (PMU-SRAM / PMU_SYS_REG0-2, which survive `SYSRESETREQ` [memory_map.md]). It marks itself "good" after reaching the UI and running N minutes without a watchdog reset |
-| Trial fails (counter > 3) | early boot code of FW1 **invalidates FW1's header** and resets → the loader boots FW2 (previous good). The user sees "update rolled back". Needs the reset semantics from T0 (MM-3 / PL-3) |
+| **Update** (our updater; order changed 2026-12-27, below) | (1) write the new version into **FW2** (invalidate its header, body, read back, header copy, header **last**); FW1, which runs, isn't touched; (2) trial: marker 0x18CF and a soft reset, so the loader starts FW2; (3) when the trial is good, the new version, now running from FW2, writes itself over FW1 in the same way; (4) restart from FW1 |
+| Power loss in (1) | FW1 starts as if nothing had happened; FW2 is invalid until the next try |
+| Power loss in (2), or the user holds Power 8 s | the marker is lost with the power -> FW1 = the old version |
+| Power loss in (3) | FW1's header is invalid -> the loader starts FW2 = the new version, already found good; it repeats (3) |
+| **Trial fails** | the new version's early boot code counts its starts (persistent record); at the fourth, or on a found fault, it writes marker 0 and resets -> FW1 = the old version, which says so. **An image that dies before that code** restarts from FW2 again and again or hangs: 8 s of Power clears the marker -> the old version, without a computer |
+| **Return to the version before** | step (3) overwrites it, so a copy is kept before that in the free part of FW2's slot (ours are a few MiB, the slot has 30), with its magic broken so that no search takes it for a firmware. A stock image (28 MiB) doesn't fit there: back to stock needs its file |
 | **Rollback to stock** | our updater always accepts the official `HIFIYF*.IMG` files and writes them exactly like the stock updater: the escape hatch for backers. It must never break |
 | Total failure (both slots bad, or an early crash before rollback) | loader mode (D-pad Right + Power with USB) + a Rockusb write (`wl`) of any image ([recovery guides](https://ap30.ensui.dev/guides/)). A small host tool / guide for end users is part of the release (a project goal: helping Kickstarter backers) |
 
-Open point: the rollback trigger runs inside the image under test, so an image that dies before that code runs only
-gets the loader-mode path. Keep that code tiny, first in the reset path, and rarely changed.
+**Why this order** (2026-12-27): the earlier one (FW1 copied to FW2, then FW1 overwritten while it
+runs) took the resource store away under the running system, and a new image that dies early needed a computer. Now the
+slot that runs is never written, the old version stays complete until the new one has shown itself good, and early
+failures have a way back by hand.
+
+Conditions, all from the loader's code [AP30, [boot loader](https://ap30.ensui.dev/firmware/boot_loader)], **none tried on the device yet**:
+* The loader looks for FW2 from the end of FW1 on, in 16 steps of 1 MiB. With a valid FW1 whose `header.size` is below
+  0xDFC000 it doesn't reach FW2: marker 0x18CF would then lead back to FW1. So **our images state at least that size**;
+  the header copy goes there, the space between is not written. FW2's place is found the same way with FW1 valid.
+* Marker 0x18CF written by the firmware, not by the loader, has the same effect (the loader only compares it).
+* The marker is gone after an 8 s hold [AP30: the hold clears `PMU_SYS_REG3`].
+* An installed version with a small `header.size` can't start its own trial; the first padded one comes from the
+  computer or the stock updater.
+
+"Good" = the UI app is up, storage and DAC answer, no reset for a short time (about 20 s), all while the update screen
+still shows; the user sees one process with one restart in the middle and one at the end.
 
 ### 8.4 Licence boundaries (D-003 decided: GPL-2.0-only + module exception for our own code) [P]
 | Unit | Boundary | Why it matters |
@@ -1223,7 +1317,7 @@ All accepted as proposed on 2026-11-23 (decisions.md D-004..D-011).
 | D-007 | App container and ABI | own container generated from ELF (ABS32 relocations only), SVC ABI with append-only numbering, capability-based permissions (§ 5) |
 | D-008 | Untrusted code without an MPU | interpreted tier (VM as a system app); native apps only with explicit consent (§ 5.6) |
 | D-009 | Configuration format | TOML manifests + a Python generator; Kconfig only if needed (§ 6.1) |
-| D-010 | FW slot policy | FW1 = current, FW2 = previous good, header-last writes, trial boot with rollback, stock escape hatch always kept (§ 8.3) |
+| D-010 | FW slot policy | the new version is tried in FW2, then copied over FW1 (order changed, § 8.3); before: FW1 = current, FW2 = previous good, header-last writes, trial boot with rollback, stock escape hatch always kept (§ 8.3) |
 | D-011 | Gapless scope v1 | same rate and format, any codec pair whose switch fits the PCM ring; re-clock otherwise (§ 7.2) |
 
 ---
