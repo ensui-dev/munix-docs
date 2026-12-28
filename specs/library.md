@@ -3,7 +3,7 @@
 **Status, 2026-12-28: a design agreed with the base and the UI on 2026-12-27; its first version is built and switched off.**
 On MUNIX's main branch: the index, the service behind the library's screens, the player's source for its lists, the screens,
 the favourites' store, their list, and Favourite in the track menu for the playing song. Tried in ap30emu with up to 20,000 songs and with
-power cuts, not on the device; it stays off until writing to the internal volume has been tried there. Search and playlists
+power cuts, not on the device; it stays off until writing to the internal volume has been tried there ([T30](../milestones/t30.md), so far only run in the emulator). Search and playlists
 are still to come. This page is the design; the code may differ from it in places. Decisions: D-040 (part of the alpha), D-017 (each kind of write passes
 on the device before the next). It builds on the file service (D-037, [storage.md](storage.md), The file service).
 Every size and time marked [est] is an estimate and has to be measured.
