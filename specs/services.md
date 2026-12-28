@@ -367,7 +367,7 @@ Each was built with and without and compared in ap30emu: with it, pictures and s
 symbol of it left and the rest works. Nothing of this has run on the device yet.
 
 ### 12.1 Shared code that used to be in the player's main program (2026-12-28) [built, emulator]
-Two helpers (`helper = true`: they come with the parts that need them), so that a second firmware doesn't copy them:
+Three helpers (`helper = true`: they come with the parts that need them), so that a second firmware doesn't copy them:
 
 * **`services/apprun`**: one app at a time from the slot's store, as an unprivileged task. `apprun_start` reads, checks and
   places it; the firmware's `started` callback gives it its rights; after its end `apprun_ended` takes them back and says
@@ -375,10 +375,17 @@ Two helpers (`helper = true`: they come with the parts that need them), so that 
 * **`services/cardslot`**: a memory card that may be pulled, put in or go silent at any time, as a block server's device.
   Every access, the identification too, runs in the server's task. Two watchers (the system and a reader such as the player)
   each see a silent card as a short removal, so neither misses it.
+* **`services/inflash`**: the storage chip inside the device. It reads the chip's map, finds the files of the slot that was
+  booted, mounts the user's volume and hands out MUNIX's own area for a settings store. Every access runs in one task.
+  The write guard is set before anything can be written: MUNIX's own area only, and with the option `inflash.files` (off in
+  every product until a test on the device; it was `ap30-player.internal_files`) the inside of the user's volume, never its
+  boot sector. The firmware slots and the boot loader's area are never let through.
 
 Compared in ap30emu with the player before the move: the app stopped three times by its key chord, the card silent three times
 and pulled three times while music played. The same pictures (the recovery screen's log now says "app"), sound off and on at
 the same times to 10 ms.
+For `inflash`: settings changed, switched off and on, with the same data written to the storage chip; the USB drive; the card
+silent and pulled as above.
 
 ## 13. Order of work
 1. **SDK headers.** `svc_player.h`, `svc_browser.h`, `svc_settings.h`, `svc_system.h`, plus ABI 1.3 additions to
