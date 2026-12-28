@@ -66,8 +66,10 @@ device run are in [Milestones and tests](../milestones/README.md).
 * Kernel, SoC layer, drivers, board support, services, tools: **GPL-2.0-only**, with the **MUNIX module and
   application exception**: separately built apps and codec modules that use only the documented module interface may
   carry any licence. The exception is a **draft** that has not had a legal review yet; it can only add permissions.
-* SDK (public app headers, system library, app linker script, app packer), and the UI's drawing and scene parts
-  (`ui/core`, `ui/scene`): **MIT**.
+* SDK (public app headers, system library, app linker script, app packer), and the interface building blocks
+  (`ui/core`, `ui/scene`, `ui/pages`, the themes and MUNIX Sans): **MIT**.
+* The AP30 player's own interface (`products/ap30-player/ui/`): its `screens/` and `scenes/` are **MIT**, the rest is
+  **GPL-2.0-only**.
 * The Opus module links constant tables from RFC 6716 under **BSD-3-Clause**, a recorded exception.
 * Contributions: Developer Certificate of Origin (`Signed-off-by:`), no CLA.
 

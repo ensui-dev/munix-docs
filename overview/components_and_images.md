@@ -92,7 +92,7 @@ board then needs a new board file and not new code.
 | Kind | Examples | Where it ends up |
 |---|---|---|
 | linked into the image | kernel, drivers, services | in the image itself |
-| app (`layer = "app"`) | `apps/snake`, the player's interface | its own file `build/<image>/apps/*.mapp`, loaded into the app memory |
+| app (`layer = "app"`) | `apps/snake`, the player's interface (`products/ap30-player/ui`) | its own file `build/<image>/apps/*.mapp`, loaded into the app memory |
 | module for the second core (`layer = "codec-module"` or `"dsp-module"`) | `coreb/modules/flac`, `coreb/dsp/peq` | its own file `build/<image>/modules/*.mmod`, loaded on core B |
 
 Apps and modules can carry other licences than the kernel; see the [overview](README.md#licence).

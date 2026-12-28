@@ -803,7 +803,7 @@ kernel: generic code, data from the board, choices from the product.
 |---|---|---|
 | **Board** | The panel as a fact: size, pixel format, and its visible shape (rounded corners: `corner_radius` measured, `corner_margin` kept clear; later other shapes such as a notch or a round panel). The build turns the shape into the hidden span of every row (`BOARD_DISPLAY_INSET_*`). | `boards/<board>/board.toml` |
 | **UI core** | Generic layout and drawing. It asks for the visible columns of a band of rows (`span(y0, y1)`) and never names a product. It provides bars, lists, text, progress and cover widgets, text fitting with an ellipsis, the themes (palette, accent), the row sizes (D-026) and the two font styles (D-027). | `ui/core` |
-| **Screens** | One component per screen: main menu, folders, Now playing (both layouts), settings. They are built from the core's widgets. | `ui/screens/*` |
+| **Screens** | One component per screen: main menu, folders, Now playing (both layouts), settings. They are built from the core's widgets. A music player's screens belong to the player, not to MUNIX; `ui/pages` has the general ones for a small firmware. | `products/ap30-player/ui/`, `ui/pages` |
 | **Product** | Which screens, which theme defaults, the metrics (bar heights, row sizes, cover sizes, text sizes), and any product-specific screen, module or app as its own component. | the product manifest and its UI options (generated into C tables by `tools/gen.py`) |
 
 **Rules:**
@@ -844,8 +844,9 @@ MUNIX ships nothing a user didn't choose. It is built from three kinds of parts 
     updates, polled without a call;
   * drawing goes straight into the frame buffer under the frame-buffer lease (§ 5.4 `display.fullscreen`;
     specified, built with app ABI 1.3: services.md § 3). Until then apps draw only through the window calls.
-* **The toolkit is MIT (D-034).** The drawing toolkit, the screens and the generated fonts and themes are part of the
-  app SDK, so another UI app can reuse them under any licence.
+* **The toolkit is MIT (D-034).** The drawing toolkit, the general pages and the generated fonts and themes are part of
+  the app SDK, so another UI app can reuse them under any licence. The player's screens are the player's own, not part of
+  the SDK; their code is MIT too.
 * **Optional means absent.** Without the EQ module there is no EQ code on core B and no EQ RAM. A UI shows the EQ
   only when the player reports the module.
 * **Presets and a configurator (D-033).** Presets such as "AP30 player" bundle a set of apps and modules on the base.
@@ -858,7 +859,7 @@ The interfaces themselves: **services.md** (app ABI 1.3, module ABI 1.5).
 1. Service interfaces for the player (commands, the DSP chain, a status page), settings, browser data, power and USB,
    with app capabilities.
 2. The EQ out of the core-B executive into a DSP module, with a DSP-stage slot in the module ABI.
-3. The UI (ui/core, ui/screens, ui/shell) built as the default UI app against those interfaces.
+3. The UI (ui/core and the player's screens and shell) built as the default UI app against those interfaces.
 4. The "AP30 player" preset: the base, the UI app, the codec modules and the EQ module.
 5. The configurator.
 

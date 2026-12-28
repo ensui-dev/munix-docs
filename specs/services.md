@@ -304,7 +304,7 @@ as a module").
   core-A half `services/eq`; the player's DSP chain (`player_cfg.dsp`, `player_dsp_changed`); `tools/mkmod.py --type
   dsp` and the `dsp-module` layer. Host-tested (the stage against the filter, the budget, the containers, the
   manifests); bit-identical in ap30emu.
-* **The UI as an app (2026-12-24, step 5):** `apps/ui` (ui/shell with the scene, 25 KB of code), the shared UI tables
+* **The UI as an app (2026-12-24, step 5):** `products/ap30-player/ui` (`apps/ui` until 2026-12-28; the player's shell with the scene, 25 KB of code), the shared UI tables
   (§ 3), the shell's own preferences (`struct ui_prefs`: it no longer needs the settings service), the SDK keys
   for them (`SETK_*`), the four ABI 1.3 permissions in mkapp and gen. The test image `T23` runs the servers with the
   app bundled: T21's script through the lease (§ 3's cost), the UI over the card with playback, restart and recovery
@@ -396,5 +396,5 @@ silent and pulled as above.
    word.
 4. ~~**The DSP module type and the EQ as a module,** in the emulator first: bit-identical output to today's
    built-in EQ.~~ Done 2026-12-24 (§ 10).
-5. ~~**The UI app (ui/shell with the scene) on these interfaces,** in a test image with the bundled-app loader and
+5. ~~**The UI app (the player's shell with the scene) on these interfaces,** in a test image with the bundled-app loader and
    the shared tables; T21's figures measured again through the lease.~~ Done 2026-12-24 (T23).

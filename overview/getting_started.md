@@ -84,9 +84,10 @@ More: [Running MUNIX in the emulator](running_in_the_emulator.md).
 | `soc/`, `drivers/`, `boards/` | the RKNanoD's blocks, the parts around it, and what is wired where on the AP30 |
 | `services/` | input, display, storage, player, settings and the other system services |
 | `coreb/` | what runs on the second core: the executive, the codec modules, the equaliser |
-| `ui/`, `apps/` | the interface toolkit and themes; the player's interface and the sample apps |
+| `ui/` | the interface building blocks: drawing, lists, pages, themes and the font |
+| `apps/` | the sample apps |
 | `sdk/` | the headers and start-up code for apps |
-| `products/`, `tests/images/` | the images you can build |
+| `products/`, `tests/images/` | the images you can build; the AP30 player's own screens are in `products/ap30-player/ui/` |
 | `builder/` | leaves parts out of a firmware and shows what each limit has left: [the builder](../milestones/builder.md) |
 | `tools/` | generator, image builder, theme and font tools |
 | `docs/` | the milestone and test pages, shown here under [Milestones](../milestones/README.md) |

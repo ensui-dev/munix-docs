@@ -113,7 +113,7 @@ ASCII paths are inlined, and T21 got slightly faster (scene SECOND 335 -> 322 µ
 **Step 2 (2026-12-24):** the file format and its reader (`services/res/fontfile.c`, 768 B: a 256-entry block table
 per strike, one sector of offsets per block, a small sector LRU), the generator (`tools/fontfile.py`: Unifont 16 px
 and Noto Sans CJK JP 11/13/17 px, the board's line order; `--chars` for a subset), the service (`services/appsrv/
-font`, 328 B, on the browser's server) and the UI app's cache (`apps/ui/glyph_cache.c`: records as they arrive in a
+font`, 328 B, on the browser's server) and the UI app's cache (`ui/glyphs/glyph_cache.c`: records as they arrive in a
 ring, a 128-slot hash index, the oldest go first; the ring has 6 KiB of its own since 2026-12-26, because a cover is
 now decoded between frames that draw text, so it can no longer share the JPEG decoder's work buffer). The cache asks again once a second whether the font set
 changed. Host tests: the file against the generator record for record, and the cache's pictures against
@@ -212,7 +212,11 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
 | Track menu | Holding Function (as set at first) opens it over any screen, for the track playing: Favourite (Yes / No), Repeat track (On / Off), EQ (the preset, as in Settings) and Show in Folders, which lists the track's folder with the track selected in the middle of the page; it is dimmed while no track is open or its card is out. OK acts; Left and Right step the others. Favourite is there only in an image that keeps favourites, from the start, dimmed while no track is open; when a change can't be made or kept, its value says why: "List full", "Busy", "Can't read" or "Yes, unsaved". Back, or Function held again, closes it: the screen under it is as it was left. Function's short press goes on to Now playing. The now-playing bar names the track, so the title is "Track menu" (UI backlog B-8). |
 | Settings | One list of normal rows with each setting's value: the look first (Theme, Font, Text size, Row size, Cover, Battery %), then Volume unit, Max volume, Wheel, Screen off, Backlight, EQ, EQ bands, Keys, Long press, About and Power off. Max volume steps by one (a held Left or Right repeats), and going past 81, the loudest level before the scale reached the DAC's full output, needs a second OK: the row then reads "Hearing risk" and "OK?", any other key is a no. Power off needs two presses of OK: the first shows "Press again", any other key takes it back; the row is there only where the system can switch off. OK on Keys lists the eight keys, each with the action of its short press: a key's own action, one of the player's (Next, Previous, Forward 10 s, Back 10 s, Mute), Track menu or Nothing (Up, Down, OK and Back each stay on some key). OK on Long press, the row below, lists Left, Right, A, B, Function and Play with the action of a long press (400 ms): OK, Back, Now playing, Play / pause, one of the player's, Track menu or Nothing; at first Function's is Track menu and the others' Nothing. A key with a long action does its short one when it is released before that; every other key acts when pressed. Up and Down have no long press, since held they scroll, and on Max volume Left and Right repeat instead. Each list ends with its own reset (UI backlog B-7). With the screen off the system applies the same two lists itself, for the player's actions and Play / pause only (UI backlog B-9): Left, Right and Play without an entry keep Previous, Next and Play / pause, and every other key does nothing. Until munix 56cf283 Function's own action was Nothing, so another key set to Nothing before then takes Now playing until it is set again (no release had it). Function's own action is Now playing: it opens that screen from any other, and pressed there it goes back to the screen, list and row left, as Back does. About's values are read again each second while it is open. While the file playing runs fewer EQ bands than chosen, or none, the EQ row's value gives the player's reason after the preset: "Bass · off (DSD)", "Bass · reduced" (UI backlog L-13; no count, which is the player's). OK on Theme opens the list of themes: the built-in ones, then the theme files by name, each with a 16 × 16 swatch (left half the ground, right half the theme's colour, framed in the row's ink), "In use" on the current one and "Damaged" on one that was refused; Left / Right on the Theme row step through the same list. |
 
-## Implementation (munix ui/core, ui/screens)
+## Implementation (munix ui/core, the player's ui/screens)
+The building blocks are MUNIX's: `ui/core`, `ui/scene`, `ui/pages`, the fonts and the themes. The music player's own
+screens belong to the AP30 player and are in `products/ap30-player/ui/` (since 2026-12-28): `screens`, `scenes`, `shell`
+and the UI app. Below they are called the player's ui/screens, ui/scenes and ui/shell.
+
 * **Generated per product and board** (the `[[generated]]` entries of ui/core; D-030):
   * the fonts (`tools/strokefont.py`);
   * the themes, sizes, icons and sprites (`tools/uitheme.py`): colours already in RGB565, each text role resolved to
@@ -223,7 +227,7 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   the board's corner insets.
   * Fills write two pixels per 32-bit store, eight words per loop.
   * Text on a component's own fill uses `ui_text_bg`.
-* **ui/screens** builds the screen template's screens from those components, and holds what only a music player needs
+* **The player's ui/screens** builds the screen template's screens from those components, and holds what only a music player needs
   (`player.c`, 2026-12-28): the now-playing bar, the volume and plug-in popups, the progress, the cover. A firmware that
   plays nothing leaves it out. `munix/ui_draw.h` has what a firmware's own components are drawn with, and `ui_popup()`
   is the general popup: a title, a line more, one key with what it does.
@@ -266,7 +270,7 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   playing updates its progress, only the progress area is redrawn, never the cover; that is partial redrawing, for
   the screens' owner.
 * **Info line:** keeps its case in every theme, so units read "kHz" in retro too.
-* **The shell (ui/shell, T19):**
+* **The shell (the player's ui/shell, T19):**
   * owns the screens and turns input events into navigation;
   * takes data and playback from its owner through callbacks, and keeps its own UI preferences (`struct ui_prefs`),
     handing each change to its owner: the settings service in the base, `SET_PUT` in the UI app (since 2026-12-24,
@@ -275,7 +279,7 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
     the wheel turned fast moves 2-3 rows a detent (UI backlog B-2);
   * redraws only what changed, through the scene (below; since UI backlog C-8, 2026-12-25): an event only marks the
     screen changed, and the scene rebuilds it and paints the pixels that differ. `ui_shell_draw` draws the whole
-    screen: the reference, and the way of an image without ui/scenes. Until C-8 the shell had hand-written partial
+    screen: the reference, and the way of an image without the player's ui/scenes. Until C-8 the shell had hand-written partial
     redraws (four list rows for a selection move, the progress band each second, the status bar for the battery).
 
   Every scene draw is host-tested against a full redraw of the same state (`test_ui_shell_host.py`,
@@ -288,7 +292,7 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   * A selection move's flush: 4.8 ms (the whole frame) became 1.8 ms in ap30emu (T19).
   * The host tests check that a draw changes nothing outside the boxes it reports.
 
-## Declarative updates: the scene (ui/scene, ui/scenes) [P, prototyped]
+## Declarative updates: the scene (ui/scene, the player's ui/scenes) [P, prototyped]
 The idea taken from React: a screen is a function of the state. The UI rebuilds the whole screen's description on
 every change, and the toolkit works out which pixels differ. The hand-written dirty flags and their dependencies
 go away. They had needed two fixes (the divider depends on the selection; the highlight runs under the scrollbar).
@@ -345,7 +349,7 @@ built to be more efficient than the hand-written redraws, not only easier.
 * Fixed memory: two node lists of 48 nodes and 1536 bytes of arguments each, no heap. Since 2026-12-24 (UI backlog
   C-5) a node is 20 bytes on the M3 (16-bit boxes, the paint and diff functions by a one-byte kind index), 5 KB for
   both lists instead of 7.2 KB.
-* Optional: an image without ui/scenes carries none of it and draws whole screens (`ui_shell_draw`).
+* Optional: an image without the player's ui/scenes carries none of it and draws whole screens (`ui_shell_draw`).
 * Stack: the scene's draw needs 4.4 KB at worst (gcc `-fstack-usage`: `ui_shell_draw_scene` and `ui_scene_commit`
   1.6 KB each), so a task that draws has 6 KB (the UI app, T19, T21).
 
