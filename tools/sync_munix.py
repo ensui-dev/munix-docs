@@ -21,7 +21,7 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 # Groups of the folder index, in order. A page that is in none of them is listed under "Other", so it cannot get lost.
 GROUPS = [
-    ("Build and project", "building new-firmware releases owners bugs ui_backlog design_review device_queue"),
+    ("Build and project", "building new-firmware builder releases owners bugs ui_backlog design_review device_queue"),
     ("The player", "ap30-player t23 t19 t18 t17 t21 t16"),
     ("Apps and services", "m10b m10a m11a m11b t26"),
     ("Kernel and core B", "t0 m2 m3 m3b"),

@@ -113,6 +113,9 @@ image must carry the module as a resource. `coreb/modules/wav` is the smallest e
 To write a firmware of your own instead of an app, start from `products/stopwatch`, a small complete one that is not a
 player: [Writing a firmware with MUNIX](../milestones/new-firmware.md). It has run in ap30emu only, not on a device.
 
+To leave parts out of a firmware that exists, use [the builder](../milestones/builder.md): it shows which parts can go and what
+each choice does to the limits, then builds the image. It is a command line for developers today.
+
 ## When the build stops
 
 The generator reports a problem as `gen: error: ...` and builds nothing. The usual ones:
