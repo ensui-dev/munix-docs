@@ -223,7 +223,26 @@ A screen is: the status bar, a content area, then the now-playing bar. The conte
   the board's corner insets.
   * Fills write two pixels per 32-bit store, eight words per loop.
   * Text on a component's own fill uses `ui_text_bg`.
-* **ui/screens** builds the screen template's screens from those components only.
+* **ui/screens** builds the screen template's screens from those components, and holds what only a music player needs
+  (`player.c`, 2026-12-28): the now-playing bar, the volume and plug-in popups, the progress, the cover. A firmware that
+  plays nothing leaves it out. `munix/ui_draw.h` has what a firmware's own components are drawn with, and `ui_popup()`
+  is the general popup: a title, a line more, one key with what it does.
+* **ui/pages** (2026-12-28): the screens of a small firmware, so that a second one doesn't write them again. A page
+  is a constant table: what it shows now (which also says when that changes by itself), what its keys do, its key hints,
+  or its rows (settings with a value and choices, or a list made as it is shown). A stack of up to 6 with Back; a popup
+  that takes the keys. It builds nodes of ui/scene, so only what changed is drawn and sent. It knows no kernel, display
+  or board: the owner waits, passes events on and sends the rectangles. What a held key does in a list is one piece of
+  code for it and the player's shell (`munix/ui_nav.h`). Not in it yet: key remapping, rows left out.
+  * **Key hints** stand in the band under the content, where the player has its now-playing bar: a fixed place, centred as
+    one group, a cap for the key and a word for what it does now. While a popup asks something they are the popup's.
+  * Code 1.4 KB, with the nodes 1.9 KB and the scene 7.5 KB; RAM 2.6 to 5.9 KB by the scene's size [measured, -Os], which
+    the product sets (`[ui] scene = { nodes, arena }`).
+* **A product's choice** (`[ui]` in its image.toml, 2026-12-28; without it everything is made, as before): `name` (shown
+  on screen), `themes`, `styles`, `large_text`, `chars` (per text role, the only characters made; one that is missing
+  shows as an empty box). Settings leaves out a row without a choice; the theme's stays while an app offers
+  theme files. Measured for one theme, one style, no Large text and
+  a clock's characters at the hero size: fonts and themes 21.3 KB in place of 58.5 KB. The name must fit the
+  screen at the hero size; the build says so.
 * **Host test:** every screen in every theme and both font styles is drawn on a row-major and a column-major canvas.
   The two must be identical, and every pixel must be drawn (`tools/tests/test_ui_screens_host.py`;
   `UI_SHOTS=DIR` keeps the screens as images).
