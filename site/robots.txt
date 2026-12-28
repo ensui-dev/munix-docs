@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Sitemap: https://munix.ensui.dev/sitemap-site.xml
+Sitemap: https://munix.ensui.dev/docs/sitemap.xml

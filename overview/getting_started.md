@@ -3,7 +3,8 @@
 This page takes you from an empty folder to MUNIX running on your computer in the
 [ap30emu](https://ap30emu.ensui.dev) emulator. You need no AP30, and nothing here writes to one.
 
-MUNIX has no release for end users. If you own an AP30 and want to know whether MUNIX is for you, read
+MUNIX has no release for end users. To choose parts and get a file without installing any tools, use
+[the builder in your browser](https://munix.ensui.dev/builder). If you own an AP30 and want to know whether MUNIX is for you, read
 [Where MUNIX stands](project_status.md) first.
 
 ## 1. Get the tools

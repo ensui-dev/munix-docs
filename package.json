@@ -11,6 +11,7 @@
   "devDependencies": {
     "github-slugger": "2.0.0",
     "mermaid": "12.3.0",
+    "pyodide": "314.0.8",
     "vitepress": "1.6.4"
   }
 }

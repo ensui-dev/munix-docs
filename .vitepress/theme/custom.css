@@ -14,3 +14,36 @@
 @media (max-width: 640px) {
   .vp-doc .mermaid-diagram.rendered svg { min-width: 560px; }
 }
+
+/* The website's colours: neutral, with one accent for what is chosen. Contrast on the page's background: accent 5.6 : 1
+   (light) and 8.8 : 1 (dark). */
+:root {
+  --vp-c-brand-1: #00766b; --vp-c-brand-2: #00665c; --vp-c-brand-3: #00766b; --vp-c-brand-soft: rgba(0, 118, 107, .12);
+  --vp-c-text-1: #161616; --vp-c-text-2: #565656;
+  --vp-button-brand-text: #fff;
+}
+.dark {
+  --vp-c-bg: #161616; --vp-c-bg-alt: #1b1b1b; --vp-c-bg-elv: #212121;
+  --vp-c-brand-1: #38c9b8; --vp-c-brand-2: #5bd6c7; --vp-c-brand-3: #38c9b8; --vp-c-brand-soft: rgba(56, 201, 184, .16);
+  --vp-c-text-1: #f2f2f2; --vp-c-text-2: #b0b0b0;
+  --vp-button-brand-text: #161616;
+}
+.vp-doc a { color: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.vp-doc a:hover { color: var(--vp-c-brand-1); }
+.vp-doc a.header-anchor { text-decoration: none; }
+
+/* The website's name and menu (SiteName.vue, SiteLinks.vue) */
+.munix-name { height: 30px; width: auto; color: var(--vp-c-text-1); }
+.site-links { display: flex; align-items: center; gap: 28px; margin-left: auto; padding: 0 16px; white-space: nowrap; }
+.site-links a { font-size: 1rem; padding: 4px 0; }
+.site-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.site-links .here { font-weight: 650; }
+.VPNavBar .site-links { display: none; }
+/* from 768px VitePress hides its menu button, so the links have to be there */
+@media (min-width: 768px) { .VPNavBar .site-links { display: flex; gap: 20px; } }
+@media (min-width: 960px) { .VPNavBar .site-links { gap: 28px; } }
+.VPNavScreen .site-links { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.VPNavScreen .site-links a { padding: 12px 0; border-bottom: 1px solid var(--vp-c-divider); }
+
+/* the language in the corner of a code block: VitePress's own grey is too light to read (2.9 : 1) */
+.vp-doc [class*='language-'] > span.lang { color: var(--vp-c-text-2); }

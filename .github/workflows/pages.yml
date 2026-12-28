@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CC0-1.0
-# Builds the MUNIX documentation site with VitePress and publishes it to GitHub Pages.
+# Puts munix.ensui.dev together (the pages in site/, the docs under /docs/) and publishes it to GitHub Pages.
 name: Pages
 
 on:
@@ -30,16 +30,16 @@ jobs:
         with:
           repository: ensui-dev/munix
           path: .munix
-      - run: python3 -I tools/sync_munix.py .munix --check   # milestones/ must match munix docs/
+          fetch-depth: 0          # the two checks below look for the commits that things were copied from
+      - run: python3 -I tools/sync_munix.py .munix --check   # milestones/ must be the pages of the commit in COMMIT.txt
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run docs:build   # fails on links to missing pages
-      - run: python3 -I .vitepress/check_links.py   # fails on missing #anchors
+      - run: python3 -I tools/build_site.py _site --munix .munix   # fails on links to missing pages or sections
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .vitepress/dist
+          path: _site
 
   deploy:
     if: github.event_name != 'pull_request'

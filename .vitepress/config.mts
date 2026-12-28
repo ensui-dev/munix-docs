@@ -76,7 +76,10 @@ const slugger = new GithubSlugger()
 
 export default defineConfig({
   lang: 'en',
-  title: 'MUNIX',
+  title: 'MUNIX docs',
+  // light or dark as the reader's system says, like the rest of the website
+  appearance: 'force-auto',
+  head: [['link', { rel: 'icon', href: '/icon.svg' }]],
   description: 'MUNIX: a free, modular nanokernel and firmware for the Rockchip RKNanoD (Hidizs AP30). Architecture, specifications, milestones.',
   base,
   cleanUrls: true,
@@ -135,15 +138,14 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    nav: [
-      { text: 'Overview', link: '/overview/' },
-      { text: 'Specifications', link: '/specs/' },
-      { text: 'Milestones', link: '/milestones/' },
-      { text: 'Code', link: codeRepo },
-      { text: 'AP30 docs', link: 'https://ap30.ensui.dev' },
+    // the website's own menu is in theme/SiteLinks.vue; its front page is outside the docs
+    logoLink: { link: '/', target: '_self' },
+    siteTitle: false,
+    nav: [],
+    sidebar: [
+      ...sidebar(),
       { text: 'Contribute', link: '/CONTRIBUTING' },
     ],
-    sidebar: sidebar(),
     outline: { level: [2, 3] },
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: codeRepo }],

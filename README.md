@@ -68,9 +68,11 @@ specs/
   test_images.md       the test-image plan: what each image proves on the device
 milestones/            copied from the munix repo's docs/ (tools/sync_munix.py)
   README.md            index of the milestone pages
+  COMMIT.txt           the munix commit they were copied from
+site/                  the website's own pages, with the builder that runs in the browser (tools/build_site.py)
 ```
 
 ## Licence
 Text and diagrams: [CC BY 4.0](LICENSES/CC-BY-4.0.txt). Data tables and snippets, and the site configuration:
 [CC0 1.0](LICENSES/CC0-1.0.txt). The pages in `milestones/` are copies of munix files and keep their licence,
-GPL-2.0-only. Details: [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+GPL-2.0-only. In `site/` the texts are CC BY 4.0, the builder's program and `parts.zip` GPL-2.0-only. Details: [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).

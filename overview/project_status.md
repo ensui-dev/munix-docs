@@ -2,7 +2,9 @@
 
 In plain words, for AP30 owners who found this site. State of 28 December 2026.
 
-**The AP30 player built with MUNIX is not ready to install.** There is no download, no installer and no release. MUNIX is the
+**The AP30 player built with MUNIX is not ready to install.** You can make a firmware file of it [in your browser](https://munix.ensui.dev/builder)
+and [try it in an emulator](https://munix.ensui.dev/try) on your computer. Please don't put that file on a player yet: there is no
+release, no installer and no guide for it, and the file can contain changes that have never run on a real AP30. MUNIX is the
 kernel project underneath; the player is a firmware made with it and will get its own name. Both are written from scratch, and
 the player already works on the developer's own AP30. It still lacks things
 that most people need every day, and a mistake while installing it can leave a player that does not start.
@@ -41,8 +43,8 @@ These come before the player's first test release ("alpha"):
 * Bluetooth, and use as a USB sound card;
 * an updater that goes back to the old version by itself when a new one fails;
 * a way into the recovery mode from the computer, without holding buttons;
-* a build tool for choosing the parts you want. [The builder](../milestones/builder.md) can already leave parts out of a firmware, on
-  the command line; adding parts is still missing, and a version in the browser is planned;
+* two things in [the builder](https://munix.ensui.dev/builder): adding parts that a firmware doesn't have, and choosing by what you need.
+  Leaving parts out works, in the browser and [on the command line](../milestones/builder.md);
 * an install and recovery guide;
 * the device tests that are still open, and a two-hour test of the alpha itself in mixed use.
 
@@ -58,7 +60,8 @@ everyone comes only when it has been used for longer, and when updates have prov
 | You want | Look here |
 |---|---|
 | help with your AP30 and its official firmware | [ap30.ensui.dev](https://ap30.ensui.dev) |
-| to see MUNIX without any risk | build it and run it on your computer: [Getting started](getting_started.md) |
+| to see MUNIX without any risk | make a file [in your browser](https://munix.ensui.dev/builder) and [run it in the emulator](https://munix.ensui.dev/try) |
+| to build it from the source yourself | [Getting started](getting_started.md) |
 | to see other firmware for the AP30, made by others | [community projects](https://ap30.ensui.dev/related/community_projects). The same care applies: a backup and a practised way back first |
 | to report something or help | [the project on GitHub](https://github.com/ensui-dev/munix) |
 

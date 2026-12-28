@@ -13,6 +13,11 @@ and the inter prediction coefficients in E2, the band means in E4, the band caps
 CC0. They are Copyright (c) 2007-2012 IETF Trust, CSIRO, Xiph.Org Foundation, Gregory Maxwell,
 under the BSD 3-Clause licence, full text in LICENSES/BSD-3-Clause-RFC6716.txt.
 
+site/: the website's own pages. Texts, pictures and page structure: CC BY 4.0, like the docs. builder.html's program and
+builder-worker.js, and parts.zip (MUNIX's compiled parts, tools and manifests): GPL-2.0-only, with the licence texts in
+parts.zip and in site/licence-texts/; site/PARTS.txt names the public commit they were made from. The licences of the other
+software the site uses (Pyodide, Python, the typeface Inter) are in site/licence-texts/ too.
+
 milestones/: copies of files from the munix repository (https://github.com/ensui-dev/munix,
 docs/), which keep their own licence, GPL-2.0-only (stated at the top of each page; licence
 text in the munix repository, LICENSES/GPL-2.0-only.txt).

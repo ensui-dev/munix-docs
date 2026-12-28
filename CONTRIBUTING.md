@@ -4,7 +4,7 @@ Corrections and additions are welcome, as issues or pull requests.
 
 * **Milestone pages** (`milestones/`) are copies: change them in the munix repository's `docs/` folder
   ([ensui-dev/munix](https://github.com/ensui-dev/munix)); `tools/sync_munix.py` copies them here and CI checks that
-  the copy is current.
+  they are unchanged copies.
 * **Specifications** (`specs/`): every fact needs a provenance tag ([specs/README.md](specs/README.md)) and its
   source: a TRM chapter, a datasheet section, a measurement with its set-up, or a device-test record.
 * **Clean-room rule:** no code, and no transliterated control flow, from vendor firmware, decompilations or vendor

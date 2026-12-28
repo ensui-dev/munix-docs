@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+<!-- Copyright (c) the MUNIX contributors -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUNIX builder</title><meta name="description" content="Choose what your firmware can do, see what fits, and make it in your browser."><link rel="canonical" href="https://munix.ensui.dev/builder"><meta property="og:title" content="MUNIX"><meta property="og:description" content="Choose what your firmware can do, see what fits, and make it in your browser.">
+<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><style>
+/* colours, 4 px grid and radius 6: ui/theme/tokens.toml (modern, dark and light); near / much: calculated, 4.5:1 */
+:root{--surface:var(--f);--text:var(--t);--dim:var(--s);--accent:var(--a);--divider:var(--l);--quiet:var(--s)}
+* { box-sizing: border-box; }
+main { font-size:1rem; line-height:1.5rem; }
+header, main { max-width:1120px; margin:0 auto; padding:0 32px; }
+header { padding-top:48px; padding-bottom:8px; }
+h1 { font-size:2.25rem; line-height:2.75rem; margin:0 0 8px; }
+h2 { font-size:1.25rem; line-height:1.75rem; margin:32px 0 8px; }
+p { margin:0; max-width:64ch; }
+.small { font-size:0.875rem; line-height:1.25rem; color:var(--quiet); }
+main { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:0 48px; align-items:start; padding-bottom:64px; }
+fieldset { border:0; margin:0; padding:0; min-width:0; }
+legend { padding:0; }
+label { cursor:pointer; }
+input { accent-color:var(--accent); width:20px; height:20px; margin:2px 0; flex:none; }
+:focus-visible { outline:2px solid var(--text); outline-offset:2px; border-radius:2px; }
+.row { border-top:1px solid var(--divider); padding:12px 0; }
+.row:last-child { border-bottom:1px solid var(--divider); }
+.row label { display:flex; gap:12px; }
+.row b { display:block; }
+.row .what .small { display:block; }
+.row .what { flex:1; min-width:0; }
+.row .cost { flex:none; text-align:right; font-variant-numeric:tabular-nums; }
+.row .why, .row .tech { margin:4px 0 0 32px; }
+body:not(.techy) .tech { display:none; }
+summary { cursor:pointer; min-height:24px; }
+.under { margin-bottom:12px; }
+.switch { display:flex; gap:12px; margin-top:32px; }
+.notice { display:flex; justify-content:space-between; align-items:center; gap:12px; background:var(--surface); border-radius:6px; padding:8px 12px; margin-bottom:12px; }
+.notice button { width:auto; min-height:32px; margin:0; padding:0 16px; }
+.near { color:var(--near); } .much { color:var(--much); }
+aside { position:sticky; top:24px; margin-top:32px; background:var(--surface); border-radius:6px; padding:16px; }
+aside h2 { margin:0 0 8px; }
+.limit { padding:8px 0; }
+.limit .head { display:flex; justify-content:space-between; gap:8px; }
+.limit .left { font-weight:600; white-space:nowrap; }
+.limit .left, .limit .of { font-variant-numeric:tabular-nums; }
+.bar { position:relative; height:8px; background:var(--divider); border-radius:2px; margin:4px 0; overflow:hidden; }
+.bar i { position:absolute; top:0; bottom:0; left:0; min-width:2px; background:var(--dim); }
+.bar.much i { background:var(--much); } .bar.near i { background:var(--near); }
+.bar u { position:absolute; top:0; bottom:0; width:2px; background:var(--surface); }  /* the limit, when passed: a gap */
+.result { border-top:1px solid var(--divider); margin-top:8px; padding-top:16px; }
+button { font:inherit; font-weight:600; width:100%; min-height:44px; margin:12px 0 8px; border:0; border-radius:6px;
+  background:var(--text); color:var(--bg); cursor:pointer; }
+[hidden] { display:none !important; } #starts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } #starts .row { border:0; padding:0; } #starts label { height:100%; padding:14px 16px; border-radius:8px; box-shadow:inset 0 0 0 1px var(--ring); cursor:pointer; } #starts label:hover { background:var(--f); } #starts input { position:absolute; opacity:0; } #starts b { margin-bottom:6px; line-height:1.3; } #starts label:has(:checked) { box-shadow:inset 0 0 0 2px var(--a); } #starts label:has(:checked) b { color:var(--a); } #starts label:has(:focus-visible) { outline:2px solid var(--t); outline-offset:3px; } @media(max-width:53.75em){ #starts { grid-template-columns:1fr; } } .bar i { background:var(--t) !important; } .bar.much i { background:var(--much) !important; } .bar.near i { background:var(--near) !important; } .cost { max-width:200px; } .g-mus { display:flex; flex-wrap:wrap; gap:0 28px; border-top:1px solid var(--l); border-bottom:1px solid var(--l); padding:4px 0; } .g-mus .row { border:0 !important; padding:8px 0; } .g-mus .cost, .g-mus .why:empty { display:none; }
+button:disabled { background:transparent; color:var(--text); border:1px solid var(--dim); cursor:not-allowed; }
+.mock { background:var(--surface); border-radius:6px; padding:8px 12px; margin-top:16px; }
+#phone { display:none; }
+#noway { margin-top:12px; }
+ .save { display:flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; font-weight:600; padding:4px 16px; margin:12px 0 8px; border-radius:6px; background:var(--a); color:var(--bg); text-decoration:none; } #done:not(:empty) { margin-bottom:8px; } #done .first { margin:0; max-width:none; }
+/* making: the button fills from left to right and, once full, is the Save button. Two layers of the same words, so that they can be read on both sides of the edge */
+#get { position:relative; overflow:hidden; } #get .over { display:none; }
+#get.going { background:transparent; color:var(--text); box-shadow:inset 0 0 0 1px var(--dim); cursor:progress; }
+#get.going .over { display:grid; place-items:center; position:absolute; inset:0; background:var(--a); color:var(--bg); clip-path:inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
+@media (prefers-reduced-motion: no-preference) { #done .late { animation:late .3s ease-out both; } @keyframes late { from { opacity:0; } } }
+.gone { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (max-width: 53.75em) {
+  header, main { padding-left:16px; padding-right:16px; }
+  main { display:block; padding-bottom:104px; }
+  aside { position:static; }
+  .row label { flex-wrap:wrap; } .row .what { flex-basis:calc(100% - 32px); }
+  .row .cost { margin-left:32px; text-align:left; } .row .cost br { display:none; }
+  #phone { display:flex; position:fixed; left:0; right:0; bottom:0; width:auto; margin:0; padding:8px 16px; gap:12px; border-radius:0;
+    justify-content:space-between; align-items:center; text-align:left; background:var(--surface); color:var(--text);
+    border-top:1px solid var(--divider); font-weight:400; min-height:64px; }
+  #phone .press { border:1px solid var(--dim); border-radius:6px; padding:4px 12px; font-weight:600; flex:none; }
+  aside.open { position:fixed; top:auto; left:0; right:0; bottom:64px; margin:0; border-radius:6px 6px 0 0; max-height:calc(100vh - 112px); overflow:auto;
+    border-top:1px solid var(--divider); }
+}
+</style>
+</head>
+<body><nav class="w" aria-label="Main"><a class="home" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 506.9 140" role="img" aria-label="MUNIX, start page"><g transform="translate(0,40) scale(1)"><defs><mask id="w4" maskUnits="userSpaceOnUse" x="-20" y="-60" width="700" height="240"><rect x="-20" y="-60" width="700" height="240" fill="#fff"/><path d="M12.0,100V43.0A31.0,31.0 0 0 1 74.0,43.0V100V120" fill="none" stroke="#000" stroke-width="52"/></mask></defs><path d="M12.0,100V43.0A31.0,31.0 0 0 1 74.0,43.0V100M182.0,0V57.0A31.0,31.0 0 0 0 244.0,57.0V0M290.0,100V43.0A31.0,31.0 0 0 1 352.0,43.0V100M398.0,-40V-16M398.0,0V100" fill="none" stroke="currentColor" stroke-width="24"/><g mask="url(#w4)"><path d="M74.0,100V43.0A31.0,31.0 0 0 1 136.0,43.0V100" fill="none" stroke="currentColor" stroke-width="24"/></g><path d="M430.9,0h27.839999999999996L506.9,100h-27.839999999999996ZM479.06,0h27.839999999999996L458.73999999999995,100h-27.839999999999996Z" fill="currentColor"/></g></svg>
+</a><a href="/builder" aria-current=page>Builder</a><a href="/how">How it works</a><a href="/devices">Devices</a><a href="/docs/">Docs</a></nav><header>
+  <h1>What should it be?</h1>
+  <p>Choose what your firmware can do and see what fits. Then make it, as a file. That happens in your browser: nothing you choose is sent anywhere.</p>
+  
+</header>
+<main>
+  <div>
+    <h2 id="dev">Your device</h2>
+    <p>Hidizs AP30.</p>
+    <h2 id="start">Start from</h2>
+    <div id="undo" role="status"></div>
+    <fieldset aria-labelledby="start" id="starts"></fieldset>
+    <label class="switch"><input type="checkbox" id="techy"> <span>Show technical details</span></label>
+    <div id="choices"></div>
+    <h2>How this page works</h2><p class="small">It joins parts that are compiled already, with MUNIX's own tools, right here in your browser. They are written in Python, which <a href="https://pyodide.org">Pyodide</a> can run there. About 7 MB are loaded once, while you choose.</p>
+  </div>
+  <aside id="limits" aria-labelledby="lh">
+    <h2 id="lh">What it takes</h2>
+    <div id="bars"></div>
+    <div class="result"><p id="sum"></p><button id="get"><span>Make my firmware</span><span class="over" aria-hidden="true"></span></button><div id="done" role="status"></div>
+    <p id="noway" hidden>This browser can't make firmware. Open this page in a current version of Firefox, Chrome, Edge or Safari. You can still look at the choices here.</p>
+    <p class="small" id="note"></p></div>
+  </aside>
+</main><footer class="w s"><p>MUNIX is free software: kernel GPL-2.0, SDK MIT. It isn't made by Hidizs or Rockchip. <a href="/licences">Licences</a></p></footer>
+<button id="phone" aria-expanded="false" aria-controls="limits"></button>
+<div id="say" class="gone" role="status"></div>
+<script>
+const F = [{"base":"products/ap30-player/image.toml","name":"ap30-player","image":"AP30PLAY.IMG","totals":{"storage in the slot":29360128,"program code":208896,"permanent memory":57344,"memory for ui.mapp":115840,"largest module, code":53248,"largest module, data":49152},"rows":{"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[177988,52256,388608,107252],"ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[168616,50968,378880,107252],"ap30-player-usb,ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[175136,52120,385536,107252],"ap30-player-usb,ap30-player-themes,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[173144,52064,384000,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[183544,51880,375296,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library":[177144,52256,387584,107252],"ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[165764,50840,375808,107252],"ap30-player-themes,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[163768,50776,373760,107252],"ap30-player-themes,ap30-player-eq,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[174172,50600,365568,107252],"ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library":[167772,50968,377856,107252],"ap30-player-usb,ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[170292,51928,380416,107252],"ap30-player-usb,ap30-player-eq,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[180692,51752,371712,107252],"ap30-player-usb,ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library":[174292,52120,384512,107252],"ap30-player-usb,ap30-player-themes,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[178700,51688,370176,107252],"ap30-player-usb,ap30-player-themes,ap30-player-fonts,ap30-player-favs,ap30-player-library":[172300,52064,382976,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-favs,ap30-player-library":[182700,51880,374272,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-library":[171720,51968,381952,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-favs":[139332,48808,349696,107252],"ap30-player-fonts,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[160916,50648,371200,107252],"ap30-player-eq,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[171320,50464,362496,107252],"ap30-player-eq,ap30-player-fonts,ap30-player-favs,ap30-player-library":[164920,50840,375296,107252],"ap30-player-themes,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[169324,50408,360448,107252],"ap30-player-themes,ap30-player-fonts,ap30-player-favs,ap30-player-library":[162924,50776,373248,107252],"ap30-player-themes,ap30-player-eq,ap30-player-favs,ap30-player-library":[173328,50600,364544,107252],"ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-library":[162348,50672,372736,107252],"ap30-player-themes,ap30-player-eq,ap30-player-fonts,ap30-player-favs":[129952,47496,339968,107252],"ap30-player-usb,ap30-player-favs,ap30-player-library,ap30-player-library-favs":[175848,51560,367104,107252],"ap30-player-usb,ap30-player-fonts,ap30-player-favs,ap30-player-library":[169448,51928,379392,107252],"ap30-player-usb,ap30-player-eq,ap30-player-favs,ap30-player-library":[179848,51752,371200,107252],"ap30-player-usb,ap30-player-eq,ap30-player-fonts,ap30-player-library":[168832,51832,378880,107252],"ap30-player-usb,ap30-player-eq,ap30-player-fonts,ap30-player-favs":[136464,48672,346624,107252],"ap30-player-usb,ap30-player-themes,ap30-player-favs,ap30-player-library":[177856,51688,369152,107252],"ap30-player-usb,ap30-player-themes,ap30-player-fonts,ap30-player-library":[166856,51776,376832,107252],"ap30-player-usb,ap30-player-themes,ap30-player-fonts,ap30-player-favs":[134488,48616,344576,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-library":[177280,51592,368640,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-favs":[144836,48432,335872,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq,ap30-player-fonts":[133884,48508,344064,107252],"ap30-player-favs,ap30-player-library,ap30-player-library-favs":[166472,50272,357888,107252],"ap30-player-fonts,ap30-player-favs,ap30-player-library":[160072,50648,370176,107252],"ap30-player-eq,ap30-player-favs,ap30-player-library":[170476,50464,361472,107252],"ap30-player-eq,ap30-player-fonts,ap30-player-library":[159460,50544,369664,107252],"ap30-player-eq,ap30-player-fonts,ap30-player-favs":[127084,47368,337408,107252],"ap30-player-themes,ap30-player-favs,ap30-player-library":[168480,50408,359936,107252],"ap30-player-themes,ap30-player-fonts,ap30-player-library":[157484,50480,367616,107252],"ap30-player-themes,ap30-player-fonts,ap30-player-favs":[125104,47304,335360,107252],"ap30-player-themes,ap30-player-eq,ap30-player-library":[167908,50296,358912,107252],"ap30-player-themes,ap30-player-eq,ap30-player-favs":[135456,47124,326656,107252],"ap30-player-themes,ap30-player-eq,ap30-player-fonts":[124504,47196,334848,107252],"ap30-player-usb,ap30-player-favs,ap30-player-library":[175004,51560,366080,107252],"ap30-player-usb,ap30-player-fonts,ap30-player-library":[163968,51640,374272,107252],"ap30-player-usb,ap30-player-fonts,ap30-player-favs":[131612,48480,342016,107252],"ap30-player-usb,ap30-player-eq,ap30-player-library":[174392,51456,365568,107252],"ap30-player-usb,ap30-player-eq,ap30-player-favs":[141968,48300,333312,107252],"ap30-player-usb,ap30-player-eq,ap30-player-fonts":[130980,48372,340992,107252],"ap30-player-usb,ap30-player-themes,ap30-player-library":[172416,51400,363520,107252],"ap30-player-usb,ap30-player-themes,ap30-player-favs":[139992,48240,331264,107252],"ap30-player-usb,ap30-player-themes,ap30-player-fonts":[129020,48316,338944,107252],"ap30-player-usb,ap30-player-themes,ap30-player-eq":[139392,48132,330752,107252],"ap30-player-favs,ap30-player-library":[165628,50272,356864,107252],"ap30-player-fonts,ap30-player-library":[154596,50352,364544,107252],"ap30-player-fonts,ap30-player-favs":[122228,47176,332288,107252],"ap30-player-eq,ap30-player-library":[165020,50168,356352,107252],"ap30-player-eq,ap30-player-favs":[132588,46992,323584,107252],"ap30-player-eq,ap30-player-fonts":[121600,47068,331776,107252],"ap30-player-themes,ap30-player-library":[163044,50104,354304,107252],"ap30-player-themes,ap30-player-favs":[130608,46932,322048,107252],"ap30-player-themes,ap30-player-fonts":[119640,47004,329728,107252],"ap30-player-themes,ap30-player-eq":[130012,46824,321024,107252],"ap30-player-usb,ap30-player-library":[169528,51264,360960,107252],"ap30-player-usb,ap30-player-favs":[137116,48108,328192,107252],"ap30-player-usb,ap30-player-fonts":[126108,48180,336384,107252],"ap30-player-usb,ap30-player-eq":[136476,48000,327680,107252],"ap30-player-usb,ap30-player-themes":[134528,47940,325632,107252],"ap30-player-library":[160156,49976,351232,107252],"ap30-player-favs":[127732,46800,318976,107252],"ap30-player-fonts":[116728,46876,326656,107252],"ap30-player-eq":[127096,46692,318464,107252],"ap30-player-themes":[125144,46632,316416,107252],"ap30-player-usb":[131604,47808,323072,107252],"":[122184,46500,313344,107252]},"parts":[{"id":"mod-wav","title":"WAV","text":"Plays .wav files. Without it these files can't be played.","licence":"GPL-2.0-only","size":1040,"open":[880,4116]},{"id":"mod-flac","title":"FLAC","text":"Plays .flac files. Without it these files can't be played.","licence":"GPL-2.0-only","size":7524,"open":[6936,42360]},{"id":"mod-mp3","title":"MP3","text":"Plays .mp3 files. Without it these files can't be played.","licence":"GPL-2.0-only","size":43496,"open":[42544,42584]},{"id":"mod-dsd","title":"DSD","text":"Plays .dsf and .dff files. Without it these files can't be played.","licence":"GPL-2.0-only","size":5700,"open":[5296,45632]},{"id":"mod-opus","title":"Opus","text":"Plays .opus files with music. Without it these files can't be played.","licence":"GPL-2.0-only","size":49244,"open":[48472,39792]},{"id":"ap30-player-usb","title":"USB drive","text":"Shows the card and the internal storage on a computer. Without it USB only charges.","licence":"GPL-2.0-only","needs":[]},{"id":"ap30-player-themes","title":"Theme files","text":"Finds theme files on the card and the internal storage. Without it only the built-in themes remain.","licence":"GPL-2.0-only","needs":[]},{"id":"ap30-player-eq","title":"Equaliser","text":"Lets you change the sound, for example more bass. Without it music plays unchanged.","licence":"GPL-2.0-only","needs":[]},{"id":"ap30-player-fonts","title":"Extra characters","text":"Shows characters the built-in letters don't have, from a font file, and the Large text size. Without it such characters are empty boxes and text stays at its normal size.","licence":"GPL-2.0-only","needs":[]},{"id":"ap30-player-favs","title":"Favourites","text":"Lets you mark tracks as favourites. The marks stay when the device is switched off.","licence":"GPL-2.0-only","needs":[]},{"id":"ap30-player-library","title":"Music library","text":"Shows your music by artist, album, song and genre. Without it you choose music by folder.","licence":"GPL-2.0-only","needs":[]},{"id":"ap30-player-library-favs","title":"List of favourites","text":"Shows the tracks you marked as a list in the music library. Without it you can still mark tracks.","licence":"GPL-2.0-only","needs":["ap30-player-favs","ap30-player-library"]}],"always":[["Chip start","The first steps after power on, and basic helpers. Every firmware on this chip needs it.","soc-rknanod-start"],["Processor support","Lets the kernel run on this kind of processor. Every firmware needs it.","arch-armv7m-port"],["Processor support for apps","Lets apps run apart from the system, so that a crashed app can be ended. Only needed with apps.","arch-armv7m-user"],["Kernel","The heart of the firmware: shares the processor between everything that runs.","kernel"],["App support in the kernel","Gives apps their permissions and checks what they ask for. Only needed with apps.","kernel-user"],["App interface","The definitions that apps are written against. It takes no space of its own.","sdk-headers"],["Kernel clock","Gives the kernel its time and its watchdog.","soc-rknanod-kport"],["Screen connection","Carries pictures from memory to the screen.","soc-rknanod-vop"],["Dimmer","Makes the signal that sets the backlight's brightness.","soc-rknanod-pwm"],["Voltage input","Measures voltages, for the keys and the battery level.","soc-rknanod-adc"],["Data mover","Moves data without the processor, for the screen, the sound and the card.","soc-rknanod-dmac"],["System start","Starts the clocks, the kernel and the watchdog, and records why the last run ended.","soc-rknanod-system"],["Board basics","Keeps the device powered and its pins safe, and controls the backlight. Every firmware on this board needs it.","board-ap30-base"],["Card connection","Talks to the memory card and the internal storage.","soc-rknanod-mshc"],["Control bus","Carries commands to other chips on the board.","soc-rknanod-i2c"],["Sound output","Sends the sound to the headphone converter. Without it there is no sound.","soc-rknanod-i2s"],["Headphone converter","Controls the chip that turns digital sound into a headphone signal. Without it there is no sound.","cs43198"],["Second core control","Switches the second processor core on and off and talks to it. Needed for music.","soc-rknanod-coreb"],["Second core","Runs decoding and sound effects on the second processor core. Needed for music.","coreb-exec"],["Playback","Plays music files in order. Without it there is no music.","player"],["Track information","Reads titles, artists and other details from music files, and lists large folders in order.","library"],["Screen panel","Starts the board's screen. Without it nothing can be shown.","board-ap30-panel"],["Screen start","Brings up the board's screen before the first picture.","board-ap30-screen"],["Keys and wheel","Reads the keys and the volume wheel.","input"],["Memory card and storage","Reads files from the memory card and the internal storage.","storage"],["App loader","Checks apps and puts them into memory. Without it no app can start.","app-loader"],["Stored parts","Reads apps, codecs and fonts that are kept in the firmware's storage until they are needed.","res"],["Display","Sends finished pictures to the screen while the firmware goes on working.","service-display"],["Folder list","Lists the folders and music files on a card in order.","browser"],["Settings","Holds the settings and checks each one when it is loaded.","settings"],["Settings storage","Keeps the settings when the device is switched off.","cfgstore"],["Power saving","Switches the screen off when it isn't used, and tells how full the battery is.","service-power"],["Battery and power button","Switches off when the battery is empty or Power is held.","service-power-loop"],["Letters and themes","Draws text, lists and bars, and holds the built-in letters and themes.","ui-core"],["App services","Passes requests from apps to the system. Only needed with apps.","appsrv"],["Screen for apps","Lets an app draw on the screen.","appsrv-display"],["Keys for apps","Lets an app react to the keys and the wheel.","appsrv-input"],["Playback for apps","Lets an app start, pause and follow the music.","appsrv-player"],["Folders for apps","Lets an app show the folders and files on the card.","appsrv-browser"],["Settings for apps","Lets an app read and change the settings.","appsrv-settings"],["System state for apps","Lets an app show the battery level and switch the device off.","appsrv-system"],["The player's screens","Everything you see and operate on the player. Without it the player shows nothing.","app-ui"],["Music player base","The program that ties this music player together. It can't be left out.","ap30-player"]],"with":[["Clock speed","soc-rknanod-clk"],["Slower while the screen is off","soc-rknanod-coreclk"],["rfc6716-celt-tables","rfc6716-celt-tables"],["Equaliser sound stage","dsp-peq"],["Equaliser","eq"],["Plain text screen","ui-console"],["App starter","app-run"],["Memory card slot","cardslot"],["Internal storage","inflash"],["Main loop calls","service-hooks"],["Shared memory","service-lend"],["Library index","library-index"],["Library for apps","appsrv-library"],["Library in the background","library-task"],["Playing from the library","library-play"],["List of favourites","library-favs"],["Favourites store","favs"],["Favourites service","appsrv-favs"],["Font file reader","appsrv-font"],["Theme file reader","appsrv-theme"],["USB connection","soc-rknanod-usb"],["USB drive protocol","service-usb-msc"],["USB storage mode","service-usbdisk"],["Work memory","ap30-player-workram"]]},{"base":"products/stopwatch/image.toml","name":"stopwatch","image":"STOPWTCH.IMG","totals":{"storage in the slot":29360128,"program code":229376,"permanent memory":49152},"rows":{"":[57632,14432,65536]},"parts":[],"always":[["Chip start","The first steps after power on, and basic helpers. Every firmware on this chip needs it.","soc-rknanod-start"],["Processor support","Lets the kernel run on this kind of processor. Every firmware needs it.","arch-armv7m-port"],["Kernel","The heart of the firmware: shares the processor between everything that runs.","kernel"],["Kernel clock","Gives the kernel its time and its watchdog.","soc-rknanod-kport"],["Screen connection","Carries pictures from memory to the screen.","soc-rknanod-vop"],["Voltage input","Measures voltages, for the keys and the battery level.","soc-rknanod-adc"],["Dimmer","Makes the signal that sets the backlight's brightness.","soc-rknanod-pwm"],["Data mover","Moves data without the processor, for the screen, the sound and the card.","soc-rknanod-dmac"],["System start","Starts the clocks, the kernel and the watchdog, and records why the last run ended.","soc-rknanod-system"],["Board basics","Keeps the device powered and its pins safe, and controls the backlight. Every firmware on this board needs it.","board-ap30-base"],["Screen panel","Starts the board's screen. Without it nothing can be shown.","board-ap30-panel"],["Screen start","Brings up the board's screen before the first picture.","board-ap30-screen"],["Keys and wheel","Reads the keys and the volume wheel.","input"],["Display","Sends finished pictures to the screen while the firmware goes on working.","service-display"],["Power saving","Switches the screen off when it isn't used, and tells how full the battery is.","service-power"],["Battery and power button","Switches off when the battery is empty or Power is held.","service-power-loop"],["Letters and themes","Draws text, lists and bars, and holds the built-in letters and themes.","ui-core"],["Screens for a small firmware","Pages with settings, lists and key hints, for a firmware of your own.","ui-pages"],["Stopwatch","A stopwatch with settings for the backlight and the screen. It is this firmware's own program.","stopwatch"]],"with":[["Clock speed","soc-rknanod-clk"],["Slower while the screen is off","soc-rknanod-coreclk"],["Plain text screen","ui-console"],["ui-scene","ui-scene"]]}];
+const $ = id => document.getElementById(id);
+const KB = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1).replace(".0", "") + " KB" : Math.round(n / 1048576) + " MB";
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const PLAYER = F.find(f => f.parts.length), WATCH = F.find(f => !f.parts.length);
+const FORMATS = PLAYER.parts.filter(p => p.open), REST = PLAYER.parts.filter(p => !p.open);
+for (const p of FORMATS) p.text = { DSD:".dsf and .dff", Opus:"music only" }[p.title] || "";
+const all = REST.map(p => p.id), most = PLAYER.rows[all.join(",")];
+/* parts whose absence costs more than they do: the row without them is larger */
+for (const p of REST) { const r = PLAYER.rows[all.filter(i => i !== p.id).join(",")]; if (r && r[0] > most[0]) p.text += " The letters the screens need then have to be built into the program."; }
+const NEW = ["ap30-player-library", "ap30-player-library-favs"];   // in the source, switched off until tried on a device
+for (const p of REST) if (NEW.includes(p.id)) p.text += " New: it's in the file, but not switched on yet.";
+for (const p of REST) if (p.id === "ap30-player-themes") p.text = "Finds theme files on the card and the internal storage. They don't work with this player's new look yet, so you can leave this out.";
+const smallest = () => { const k = Object.keys(PLAYER.rows).sort((a, b) => PLAYER.rows[a][0] - PLAYER.rows[b][0])[0]; return k ? k.split(",") : []; };
+const STARTS = [
+  { id:"full", t:"Music player, complete", x:"Plays WAV, FLAC, MP3, DSD and Opus, with everything that works today.", on:() => PLAYER.parts.map(p => p.id).filter(i => !NEW.includes(i)) },
+  { id:"small", t:"Music player, smallest", x:"Plays WAV files, with the smallest program there is.", on:() => ["mod-wav", ...smallest()] },
+  { id:"watch", t:"Stopwatch, to learn from", x:"The smallest example of a firmware.", on:() => [] } ];
+/* to review: #full, #small, #change, #over, #undo, #cannot, #watch; after a comma a place to scroll to, or open */
+const [has, at] = location.hash.slice(1).split(","), able = has !== "cannot" && typeof WebAssembly === "object" && typeof Worker === "function";
+let start = "full", on = new Set(), changed = false, last = null, before = null;
+const fw = () => start === "watch" ? WATCH : PLAYER, parts = () => fw().parts;
+const K = { code:["Program space", "program code"], data:["Memory", "permanent memory"] };
+
+/* a part and those that can't be there without it */
+const along = id => [id, ...parts().filter(p => p.needs && p.needs.includes(id)).map(p => p.id)];
+/* every figure is exact: the builder worked out each combination of the parts in the program beforehand */
+function limits(set) {
+  const f = fw(), row = f.rows[f.parts.filter(p => !p.open && set.has(p.id)).map(p => p.id).join(",")], off = f.parts.filter(p => p.open && !set.has(p.id));
+  const bar = (key, i) => ({ key, name:K[key][0], used:row[i], total:f.totals[K[key][1]] });
+  const top = i => Math.max(0, ...f.parts.filter(p => p.open && set.has(p.id)).map(p => p.open[i]));
+  const room = [["Memory for decoding, code", top(0), f.totals["largest module, code"]], ["Memory for decoding, data", top(1), f.totals["largest module, data"]], ["Memory for the screens", row[3], f.totals["memory for ui.mapp"]]];
+  return { bars:[bar("code", 0), bar("data", 1)], tech:room.filter(t => t[1] && t[2]),
+    store:{ used:row[2] && row[2] - off.reduce((a, p) => a + Math.ceil(p.size / 512) * 512, 0), total:f.totals["storage in the slot"] } };
+}
+const over = set => limits(set).bars.filter(l => l.used > l.total);
+const without = (set, ids) => { const g = ids.flatMap(along); return new Set([...set].filter(i => !g.includes(i))); };
+const withit = (set, p) => new Set([...set, p.id, ...(p.needs || [])]);
+/* what a part takes in this firmware as it is now: {code, data} */
+function cost(p) {
+  const a = limits(withit(on, p)).bars, b = limits(without(withit(on, p), [p.id])).bars;
+  return { code:a[0].used - b[0].used, data:a[1].used - b[1].used };
+}
+/* what to leave out: the part added last, or the fewest parts that make it fit */
+function advice(set) {
+  const fits = ids => !over(without(set, ids)).length;
+  if (last && set.has(last.id) && fits([last.id])) return [last];
+  const c = parts().filter(p => !p.open && set.has(p.id) && !(p.needs || []).some(n => set.has(n) && cost(p).code <= 0));
+  let best = null;
+  for (let m = 1; m < 1 << c.length; m++) {
+    const s = c.filter((_, i) => m >> i & 1);
+    if ((!best || s.length < best.length) && fits(s.map(p => p.id))) best = s;
+  }
+  return best || [];
+}
+/* the limits with a bar of which a part takes 1 % or more */
+const costs = p => { if (p.open) return []; const c = cost(p); return limits(on).bars.filter(l => Math.abs(c[l.key]) >= l.total / 100).map(l => [c[l.key], l.name.toLowerCase()]); };
+const takes = p => costs(p).map(([n, w], i) => (i ? "and " : n > 0 ? "Takes " : "Leaving it out takes ") + KB(Math.abs(n)) + (n > 0 ? " " : " more ") + w).join("<br> ");
+const tech = p => { const c = !p.open && cost(p); return `${p.id}. ` + (c ? `Program ${c.code.toLocaleString("en")}, memory ${c.data.toLocaleString("en")} bytes` : `Storage ${p.size.toLocaleString("en")} bytes`) + `. ${p.licence}, by the MUNIX contributors.`; };
+
+function fill() {
+  $("starts").innerHTML = STARTS.map(x => `<div class="row"><label><input type="radio" name="s" value="${x.id}" ${x.id === start ? "checked" : ""}><span class="what"><b>${x.t}<span id="ch-${x.id}"></span></b><span class="small">${x.x}</span></span></label></div>`).join("");
+  const row = p => `<div class="row"><label><input type="checkbox" value="${p.id}" ${on.has(p.id) ? "checked" : ""}><span class="what"><b>${esc(p.title)}</b><span class="small">${esc(p.text)}</span></span><span class="cost small" id="c-${p.id}"></span></label><p class="why small" id="w-${p.id}"></p><p class="tech small" id="t-${p.id}"></p></div>`;
+  const group = (id, t, under, list) => list.length ? `<h2 id="${id}">${t}</h2>${under ? `<p class="small under">${under}</p>` : ""}<fieldset aria-labelledby="${id}" class="g-${id}">${list.map(row).join("")}</fieldset>` : "";
+  const fixed = fw().always;
+  $("choices").innerHTML = group("mus", "Music formats", "Files of a format you leave out can't be played. Formats only take storage, and there is plenty.", parts().filter(p => p.open)) +
+    group("ext", "Also in this player", "", parts().filter(p => !p.open)) +
+    `<h2>Always included</h2><p class="small">${fixed.length} parts this firmware can't do without today.</p><details class="small"><summary>Show them</summary>${fixed.map(f => `<div class="row"><b>${esc(f[0])}</b>${esc(f[1])}</div>`).join("")}</details>`;
+  draw();
+}
+function draw(said) {
+  const now = limits(on), bad = over(on), none = start !== "watch" && !FORMATS.some(p => on.has(p.id));
+  const wont = l => parts().filter(p => !on.has(p.id) && l.used <= l.total && over(withit(on, p)).some(m => m.key === l.key));
+  $("bars").innerHTML = now.bars.map(l => {
+    const o = l.used - l.total, no = wont(l), st = o > 0 ? "much" : no.length ? "near" : "", ch = last && costs(last).find(c => c[1] === l.name.toLowerCase());
+    return `<div class="limit"><div class="head"><span>${l.name}</span><span class="left ${st}">${o > 0 ? KB(o) + " too much" : KB(-o) + " left"}</span></div>
+      <div class="bar ${st}" aria-hidden="true"><i style="width:${o > 0 ? 100 : l.used / l.total * 100}%"></i>${o > 0 ? `<u style="left:${l.total / l.used * 100}%"></u>` : ""}</div>
+      <div class="small of">${KB(l.used)} of ${KB(l.total)}</div>
+      ${no.length ? `<div class="small">Too little for ${no.map(p => `“${esc(p.title)}”`).join(" and ")}.</div>` : ""}
+      ${ch ? `<div class="small">Last change: ${ch[0] > 0 === on.has(last.id) ? (on.has(last.id) ? esc(last.title) + " takes " : "leaving out " + esc(last.title) + " takes ") : (on.has(last.id) ? esc(last.title) + " frees " : "leaving out " + esc(last.title) + " frees ")}${KB(Math.abs(ch[0]))}.</div>` : ""}</div>`; }).join("") +
+    `<div class="limit"><div>Storage</div><div class="small of">${now.store.used ? KB(now.store.used) + " of " : ""}${KB(now.store.total)}, so there is plenty.</div></div>
+     <div class="small tech">${now.tech.map(([n, u, t]) => `${n}: ${KB(t - u)} left of ${KB(t)}.`).join("<br>")}<br>Processing time: not measured yet.</div>`;
+  for (const p of parts()) {
+    const t = over(withit(on, p)), w = $("w-" + p.id), box = w.parentNode.querySelector("input"), lack = (p.needs || []).filter(n => !on.has(n));
+    box.checked = on.has(p.id); $("c-" + p.id).innerHTML = takes(p); $("t-" + p.id).textContent = tech(p);
+    w.innerHTML = !on.has(p.id) && !bad.length && t.length ? `Doesn't fit now: it needs ${KB(t[0].used - t[0].total)} more ${t[0].name.toLowerCase()} than is left.` : !on.has(p.id) && lack.length ? `Comes with ${lack.map(n => `“${esc(parts().find(q => q.id === n).title)}”`).join(" and ")}.` : "";
+  }
+  if (bad.length) for (const p of advice(on)) $("w-" + p.id).innerHTML = `<span class="much">Doesn't fit.</span> Leave this out to make room.`;
+  for (const s of STARTS) $("ch-" + s.id).textContent = s.id === start && changed ? ", with your changes" : "";
+  const names = FORMATS.filter(p => on.has(p.id)).map(p => p.title);
+  $("sum").textContent = start === "watch" ? "A stopwatch for the Hidizs AP30." : none ? "A music player that can't play any file." : `A music player for the Hidizs AP30. Plays ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}.`;
+  $("get").hidden = !able || !!url; $("note").hidden = !able; $("noway").hidden = able; $("get").disabled = !!(bad.length || none);
+  const a = bad.length ? advice(on) : [];
+  $("note").innerHTML = bad.length ? `<span class="much">It doesn't fit yet.</span> ${bad.map(l => `${l.name} is ${KB(l.used - l.total)} short`).join(", ")}. ${a.length ? `Leave out ${a.map(p => `“${esc(p.title)}”`).join(" and ")} to make it fit.` : ""}`
+    : none ? "Choose at least one music format." : (start === "full" && !changed ? "An earlier version of this player is in daily use on a device." : "");
+  const t = [...now.bars].sort((x, y) => (x.total - x.used) / x.total - (y.total - y.used) / y.total)[0], o = t.used - t.total, isOpen = $("limits").classList.contains("open");
+  const line = o > 0 ? KB(o) + " too much" : KB(-o) + " left";
+  $("phone").innerHTML = `<span><b class="${o > 0 ? "much" : ""}">${!able ? "This browser can't build" : o > 0 ? "Doesn't fit" : none ? "Nothing to play" : "Everything fits"}</b><br><span class="small">${t.name}: ${line}</span></span><span class="press">${isOpen ? "Close" : "Show all"}</span>`;
+  if (said) $("say").textContent = `${said} ${o > 0 ? "It doesn't fit" : "Everything fits"}; ${t.name.toLowerCase()}: ${line}.`;
+}
+function begin(id) {
+  before = changed ? { start, on:new Set(on), last } : null;
+  start = id; on = new Set(STARTS.find(x => x.id === id).on()); changed = false; last = null;
+  $("undo").innerHTML = before ? `<div class="notice"><span>Your changes were replaced.</span><button id="back">Undo</button></div>` : "";
+  clear(); fill();
+}
+function open_(yes) { $("limits").classList.toggle("open", yes); $("phone").setAttribute("aria-expanded", yes); draw(); const h = $("phone").offsetHeight; $("limits").style.cssText = yes ? `bottom:${h}px;max-height:calc(100vh - ${h + 24}px)` : ""; }
+document.addEventListener("change", e => {
+  const v = e.target.value;
+  if (e.target.id === "techy") return document.body.classList.toggle("techy", e.target.checked);
+  if (e.target.name === "s") { begin(v); return document.querySelector(`input[value="${start}"]`).focus(); }
+  const p = parts().find(q => q.id === v), more = e.target.checked ? (p.needs || []).filter(n => !on.has(n)) : along(v).filter(i => i !== v && on.has(i));
+  on = e.target.checked ? withit(on, p) : without(on, [v]);
+  changed = true; before = null; $("undo").innerHTML = ""; last = p; clear();
+  const names = [p, ...more.map(i => parts().find(q => q.id === i))].map(q => q.title).join(" and ");
+  draw(names + (e.target.checked ? " added." : " left out."));
+});
+document.addEventListener("click", e => {
+  if (e.target.id === "back") { ({ start, on, last } = before); changed = true; before = null; $("undo").innerHTML = ""; fill(); document.querySelector(`input[value="${start}"]`).focus(); }
+  if (e.target.closest("#phone")) open_(!$("limits").classList.contains("open"));
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("limits").classList.contains("open")) { open_(false); $("phone").focus(); } });
+/* the bar at the bottom isn't needed while the panel itself is in view */
+new IntersectionObserver(([x]) => { if (!$("limits").classList.contains("open")) $("phone").style.visibility = x.isIntersecting ? "hidden" : ""; }, { threshold:.3 }).observe($("limits"));
+
+/* ---- making the file: builder-worker.js runs MUNIX's own tools; the page only asks and shows ---- */
+let worker = null, busy = false, asked = 0, url = null, wait = 0, answer = () => {};
+const STILL = matchMedia("(prefers-reduced-motion: reduce)");
+/* How far it is: loading is counted in bytes. The other two can't be counted, so they move towards their end at the pace
+   they usually take (ms) and slow down if it takes longer; only the real end fills the button. */
+const STEPS = { load:{ from:0, to:.55, say:"Getting the tools …" }, start:{ from:.55, to:.85, ms:6000, say:"Starting the tools …" }, make:{ from:.85, to:1, ms:1200, say:"Making your firmware …" } };
+let stage = { step:"load", part:0, since:0 }, from = 0, shown = 0, full = false, tick = 0;
+const reached = () => { const s = STEPS[stage.step], x = s.ms ? (STILL.matches ? 0 : 1 - Math.exp((stage.since - performance.now()) / s.ms)) : stage.part; return s.from + (s.to - s.from) * x; };
+const label = text => { for (const e of $("get").children) e.textContent = text; };
+const slow = () => { clearTimeout(wait); wait = setTimeout(() => { if (busy) $("done").innerHTML = `<p class="small">This is taking longer than usual. If nothing changes, reload the page and try again.</p>`; }, 45000); };
+function step(name, part = 0) {
+  if (name !== stage.step) { stage = { step:name, part, since:performance.now() }; if (busy) { label(STEPS[name].say); $("say").textContent = STEPS[name].say; } } else stage.part = part;
+  if (busy) { $("done").innerHTML = ""; slow(); }
+}
+function move(before) {
+  tick = requestAnimationFrame(now => {
+    const goal = full ? 1 : (reached() - from) / (1 - from);
+    shown = STILL.matches ? goal : Math.max(shown, shown + (goal - shown) * (1 - Math.exp((before - now) / (full ? 90 : 300))));
+    $("get").style.setProperty("--p", shown.toFixed(4)); if (busy) move(now);
+  });
+}
+function rest(text) { busy = false; clearTimeout(wait); cancelAnimationFrame(tick); $("get").classList.remove("going"); $("get").removeAttribute("aria-disabled"); label(text); }
+const clear = () => { asked++; rest("Make my firmware"); $("done").innerHTML = ""; if (url) { URL.revokeObjectURL(url); url = null; } };
+const failed = why => { rest("Try again"); $("done").innerHTML = `<p class="small" style="margin-bottom:8px"><span class="much">No file was made.</span> ${esc(why)}</p>`; draw(); };
+function tools() {
+  if (worker) return worker;
+  stage = { step:"load", part:0, since:0 };
+  worker = new Worker("builder-worker.js", { type:"module" });
+  worker.onerror = () => { worker = null; if (busy) failed("The tools could not be loaded. Check your connection."); };
+  worker.onmessage = ({ data:m }) => m.step ? step(m.step, m.part) : answer(m);
+  return worker;
+}
+/* the tools come while the reader is still choosing, unless they asked their browser to save data */
+const early = () => { if (able && !navigator.connection?.saveData && !worker) tools().postMessage({ early:true }); };
+for (const e of ["pointerdown", "keydown", "scroll"]) addEventListener(e, early, { once:true, passive:true });
+$("limits").addEventListener("pointerenter", early, { once:true });
+$("get").onclick = () => {
+  if (busy) return;
+  clear(); const id = asked, want = limits(on).bars.map(l => l.used), w = tools();
+  if (stage.step === "make") stage.since = performance.now();
+  busy = true; full = false; shown = 0; from = reached(); label(STEPS[stage.step].say); $("say").textContent = STEPS[stage.step].say;
+  $("get").style.setProperty("--p", 0); $("get").classList.add("going"); $("get").setAttribute("aria-disabled", "true"); slow(); move(performance.now());
+  answer = m => {
+    if (m.id !== id || id !== asked) return;
+    if (m.error) return failed(m.error);
+    if (m.figures[0] !== want[0] || m.figures[1] !== want[1]) return failed("The file doesn't match the figures on this page. Reload the page; if it happens again, please report it.");
+    full = true;
+    setTimeout(() => {
+      if (id !== asked) return;
+      const here = document.activeElement === $("get");
+      url = URL.createObjectURL(new Blob([m.data], { type:"application/octet-stream" })); rest("Make my firmware"); draw();
+      $("done").innerHTML = `<p class="first"><a class="save" href="${url}" download="${esc(m.name)}">Save ${esc(m.name)}</a></p><div class="late"><p class="small">${KB(m.data.byteLength)}, made in your browser. <a href="/try">Try it in the emulator</a>, on your computer. This version hasn't run on a real AP30 yet. <b>Please don't put it on a player:</b> the guide for that, and for going back, comes first.</p><details class="small"><summary>Check the file</summary><p style="overflow-wrap:anywhere">SHA-256: ${m.sha256}</p><p>The same choice, made from the same source, always gives this file.</p></details><p class="small">Free software: <a href="/licences">licences and source</a>.</p></div>`;
+      if (here) document.querySelector(".save").focus({ preventScroll:true });
+      $("say").textContent = "Your firmware is ready to save.";
+    }, STILL.matches ? 0 : 420);
+  };
+  w.postMessage({ id, base:fw().base, without:parts().filter(p => !on.has(p.id)).map(p => p.id) });
+};
+const press = v => document.querySelector(`input[value="${v}"]`).click();
+begin({ change:"small", undo:"small", small:"small", watch:"watch" }[has] || "full");
+if (has === "idea") $("undo").innerHTML = `<p class="notice" style="display:block;max-width:none">That one is still an idea, so it can't be chosen here yet. Start from a firmware that exists, or <a href="/first">build it yourself</a>.</p>`;
+if (has === "change" || has === "undo") press("ap30-player-usb");
+if (has === "over") { press("ap30-player-library"); press("ap30-player-fonts"); }
+if (has === "undo") press("full");
+if (at === "open") open_(true); else if (at) $(at).scrollIntoView();
+</script>
+</body>
+</html>
