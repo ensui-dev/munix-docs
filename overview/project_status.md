@@ -40,7 +40,8 @@ These come before the player's first test release ("alpha"):
 * Bluetooth, and use as a USB sound card;
 * an updater that goes back to the old version by itself when a new one fails;
 * a way into the recovery mode from the computer, without holding buttons;
-* a build tool for choosing the parts you want;
+* a build tool for choosing the parts you want. [The builder](../milestones/builder.md) can already leave parts out of a firmware, on
+  the command line; adding parts is still missing, and a version in the browser is planned;
 * an install and recovery guide;
 * the device tests that are still open, and a two-hour test of the alpha itself in mixed use.
 

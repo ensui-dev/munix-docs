@@ -88,7 +88,7 @@ More: [Running MUNIX in the emulator](running_in_the_emulator.md).
 | `apps/` | the sample apps |
 | `sdk/` | the headers and start-up code for apps |
 | `products/`, `tests/images/` | the images you can build; the AP30 player's own screens are in `products/ap30-player/ui/` |
-| `builder/` | leaves parts out of a firmware and shows what each limit has left: [the builder](../milestones/builder.md) |
+| `builder/` | leaves parts out of a firmware, shows what each limit has left, and can join ready-made parts without a compiler: [the builder](../milestones/builder.md) |
 | `tools/` | generator, image builder, theme and font tools |
 | `docs/` | the milestone and test pages, shown here under [Milestones](../milestones/README.md) |
 
