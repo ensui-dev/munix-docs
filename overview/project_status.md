@@ -1,6 +1,6 @@
 # Where MUNIX stands
 
-In plain words, for AP30 owners who found this site. State of 27 December 2026.
+In plain words, for AP30 owners who found this site. State of 28 December 2026.
 
 **The AP30 player built with MUNIX is not ready to install.** There is no download, no installer and no release. MUNIX is the
 kernel project underneath; the player is a firmware made with it and will get its own name. Both are written from scratch, and
@@ -22,8 +22,9 @@ On one AP30, in daily use since 26 December 2026:
 
 These come before the player's first test release ("alpha"):
 
-* the music library: artists, albums, search and playlists. Its screens, without search, are written and tested with made-up data, but
-  nothing reads the music for them yet, so the player shows "soon" there;
+* the music library: artists, albums, search and playlists. Its screens, without search, and the part that sorts the music
+  for them are written and have run in the emulator with up to 20,000 songs. It is still switched off, so the player shows "soon"
+  there: it has to write to the internal storage, and that is tried on a player first. Search and playlists are still missing;
 * favourites: in the newest source you can mark the playing track in the track menu, and it stays marked after a restart. This has
   run in the emulator only, not on a player yet, and the list of your favourites is still missing;
 * copying music over USB (today the card goes into a card reader);
