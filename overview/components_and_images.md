@@ -67,6 +67,10 @@ default = 1
 
 [[irq]]
 line = 36
+
+[about]
+title = "Keys and wheel"
+text = "Reads the keys and the volume wheel."
 ```
 
 | Key | Meaning |
@@ -78,6 +82,7 @@ line = 36
 | `uses` | roles from the board file. Only one component may use a role |
 | `[options.x]` | a setting with a type and a default. An image can change it |
 | `[[irq]]`, `[[pin]]`, `[[dma]]`, `[[buffer]]` | the interrupt lines, pins, DMA channels and fixed memory the part takes for itself |
+| `[about]` | optional: a title and one or two plain sentences for people who choose parts. Nothing of it goes into the image |
 
 The code never says "pin 5 of port 2". It uses the role, and `boards/ap30/board.toml` says which pin that is. A second
 board then needs a new board file and not new code.
