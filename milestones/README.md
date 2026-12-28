@@ -39,6 +39,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | Page | Title |
 |---|---|
 | [m10b](m10b.md) | M10b: apps from the microSD, with music playing |
+| [t29](t29.md) | T29: apps from the card |
 | [m10a](m10a.md) | M10a: user tasks (M10 part 1; architecture § 4.6, § 5.3-5.5) |
 | [m11a](m11a.md) | M11a: corruption detected and recovered |
 | [m11b](m11b.md) | M11b: the interpreted tier (a WebAssembly VM) |

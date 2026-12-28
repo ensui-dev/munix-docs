@@ -23,7 +23,7 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 GROUPS = [
     ("Build and project", "building new-firmware builder releases owners bugs ui_backlog design_review device_queue"),
     ("The player", "ap30-player t23 t19 t18 t17 t21 t16"),
-    ("Apps and services", "m10b m10a m11a m11b t26"),
+    ("Apps and services", "m10b t29 m10a m11a m11b t26"),
     ("Kernel and core B", "t0 m2 m3 m3b"),
     ("Audio", "m7a m7b m7c m7d m8a m8b m9 m12a t24"),
     ("Storage, settings and USB", "m6a m6b t11 t25 t28 m12b m13a"),
