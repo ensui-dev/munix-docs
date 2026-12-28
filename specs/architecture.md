@@ -973,6 +973,10 @@ Realtek chip). The base doesn't know whether sound arrives. Charging is off as i
 
 To measure: the time from `SYSI_OPEN` to the first frame. Over 0.3 s the UI app draws a waiting text before it ends.
 
+**Built for apps from the card (2026-12-28, services.md § 12.1), and usable here:** rules 1 (not counted), 3 and 4, and the
+answer to "how did it end". It has only run in the emulator. The change itself takes about 4 ms in ap30emu for a small app; the
+UI app's own size decides the rest.
+
 ## 7. The audio engine (gapless)
 
 ### 7.1 Pipeline [P]

@@ -40,6 +40,7 @@ What MUNIX looks for:
 | any folder with music | the player |
 | `MUNIX/THEMES` | the player up to munix `87ae156`: [theme files](making_a_theme.md). Today's player can't use them |
 | `APPS` | the launchers M10b, M11a and M11b: [apps](first_app.md). The player does not start apps from the card yet |
+| `MUNIX/APPS` | the test image [T29](../milestones/t29.md), whose home screen opens apps |
 
 Two images to know:
 

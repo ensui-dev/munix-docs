@@ -232,7 +232,7 @@ section says nothing, the tables above hold. Host tests: `test_ui_look_host.py`.
 | Sheet | Flat, on cells of 8 px. A band of 24 px at the top and one at the foot, in the light shade; eight rows of 24 px between them, the last for the playing song. Areas may run under the glass's round corners, text and signs never: text starts 16 px from the straight side |
 | Head | Where you are, in capitals; at the right the volume and the battery |
 | Foot | What the keys do now, in the order they have under the glass: left pill, D-pad, right pill, B, A. A key without a use here is not named |
-| Selection | The row with its shades turned round. No icons in rows; the triangle means "playing" and nothing else |
+| Selection | The row with its shades turned round. No icons in rows, but in lists of songs and folders two small signs before the name: the triangle, which means "playing" and nothing else, and a small folder for a row that holds more |
 | Song | The cover in the four shades, each picture spread over all of them; the title, artist and album; the time in segment digits, the dark segments showing; 37 whole progress cells; the format line |
 | Format line | "FLAC 96 / 24": the format, kHz, and the depth for lossless formats only. No "HR" flag: the figures say it |
 | Volume | A sheet from the bottom edge, 48 px high, in the bands' shade, only while it changes. It covers the last row and the foot |

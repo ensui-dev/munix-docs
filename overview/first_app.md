@@ -4,8 +4,9 @@ An app is a small C program in a `.mapp` file. MUNIX loads it from the `APPS` fo
 of the screen and the keys, and keeps it away from the rest of the system. In this tutorial you write a counter, build
 it, and run it in the emulator.
 
-> **Where apps run today:** the launcher is part of the test images M10b, M11a and M11b. The
-> [player image](../milestones/ap30-player.md) does not start apps from the card yet. The app interface has version 1.3
+> **Where apps run today:** the launcher is part of the test images M10b, M11a and M11b. A newer test image,
+> [T29](../milestones/t29.md), has a home screen that opens apps from the folder `MUNIX/APPS` and comes back when they end; so far it has only run in
+> the emulator. The [player image](../milestones/ap30-player.md) does not start apps from the card yet. The app interface has version 1.3
 > and can still change until [kernel v1](../milestones/releases.md).
 
 You need the tools and the source from [Getting started](getting_started.md). Run every command in the `munix` folder.

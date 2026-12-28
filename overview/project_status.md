@@ -22,6 +22,9 @@ On one AP30, in daily use since 26 December 2026:
 colourings, blue and pale, instead of the themes it had before. The last line of each screen names the keys that do something
 there. Theme files don't work with this look, and Left no longer goes back in lists; the Back key does.
 
+**Also new, and also only run in the emulator:** a home screen can open apps that lie as files on the card, and comes back when they
+end. Only a test image, [T29](../milestones/t29.md), does this so far; the player doesn't yet.
+
 ## What is missing
 
 These come before the player's first test release ("alpha"):

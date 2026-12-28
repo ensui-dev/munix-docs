@@ -387,6 +387,15 @@ the same times to 10 ms.
 For `inflash`: settings changed, switched off and on, with the same data written to the storage chip; the USB drive; the card
 silent and pulled as above.
 
+**Apps from the card** (2026-12-28) [built, emulator; only in the test image
+[T29](../milestones/t29.md); not on the device yet, and the player doesn't use it]. `services/appfiles` lists the
+`.mapp` files in `MUNIX/APPS` on both volumes, each with the reason when it can't run, and reads one. `apprun_start_from`
+starts it: hashed every time, because nothing vouches for a file, and refused when it asks for more than the firmware allows (T29: the
+screen and the keys). `services/appsrv/apps` serves the home app (`munix/svc_apps.h`: list, open, how the last one ended) on the browser's
+task, without RAM of its own for the list, and tells the base what comes next when an app ends. The home app's end after an accepted
+open counts for nothing in the 3-ends rule; one that doesn't leave is ended after 2 s. A key held during the change gives nothing
+until it is pressed again. Measured in ap30emu: 4.4 ms from the key to the running app, 3.7 ms back.
+
 ## 13. Order of work
 1. **SDK headers.** `svc_player.h`, `svc_browser.h`, `svc_settings.h`, `svc_system.h`, plus ABI 1.3 additions to
    `app.h` / `mapp.h` / `sysno.h`.
