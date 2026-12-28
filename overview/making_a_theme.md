@@ -1,6 +1,6 @@
 # Making a theme
 
-A theme file changes the colours of the MUNIX player, and can add small one-colour drawings. It is a file on the card:
+A theme file changes the colours of the AP30 player, and can add small one-colour drawings. It is a file on the card:
 you do not build the firmware for it, and you need only Python 3.11 or newer and the
 [munix source](https://github.com/ensui-dev/munix). This page makes one from start to finish.
 
