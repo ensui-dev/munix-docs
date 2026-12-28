@@ -26,7 +26,8 @@ These come before the player's first test release ("alpha"):
   for them are written and have run in the emulator with up to 20,000 songs. It is still switched off, so the player shows "soon"
   there: it has to write to the internal storage, and that is tried on a player first. Search and playlists are still missing;
 * favourites: in the newest source you can mark the playing track in the track menu, and it stays marked after a restart. This has
-  run in the emulator only, not on a player yet, and the list of your favourites is still missing;
+  run in the emulator only, not on a player yet. The list of your favourites is written too and is switched on together with the
+  library;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
 * Bluetooth, and use as a USB sound card;
