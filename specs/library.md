@@ -8,6 +8,8 @@ the player's source and the service behind the library's other requests aren't w
 on the device before the next). It builds on the file service (D-037, [storage.md](storage.md), The file service).
 Every size and time marked [est] is an estimate and has to be measured.
 
+For now the index is kept on the internal storage (see [Releases](../milestones/releases.md), A-9).
+
 ## What it must do
 | Need | Source |
 |---|---|

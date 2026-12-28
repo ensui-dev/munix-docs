@@ -2,8 +2,9 @@
 
 In plain words, for AP30 owners who found this site. State of 27 December 2026.
 
-**MUNIX is not ready to install.** There is no download, no installer and no release. It is a new firmware for the AP30, written
-from scratch, and its music player already works on the developer's own player. It still lacks things
+**The AP30 player built with MUNIX is not ready to install.** There is no download, no installer and no release. MUNIX is the
+kernel project underneath; the player is a firmware made with it and will get its own name. Both are written from scratch, and
+the player already works on the developer's own AP30. It still lacks things
 that most people need every day, and a mistake while installing it can leave a player that does not start.
 
 ## What works today
@@ -19,7 +20,7 @@ On one AP30, in daily use since 26 December 2026:
 
 ## What is missing
 
-These come before the first test release ("alpha"):
+These come before the player's first test release ("alpha"):
 
 * the music library: artists, albums, search and playlists. Its screens, without search, are written and tested with made-up data, but
   nothing reads the music for them yet, so the player shows "soon" there;
@@ -38,7 +39,7 @@ The exact list, with the state of every point: [Releases](../milestones/releases
 
 ## Who gets the first versions
 
-The alpha is for the developer and a few people who know the recovery path. The beta after it is for more testers. A version for
+The player's alpha is for the developer and a few people who know the recovery path. The beta after it is for more testers. A version for
 everyone comes only when it has been used for longer, and when updates have proved that they can fail without harm.
 
 ## What can I do now?

@@ -1,7 +1,8 @@
 # MUNIX documentation
 
-MUNIX is a free, modular nanokernel and firmware for the Rockchip **RKNanoD** (dual Cortex-M3, 1 MiB SRAM). Its
-first board is the **Hidizs AP30** music player. This site documents how MUNIX is designed, the specifications it is
+MUNIX is a free, modular nanokernel for the Rockchip **RKNanoD** (dual Cortex-M3, 1 MiB SRAM), with an SDK and a builder
+for making your own firmware. The AP30 player, a music player firmware, is built with it. MUNIX's first board is the
+**Hidizs AP30** music player. This site documents how MUNIX is designed, the specifications it is
 written from, and how each milestone was tested on a real device.
 
 * **Code:** [ensui-dev/munix](https://github.com/ensui-dev/munix) (GPL-2.0-only with the MUNIX module and application

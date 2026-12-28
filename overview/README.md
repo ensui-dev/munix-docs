@@ -1,7 +1,8 @@
 # Overview
 
 ## What MUNIX is
-A firmware for RKNanoD-based music players, written from scratch and released as free software:
+A kernel, an SDK, services and modules, and a builder that makes a firmware out of them, for RKNanoD-based devices.
+Written from scratch and released as free software:
 * an **own nanokernel** with microkernel-style interfaces: tasks with fixed priorities, IPC with priority
   inheritance, tickless timers, a watchdog check-in;
 * a **dual-core design**: core A runs the kernel, the system services and apps; core B runs a small audio executive
@@ -11,8 +12,12 @@ A firmware for RKNanoD-based music players, written from scratch and released as
 * a strict **split between the SoC layer and board support**, so other RKNanoD boards can follow the AP30 (the
   Snowsky Echo Mini is the next candidate).
 
-The goals: a gapless music player that is pleasant to use every day, third-party apps and games loaded from the
-microSD card, and an update path that can never brick the device.
+The goal of MUNIX: anyone can build a firmware of their own from its parts.
+
+The **AP30 player** is a firmware built with it, a separate project with goals and version numbers of its own; it will get
+its own name. It is to be a gapless music player that is pleasant to use every day, with third-party apps and games loaded
+from the microSD card, and an update path that keeps a way back. The goals of both are in
+[Releases](../milestones/releases.md).
 
 ## Design in one page
 The full design is in [the architecture specification](../specs/architecture.md); the short version:
