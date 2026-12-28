@@ -87,6 +87,7 @@ More: [Running MUNIX in the emulator](running_in_the_emulator.md).
 | `ui/`, `apps/` | the interface toolkit and themes; the player's interface and the sample apps |
 | `sdk/` | the headers and start-up code for apps |
 | `products/`, `tests/images/` | the images you can build |
+| `builder/` | leaves parts out of a firmware and shows what each limit has left: [the builder](../milestones/builder.md) |
 | `tools/` | generator, image builder, theme and font tools |
 | `docs/` | the milestone and test pages, shown here under [Milestones](../milestones/README.md) |
 
