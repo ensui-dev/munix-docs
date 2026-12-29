@@ -1,4 +1,4 @@
 parts.zip: MUNIX's compiled parts, made with builder/munix-builder.py pack
 source https://github.com/ensui-dev/munix
-commit d7bcc033c907d00a979325860d21f3280d248b38
-sha256 bde5f367c5207f9205600d8b908244fcdc2937a93f65e81fa4661882082fd31f
+commit 1ff01697e9ef320c7c0991f34471dceaab3b2162
+sha256 49600d929f2dfe60563e43b2a97379d46bb4d83657a22bdaa5d39f84a7fa60f4
