@@ -26,7 +26,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 
 | Page | Title |
 |---|---|
-| [ap30-player](ap30-player.md) | The AP30 player (preset, phases 1 and 2) |
+| [ap30-player](ap30-player.md) | namix, the AP30 player (preset, phases 1 and 2) |
 | [t23](t23.md) | T23: the UI as an app |
 | [t19](t19.md) | T19: the UI shell on the device |
 | [t18](t18.md) | T18: the UI screens on the device |

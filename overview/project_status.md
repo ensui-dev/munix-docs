@@ -2,10 +2,10 @@
 
 In plain words, for AP30 owners who found this site. State of 28 December 2026.
 
-**The AP30 player built with MUNIX is not ready to install.** You can make a firmware file of it [in your browser](https://munix.ensui.dev/builder)
+**namix, the AP30 player built with MUNIX, is not ready to install.** You can make a firmware file of it [in your browser](https://munix.ensui.dev/builder)
 and [try it in an emulator](https://munix.ensui.dev/try) on your computer. Please don't put that file on a player yet: there is no
 release, no installer and no guide for it, and the file can contain changes that have never run on a real AP30. MUNIX is the
-kernel project underneath; the player is a firmware made with it and will get its own name. Both are written from scratch, and
+kernel project underneath; namix is the player made with it, and its firmware is called namixOS. Both are written from scratch, and
 the player already works on the developer's own AP30. It still lacks things
 that most people need every day, and a mistake while installing it can leave a player that does not start.
 

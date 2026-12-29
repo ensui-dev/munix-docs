@@ -1,9 +1,12 @@
-# The AP30 player (preset, phases 1 and 2)
+# namix, the AP30 player (preset, phases 1 and 2)
 
 > Copied from the munix repository, [`docs/ap30-player.md`](https://github.com/ensui-dev/munix/blob/main/docs/ap30-player.md) (GPL-2.0-only); edit it there.
 
-The "AP30 player" preset (specs architecture.md § 6.6, order of work step 4; D-031 to D-033) is the first product
-that is not a test image: `products/ap30-player`. It is the integrated alpha image (gate A-2) under construction,
+**namix** is the name of the music player for the AP30 that is built with MUNIX; **namixOS** is its firmware (D-046). In this
+repository it is the preset `products/ap30-player`, and most pages call it "the AP30 player".
+
+This preset (specs architecture.md § 6.6, order of work step 4; D-031 to D-033) is the first product
+that is not a test image. It is the integrated alpha image (gate A-2) under construction,
 grown from T23 (the UI as an app), which stays the test of the app path.
 
 ## What it has (phase 1)
@@ -320,6 +323,20 @@ borrower that wrote noise into it: 40 times off and on, switching off, and the U
 Pictures and sound were the same as before; the light comes on up to 20 ms later, as it waits for the first new picture
 (100 ms at most).
 
+**The interface borrows memory instead of keeping it (2026-12-29; ap30emu, not on the device yet):** what the UI app doesn't declare is a
+pool behind it (`services/appmem`, app ABI 1.4), 30 KiB today. It takes 27 of them at most: 12 while a cover is decoded, 7 for
+the song page's packed cover, 8 for letters from a font file. The first goes back at once; the other two are caches, given
+back when somebody asks for memory and nothing on the screen needs them. Nobody asks yet. The build stops when the app
+leaves less than those 27 (`arena_pool` in `image.toml`).
+
+**No wrong picture between two songs (2026-12-29; ap30emu, not on the device yet):** a song chosen in a list opened the page of the
+song before it for a moment; the page has the chosen title at once now, and the cover and the rest as soon as they are there. With
+the library's files switched on, the page after a start first gave the song's place in its folder and then its place in the list
+it was played from; the player says that the place is about to change (`pl_status.place_soon`, 3 s at most), and the page leaves
+it out until then. While the folders are looked through, the library counts the songs found, so that the screen shows something
+is happening. Next and Previous pressed before the list is there wait for it, and what is stored for the next start is
+always of one song (M-097, M-098).
+
 **The first play (same day):** the title used to appear 0.9 s after Play from a 200-track folder: the player task
 waits 500 ms after the DAC's first output-on (as stock, design review A7) and named a track only once its audio
 played. It now names the coming track at once: the title 0.15 s after Play. Fixed the same day (found by review): in that window a skip, seek or resume reported frame 0, not its target, so a second seek or a Previous would have started from 0 and the resume point could have been saved as 0; it now reports the target (after a reset the now-bar shows the resume time at once). A noise track showed that nothing of
@@ -351,7 +368,7 @@ version 1), redrawn each second while it is open. The image header carries the p
 ## Build
 `SOURCE_DATE_EPOCH=1795564800 make PRODUCT=products/ap30-player/image.toml` gives `build/ap30-player/AP30PLAY.IMG`.
 
-Image sha256 bdb2aa115a5046b4c421faac994984c346dbd5397228e7117b91df99a3dff096.
+Image sha256 83e89615f862633392b62a48409516e65f1cd24b99770b4cd0ca6c9151987121.
 
 ## Runs
 2026-12-27, an earlier build with the kept settings (sha256 8f3002c9...), the same owner and card: theme, key actions and
@@ -384,7 +401,7 @@ skipped files and 0 read errors (About).
 2026-12-27, the image of munix de5b026 (sha256 ced58204...), further use: the card pulled during playback pauses, and
 the song goes on at the same time once it is back.
 
-2026-12-26, the image of munix de5b026 (sha256 ced58204...), used by its owner with a card of 134 and more tracks:
+2026-12-26, the image of munix de5b026 (sha256 ced58204...), used by its owner with their own card:
 * **As expected:** the battery level after a start on USB power (M-033); the wheel before the first track (M-034); the
   time after a pause (M-035); Function to Now playing and back; About's values while scrolled (M-036, by the user's
   impression); track 128 into 129 without a gap, as far as heard.
