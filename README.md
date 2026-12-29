@@ -61,7 +61,7 @@ specs/
   display_input.md     VOP, panel, backlight, keys, volume wheel
   storage.md           SD/MMC hosts, internal SD NAND and microSD, partitions, FAT32 / exFAT
   audio.md             audio clocks, I2S, DMA ring, CS43198 DAC, internal ACODEC
-  library.md           the planned music library, favourites and playlists (a design)
+  library.md           the music library, favourites, playlists and search (built, switched off)
   opus_celt.md         Opus CELT decoding: what RFC 6716's prose leaves open
   services.md          service interfaces for apps, the UI as an app, DSP modules on core B
   ui.md                the UI design system: tokens, themes, components, screens, partial redraws

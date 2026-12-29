@@ -1,14 +1,14 @@
 # Music library, favourites and playlists (MUNIX)
 
-**Status, 2026-12-28: a design agreed with the base and the UI on 2026-12-27; its first version is built and switched off.**
-On MUNIX's main branch: the index, the service behind the library's screens, the player's source for its lists, the screens,
-the favourites' store, their list, and Favourite in the track menu for the playing song. Tried in ap30emu with up to 20,000 songs and with
-power cuts; there are no measurements from a device yet. It stays off until writing to a volume has been tried on one ([T30](../milestones/t30.md): its first run on a player stopped before the first write). Playlists
-(`.m3u` and `.m3u8`, read only) and the search are in the source since then, tried in ap30emu; the search has no screen yet. This page is the design; the code may differ from it in places. Decisions: D-040 (part of the alpha), D-017 (each kind of write passes
-on the device before the next). It builds on the file service (D-037, [storage.md](storage.md), The file service).
-Every size and time marked [est] is an estimate and has to be measured.
+**Status, 2026-12-29: built and on MUNIX's main branch, switched off in the player's image.** Artists, albums, genres, all songs,
+favourites, playlists from the card and the search work in ap30emu; the search has no screen yet. The host tests go to 100,000
+songs. **There are no measurements from a device yet.** It writes files, to the card or to the internal volume, and each kind of
+write passes a device test of its own first (D-017); until then both are off in the player's image, and the library with them. Not built yet:
+an index of the internal volume's own music. Decisions: D-040 (part of the alpha). It builds on the file service (D-037,
+[storage.md](storage.md), The file service).
 
-For now the index is kept on the internal storage (see [Releases](../milestones/releases.md), A-9).
+[host] is counted by the host tests, [emu] measured in ap30emu with the write times of one player's internal flash (M12b),
+[est] an estimate. None of them replaces a measurement on the device.
 
 ## What it must do
 | Need | Source |
@@ -23,76 +23,133 @@ For now the index is kept on the internal storage (see [Releases](../milestones/
 
 ## Overview
 ```
- card or internal volume          library task (low priority)              who asks
+      microSD                    library task (low priority)              who asks
  +------------------+   walk    +----------------------------+  rows   +--------------+
  | folders, files   |---------->| 1 walk  2 tags of new files|-------->| UI: lists    |
  +------------------+           | 3 sort  4 write other copy |  next   | player: next |
  | .munix/ index    |<--------->|                            |-------->|        track |
- +------------------+           +-------------+--------------+         +--------------+
-                                              | favourites
-                                +-------------v--------------+
-                                | MUNIX area, internal flash |
-                                +----------------------------+
+ +------------------+           +------^--------------^------+         +--------------+
+                                       :              |
+                       +---------------v---+   +------v------------+
+                       | internal volume:  |   | MUNIX area,       |
+                       | .munix/ index, if |   | internal flash:   |
+                       | the card can't be |   | favourites        |
+                       | written to        |   |                   |
+                       +-------------------+   +-------------------+
 ```
-* The **card's index** is a file in `.munix/` on that card: each card brings its own.
-* The **internal volume's index** is in the MUNIX area: 256 sectors for two copies, and 128 for sorting (area sectors
-  416-799).
+* **The index belongs on the card:** it then goes along to another player or another MUNIX firmware.
+  The internal volume is the fallback when the index can't be made or written on the card: write-protected, full, no gap
+  large enough, or not ejected and not found safe.
+* **A card that has an index on the internal volume already** stays with it until "Read card again". An index on the
+  internal volume is deleted once the card's own was found good at a later start and the internal volume may be written to. Tried by host tests and in ap30emu, with
+  power cuts, the card pulled out and cards swapped.
+* On the internal volume the file is named after the card's serial number and size, so several cards keep theirs side by side.
 * **Favourites** are in the MUNIX area (288 sectors), for all cards together.
-* **Card and internal volume stay two libraries:** every request names a volume, and the UI offers the choice as
-  Folders does. A merged one would need its own orders, written again whenever either side changes; the internal
-  volume holds a few hundred songs at most, so the first version leaves it out. Favourites are one list across both.
+* **Not yet:** the internal volume's own music. The favourites are one list across both.
 * The index is a cache: losing it costs a new build, never data. Favourites are the user's data: they get the
   stronger rules.
 
 ## The index
 ### Storage
-* One file, created once at its full size, contiguous, afterwards only overwritten in place. The FAT or bitmap and the
+* One file a card, created once at its full size, contiguous, afterwards only overwritten in place. The FAT or bitmap and the
   directory are written that one time, so a power cut during an update can't damage them.
 * **Its place is never remembered across a gap.** A computer can delete, move or defragment the file, and cards are
   swapped; writing to old sectors would then destroy music. After every mount, card change and release by a computer
   the file is looked up by name, and its size and its being in one piece are checked. The write handle dies with the
   volume's change counter. A file of the wrong size or in pieces is not written to: it is deleted and created again.
-* **Create** makes `.munix/` too if it is missing. Its answers are cases of their own: done, no room, room but not in one
-  piece (an old, full card), no free entry in the folder, not writable, not ejected (below), I/O error, volume gone.
+* **Create** makes `.munix/` too (the hidden folder, D-048) if it is missing. Its answers are cases of their own: done, no room, room but not in one
+  piece, no free entry in the folder, not writable, not ejected (below), I/O error, volume gone.
   The new file's sectors hold whatever was there before, so only magic and CRC count.
-* **A card pulled out of a computer without ejecting it** is marked by the computer. Its free space can't be trusted
-  then, so a new file could land on someone's music: nothing is created until the user has ejected or repaired it on a
-  computer. Folders and playback work, and an index that is there already can be read.
+* **What a power cut costs while the file is created or enlarged** (host-tested). The new file is made
+  as `.munix/NEW.TMP` in steps and renamed when it is complete; an old one is renamed
+  to that name and then deleted in steps. At every moment an entry names all clusters but one step's, and the
+  next start that creates a file takes `NEW.TMP` away first. So a cut leaves at most this much space marked used that no
+  file has; other files aren't touched:
+  * FAT32: 128 clusters, **64 KiB on the player's internal volume** (512-byte clusters), 512 KiB on a card with clusters of 4 KiB;
+  * exFAT: 1 MiB, or one cluster if that is more.
+
+  It adds up, and the pieces lie scattered. In a simulation on a volume the size of the internal one, about 140 cuts, each
+  while the file was being created, used up 5 MB, and then no gap of 8 MiB was left ("room but not in one piece"). A
+  repair on a computer gives the space back. If the file's chain isn't as its entry says, nothing is freed: the
+  library asks for that repair. Not covered: a disk that writes a sector by half can leave a mix of the two names.
+* **A volume that a computer didn't eject** is marked by the computer, and its free space can't be trusted then: a new
+  file could land on someone's music. So it is looked at first. It is written to only if every cluster in use is marked used
+  and nothing else shares the library's own; otherwise nothing is created until the user has ejected or repaired it on a
+  computer (also refused: a marked disk error, or folders more than 24 deep). For a card, the index then goes to the
+  internal volume; if that can't take it either, the library says what is needed. The mark stays, and nothing is repaired. Folders and playback work either way, and an index that is there already can be read.
 * It holds two copies and a scratch part for sorting. The copy with the highest valid sequence number counts. An
   update writes the other copy and its header last, after everything else was read back.
 * After a cut each sector may be old, new, mixed or unreadable. Each block of 8 sectors has a CRC in the copy's block
   table, and the header has a CRC over itself and that table. A copy with a wrong header is not used. A block that
   fails later makes the copy invalid and starts a build.
+* **A write is at most 8 sectors**, the most the flash driver takes in one command by default (option
+  `soc-rknanod-mshc.write_max`; the player doesn't build with less). The sort and the finished lists use
+  that size, other parts are written a sector at a time.
+* **A format number** (`IX_VERSION`, 5 now, since playlists came in) is in the header. A copy of another version isn't read; the index is
+  built anew.
 
-Size at 20,000 tracks [est]:
-| Part of one copy | Per item | Size |
-|---|---|---|
-| Track records | 32 bytes | 640 KB |
-| Texts (title, and artist / album / genre once each), up to 63 bytes, cut at a character | about 40 bytes a track | 800 KB |
-| Orders: artist, album, genre | 2 bytes a track each | 120 KB |
-| Folders (parent, name, signature) | about 64 bytes | 130 KB at 2,000 folders |
-| Artist, album and genre tables | 16 bytes | 100 KB |
-| **One copy** | | **about 1.8 MB** |
-| **File: two copies and 0.4 MB scratch** | | **4 MiB** |
+**Size.** The file is at least 8 MiB and grows in steps of 1 MiB with the number of songs (an eighth more than there are
+now), up to 40 times that. Two copies take four fifths of it, the scratch space for sorting the rest.
+| 20,000 songs in 2,268 folders, no playlists [host] | One copy |
+|---|---|
+| a folder an album | 1.97 MB |
+| one folder in random order | 2.90 MB |
 
-**Tracks are numbered in title order**, and their titles are stored in that order. So a page of All songs is one run of
-records and one run of texts, and needs no order table. Artists, albums and genres are numbered in name order likewise.
+The smallest file holds 12,000 songs [host: with 3,798 artists and 7,569 albums]. If there isn't enough room for
+the wanted size, a smaller file is made, and songs past its capacity stay reachable through Folders; the library says how
+many it left out.
 
-Track numbers are 16 bits, so the format goes to 65,535 tracks with a larger file. Songs past the file's capacity stay
-reachable through Folders, and the library says how many it left out.
+| Part of a copy | An entry |
+|---|---|
+| folders | 32 bytes: identity, signature, name hash, place, parent, first song |
+| songs | 32 bytes, below |
+| texts: titles, and names once each | up to 63 bytes, cut at a character |
+| artists, albums, genres | 32 bytes: identity, text, first row, link; numbered in name order, then "unknown" |
+| orders by title, artist, album, genre | 4 bytes a song each |
+| artists with songs of their own; an artist's and a genre's albums | 2 and 8 bytes |
+| letter tables | 38 entries for each of four lists |
+| songs by file name's hash | 8 bytes a song; finds a favourite or the playing song |
+| playlists, and their songs | 128 bytes a list, 4 bytes a song in it |
+
+**Songs are numbered in the order the walk finds them**, folder by folder, and their titles are stored in that order.
+Every list, All songs too, is an order table of song numbers.
+* **The price:** a page of 12 rows is up to about 66 single-sector reads instead of two runs [host, 20,000 songs; artists 17, albums 51]. Music
+  mostly lies in a folder an album, so in the lists of artists and albums neighbours usually share their sectors.
+* **The gain:** records and texts are written once, front to back, while the tags are read. Numbering by title would
+  have put 1.4 MB in order through a small buffer at every update that changes one title.
+
+**Names of artists, albums and genres** are stored once each, but which names are the same is only known after
+everything was read, and there is no RAM for a table of 2,000 names.
+* While the tags are read, each kind has a small table in RAM of the names met last (by the 64-bit hash of the folded name). A
+  name in it is used again; any other gets a new **name entry** and its text is written, even if it occurred long before.
+* Afterwards the entries are sorted by name. Entries of the same name get the same **final number**, its place in the
+  alphabet. So a name stored twice costs only its bytes.
+* The orders by artist, album and genre are then sorts of numbers alone, in the 16 bytes of a sort key: the final numbers, year,
+  disc and track, and the first letters of the file's name for songs without a number. Only names and titles are
+  compared as text.
+
+Songs have numbers up to 4,194,303; folders and each kind of name have 16 bits.
 
 ### Track record (32 bytes)
 | Bytes | Field |
 |---|---|
 | 4 | name hash (`pg_name_hash`, the same identity as the browser, player and resume point) |
 | 4 | file size |
-| 4 | modification time as the file system stores it |
-| 4 | first cluster (a hint, checked against the name before use) |
+| 4 | modification time as the file system stores it, compared for equality only; its seconds (5 bits) are replaced by the **sound**: sampling rate and channels |
+| 4 | first cluster (30 bits; a hint, checked against the name before use), 2 bits of the title's place |
 | 2 + 2 + 2 + 2 | folder, artist, album, genre number |
-| 3 | title's place in the texts, in units of 4 bytes (20 bits), and the file's format (4 bits) |
-| 1 | year - 1900 (0: unknown) |
-| 2 | disc (5 bits), track (10 bits), and whether the file lies in one piece as exFAT marks it (1 bit): such a file has no chain in the FAT |
-| 2 | length in seconds (0: unknown), from `tags_format()` |
+| 4 | title's place in the texts, in units of 4 bytes (22 bits with the two above), the file's format (4 bits), year - 1900 (8 bits, 0: unknown) |
+| 2 | track (10 bits), disc (5 bits), and whether the file lies in one piece as exFAT marks it (1 bit): such a file has no chain in the FAT |
+| 2 | length in seconds (0: unknown) |
+
+### Songs that can't be played
+The library lists **every** music file it knows by its name's ending, also AAC, OGG Vorbis, WMA, APE and AIFF, which the
+player has no decoder for today, and files with a sampling rate or a number of channels that it can't play.
+* The index stores only facts: the format and the sound. **Whether a song can be played is worked out when its row is
+  read**, by the decoders of the firmware that runs. So a firmware with one decoder more or less needs no new index.
+* A row says so with a flag and the reason: no decoder, or a rate or channels that can't be played. A title made of the
+  file's name keeps its extension for these formats.
+* A list that plays goes past them: 3,000 in a row take 0.2 s [emu]. `LIB_PLAY` from such a row is refused.
 
 ### Identities
 Numbers change with every new copy, so nothing outside the library keeps them. An identity is 64 bits:
@@ -109,60 +166,73 @@ once (about 640 KB at 20,000 songs, 0.1 s [est]); that happens only after a new 
 1. When a volume appears, its index is opened by the volume's serial number and size. If it is valid, the library can
    be used at once.
 2. A walk through all folders then runs in the background. It reads directories only, no files. Each folder gets a
-   signature over its entries (name hash, size, time).
+   signature over its entries (names, sizes, times and places).
 3. All signatures equal: done, **nothing is written**. This is the normal start, also after a power cut.
-4. Otherwise only files whose name, size or time differ have their tags read. The rest is copied from the old copy.
+4. Otherwise only files whose name, size or time differ have their tags read. The rest is taken from the old copy.
    Then the orders are sorted and the other copy is written.
+5. **A build that was cut off goes on:** every 256 songs, and between the later steps, its state is saved in the scratch
+   space. If the folders are still the same, the next start continues there, also after a power cut.
+   What was saved counts only for the index version that wrote it.
+
+**One new song costs a new sort of everything.** With 4,009 songs that takes about 12 s in the background [emu], and the
+old lists stay usable. Merging only the changed songs into the old orders was considered and left out: 1 to 2 KB of
+code [est] for a few seconds that nobody waits for. To be looked at again if the device is much slower.
 
 **While a computer has the volume** (USB), the library lets go of it, as the browser and the player do. On release it
 starts again at step 1.
 
-A tag edited with both the size and the time left unchanged is not noticed; a manual "Update library" reads
-everything again.
+The time is compared without its seconds. A tag edited with the size and the minute left unchanged is not
+noticed; a manual "Update library" reads everything again.
 
 ### Time
-| Step | 5,000 songs [est] | Basis |
-|---|---|---|
-| Index valid: first list on screen | under 0.2 s after the card is ready | a header and one page |
-| Walk | 1 to 3 s | about 2,000 directory sectors, 8 at a time, plus one seek a folder |
-| Tags, first build | 25 to 50 s | 5 to 10 ms a file; large covers are skipped unread |
-| Sort and write | 5 to 10 s | about 0.5 MB written |
-| **First build in all** | **about 30 to 65 s, longer while music plays** | |
+4,009 songs, first build, with small invented files [emu]:
+| | Until the lists are there |
+|---|---|
+| nothing playing | 21 s |
+| FLAC 44.1 kHz / 16 bit playing from the card | under 90 s, no gaps |
 
-Target: 60 s for a first build of 5,000 songs with nothing playing. The first device run decides whether it holds.
+Real files take longer to read: covers are skipped unread, but each file costs its own seeks. **Target: 60 s for a first
+build of 5,000 songs with nothing playing.** Measurements on a device decide whether it holds.
+
+| Songs [host] | Reads | Writes | Sectors written |
+|---|---|---|---|
+| 5,000 | 11,258 | 1,798 | 4,017 |
+| 20,000 | 90,154 | 7,586 | 20,079 |
+| 100,000 | 1,026,762 | 38,336 | 100,141 |
+
+These are accesses to the index alone, for music in a folder an album.
 
 ### What the user sees meanwhile
 A small status page (`lib_status`) tells the UI all of this without a call: the state, songs read, songs to read (0
 until the walk knows), the change counters of the library and of the favourites, and the last problem's code.
 * **Index valid:** the library as it was, usable at once. No message during the walk. When something changed, the lists
   change once, at the end, and keep the selected row by its identity.
-* **No index:** the Library screen shows how many songs have been read so far. Folders and playback work normally.
+* **No index:** the Library screen shows how many songs have been read so far. Folders and playback work.
   Lists appear when complete: a list that grows while it is used moves under the cursor.
 * **A song that is gone** (index older than the card): skipped, as an unreadable file is today.
-* **Card full or not writable:** Library says what is needed, Folders work as today. It doesn't retry until the card
-  is inserted again or the user asks.
+* **The index can be written neither on the card nor on the internal volume:** the library says what is needed. Lists that
+  are there already stay usable.
+* **Folders** stay as the way to the music when there is no index, and a track can show where it is stored.
 
-Problem codes, one each: no room (with the MB needed), room but not in one piece, card not writable, card not ejected
-from the computer, card failed while writing, songs left out (the count), favourites full, a favourite not kept (stays
-set until it is kept, as it can come after the request has answered). "Nothing found" is a state of its own, apart from "not finished".
+Problem codes, one each: no room (with the MB needed), room but not in one piece, not writable, not ejected
+from the computer, failed while writing, no free entry in the folder, the internal storage can't be used, songs left
+out (the count), favourites full, a favourite not kept (stays set until it is kept, as it can come after the request has answered). "Nothing found" is a state of its own, apart from "not finished".
 
 ### Playing comes first
 * The library runs in its own task below the player, the browser and the UI. It reads at most 8 sectors at a time and
   looks for waiting requests in between.
-* While music plays from the same card, it works only when the player's input buffer is well filled. A card may stay
-  busy after a write for up to 250 ms or more, so index writes while playing from that card wait until this has been
-  measured; until then they happen when playback is paused or stopped, or from the internal volume.
-* **RAM**, in buffers the product names (agreed with the base; places in the AP30 player of 2026-12-27):
-
-  | Part | Size | Where |
-  |---|---|---|
-  | Favourites: store 1,704 bytes, and the requests' buffers | about 2.2 KB | PMU-SRAM, the hole at 0x03093B00-0x03094CFF |
-  | Library task's stack | 1.5 KB [est] | the rest of that hole |
-  | Sector buffer (DMA) 4 KB, sort state 2 KB, reader and page 0.5 KB | 6.5 KB [est] | SYSRAM1, 0x03082000-0x03083FFF, once the code's size is known |
-
-  The sector buffer's size is one constant and may go down to 1 KB, for a slower first build. The view of a volume
-  (`fs_vol`, about 4.1 KB) is the file service's, one for all: the index is built on that service, not before it.
-* Sorting is a merge sort through the scratch part, for the card and for the internal volume.
+* **When it writes:** to the card only while nothing plays. To the internal volume also beside music: while something plays that needs little (up to 48 kHz and 16 bits, or
+  MP3 and Opus), writes go on, with a rest after one that took more than 20 ms. Beside anything larger, and while the file
+  itself is created, it waits for a pause and the status page says so.
+* **RAM:** the task's stack of 2.4 KB (784 bytes of it never used [emu]) and four sectors for the reader are its own. The
+  work itself needs 16 KiB, which it **borrows** while it looks or builds and gives back when someone else wants them; the work is then broken off and
+  goes on later from its last saved state.
+* **Sorting** is a merge sort through the scratch space: 25 entries of 20 bytes a sector, the first 16 bytes of the name's place in
+  the alphabet and the song's number. Once the songs are read, the memory for reading tags goes to the sort as well: 21
+  sectors instead of 7, so fewer passes.
+* **Names that begin alike** (more than about 16 letters the same) are not compared during the sort: a test had
+  49,000 such comparisons for 20,000 names, with up to two reads each. The sort leaves them side by side in a group, and
+  the group is put in order afterwards, reading each of its names once a pass.
 
 ## Order of the lists
 * **Artists:** by album artist, else artist. Inside: albums by year (those without one last), then name; tracks by disc, then number, then
@@ -178,8 +248,8 @@ set until it is kept, as it can come after the request has answered). "Nothing f
 * **Letter jump:** a table per list with the first row of each of #, A to Z, the ten kana rows, and "other" (38 entries),
   given whole in one call. Lists in another order (an artist's albums, an album's songs) have none.
 
-`tags.c` gives album artist, genre, disc number and longer texts for the index (`tags_read_lib()`, 64 bytes a text),
-also from Opus and DSF files: written and host-tested, in no image yet. APE tags and DSDIFF are not read.
+The tag reader gives album artist, genre, disc number and longer texts for the index (64 bytes a text), also from Opus
+and DSF files. APE tags and DSDIFF are not read.
 
 ## Favourites
 ### Identity
@@ -238,17 +308,38 @@ volume is there. At 2,048 the player refuses a new one and says so.
 * **Before switching off** what waits is written, as a rule one sector a change; a move under way is given up, which
   is safe.
 
-Favourites need neither the index nor the file service, so they can be built first. Until the index exists, the player
-and browser can mark favourites and toggle them; the Favourites list needs the walk to find the files.
+Marking favourites needs neither the index nor the file service: the player and the browser do it in an image without a
+library too.
+
+### The list
+* It shows the favourites marked on this card, the newest first, also when their file isn't found: such a row can be
+  removed, not played. It also shows those whose file lies at the same place with the same size here (a card copied
+  to another).
+* Which records those are is worked out once for each state of the store and of the library, a bit a record.
+* **A list that plays keeps still:** a song marked meanwhile is not added to it.
 
 ## Playlists
-* **First:** `.m3u` and `.m3u8` files on the volume are listed and played. Paths may be relative or from the volume's
-  root, with `/` or `\`; a drive letter is dropped. Entries that aren't found are skipped, and the count is shown.
+Read-only, a part of their own that a firmware can leave out.
+* The `.m3u` and `.m3u8` files on the card are lists of the library, by name, at most 256. They are read when the library is.
+* **An entry is the song at its path**, relative or from the volume's root, with `/` or `\`. Paths an Android player wrote
+  (`/storage/1A2B-3C4D/Music/...`) are taken from the card's top. If there is no song at the path, it is the song with
+  that file name in a folder of that name, if there is only one. Other entries are left out, also when more than 32 folders
+  have that name; so are playlist files over 4 MB or in UTF-16.
+* With 4,010 songs, three lists, one of them of 2,000 songs, add 3 s to the 21 s of a first reading [emu].
 * **Later:** creating and changing playlists on the player. That needs growing files on the card, a later kind of
   write (D-017).
 
+## Search
+A part of its own too; it has no screen yet.
+* It finds songs by title, and artists and albums, with the typed letters **anywhere** in their name, not genres and not the made-up "Various artists". Case, accents, spaces and
+  signs don't count, and kana are alike with and without their marks.
+* It needs no table of its own: a request reads through a part of the library and says where the next one goes on. So
+  it can come back with few rows or none and still have more. Hits come folder by folder, not by name; an artist or
+  album comes at the song that first brought its name.
+* With 4,010 songs, 12 hits come after 31 to 222 ms, and a search without any takes 0.2 s [emu].
+
 ## Playing from the library
-Today the player steps through one folder. It gets a **source** for its queue: a folder (as today), or a library list.
+The player's queue has a **source**: a folder, or a library list.
 "Next" asks the source early enough for the gapless join. Shuffle and repeat work on the source.
 
 **Who reads the list: the player, in its own task**, as it reads folders today. The reader is plain code without state
@@ -260,8 +351,8 @@ no task waits for another.
 2. It fills its track table with a chunk of the list around that row, as a chunk of a folder. A record has all it
    needs: first cluster, size, format, one piece or not, name hash. The table's 16 bytes an entry stay.
 3. Near a chunk's end it loads the next one early, with the current song in it (`early_chunk`, as in large folders).
-   Songs, and an artist's or album's songs in the records' order, are one run: 128 records are 8 KB. Other lists need
-   up to one read a song, so their chunks are smaller (32 [est]) and read in steps between two feeds.
+   A list needs up to one read a song, so its chunks are smaller than a folder's (32 [est]) and read in steps between two
+   feeds; songs of one folder mostly lie side by side and share their sectors.
 4. **Is the hint still right?** Once the walk has found the song's folder unchanged, its first cluster is used as it
    is. Before that the song is looked up by its name hash in its folder, one pass through that folder. A song that is
    gone is skipped, as an unreadable file is today.
@@ -286,24 +377,25 @@ no task waits for another.
   u8 zero, u16 row, then three identities of 8 bytes (what the list was opened from, the second one of
   `LIB_L_GENRE_ALBUMS`' kind or zero, the song), little-endian. No source: the key is absent or its kind is 0.
 
-## Interface (a draft of the header is agreed with the base and the UI)
+## Interface
 | Request | Answer |
 |---|---|
-| `LIB_STATUS` | the status page (`lib_status`, above) |
+| `LIB_STATUS` | the status page: state, counts, songs left out, folders that couldn't be read |
 | `LIB_LIST` | up to 12 rows from a position of a list |
 | `LIB_FIND` | the row of an identity in a list |
 | `LIB_LETTERS` | the list's letter table |
 | `LIB_PLAY` | plays a list from a row: also playlists and favourites |
+| `LIB_FAV` | asks, adds or removes a favourite by its row in a list |
 | `LIB_UPDATE` | reads everything again |
+| `LIB_SEARCH` | up to 12 rows that match a text, and where to go on |
 | `BRS_FAV`, `BRS_FAVS` | favourites, built first: below |
 
 * **A song is named** in one of three ways: the one playing, a row of the browser's open folder (its name hash), or an
   identity.
 * **A row:** kind, identity, number, text, second text, songs in it, a song's length, an album's year, flags
-  (favourite, playing or holding the playing song, file missing).
-* **Target for a page of 12 rows:** 50 ms while music plays. All songs, artists and albums are runs (above); an album's
-  songs may lie apart, up to about 24 single reads. To be measured.
-* **Draft of the header:** `svc_library.h`, requests 48 to 54. They go to the browser's service, `LIB_PLAY` to the
+  (favourite, playing, file missing, can't be played and why).
+* **Target for a page of 12 rows:** 50 ms while music plays. A list of songs may need up to about 66 single reads (above). Whether 50 ms can be kept is open. To be measured.
+* **The header:** `munix/svc_library.h`, requests 48 to 55. They go to the browser's service, `LIB_PLAY` to the
   player's. Asking and reading need the browser's permission; what changes something (`LIB_FAV` and `BRS_FAV` with add
   or remove, `LIB_UPDATE`) needs the player's as well, since other people's apps can have the first.
 * **`lib_status` has two writers**, the browser's task (favourites) and the library's (volumes): each writes inside a
@@ -323,25 +415,28 @@ They need no index and belong to the browser's service, whose task reads the sto
 * No "switch": the UI sends the opposite of what it shows, so a repeated press can't undo itself.
 * `BRS_FAVS` crosses a chunk's border by itself. It answers apart from `BRS_READ`, so a list draws first and its marks
   follow. A waiting lookup of the playing song shares its pass through the store.
-* `pl_status` gains two bytes at its end: `fav` (bit 0 the playing song is a favourite, 1 a change isn't kept yet, 2 it
-  can't be kept in this run, 3 not known yet, from a new track until its lookup) and `c_fav`, a counter that moves with
-  `fav` and with every change to the list.
+* `pl_status` gains at its end: `fav` (bit 0 the playing song is a favourite, 1 a change isn't kept yet, 2 it
+  can't be kept in this run, 3 not known yet, from a new track until its lookup), `c_fav`, a counter that moves with
+  `fav` and with every change to the list, and `file_hash`, the playing file's name hash, as a folder's row has it.
 
 ## Order of work
-| Step | Needs | Proof |
-|---|---|---|
-| 1. Favourites' store, `BRS_FAV` and `BRS_FAVS` | `struct area` | host tests with cuts at every sector write in all four states, and a header lost after the log moved, then 15 more changes; then ap30emu; then the device |
-| 2. Tags: album artist, genre, disc | nothing | host tests, fuzzing |
-| 3. Index format, walk, sort, reader | nothing (host) | host tests on generated volumes up to 20,000 songs, cuts as above, RAM and read counts |
-| 4. Index file on the card | create + overwrite in place | ap30emu, then a device page: times, write latencies while playing |
-| 5. Player source, `LIB_*` | 3 | gapless joins from library lists bit-exact in ap30emu |
-| 6. Screens | 5 | the UI |
-| 7. Playlists, read-only | 5 | host tests for path forms |
+| Step | State |
+|---|---|
+| 1. Favourites' store, `BRS_FAV` and `BRS_FAVS` | on main; host tests with power cuts, ap30emu |
+| 2. Tags: album artist, genre, disc | on main; host tests, fuzzing |
+| 3. Index format, walk, sort, reader | on main; host tests up to 100,000 songs, with power cuts |
+| 4. Index file on the card or the internal volume | on main, switched off; ap30emu. **Next: device tests of its writes** |
+| 5. Player source, `LIB_*`, favourites' list, songs that can't be played | on main; gapless in ap30emu |
+| 6. Screens | the UI's; first ones on main |
+| 7. Playlists, read-only; search | on main, switched off with the library; the search without a screen |
 
 ## Open
 1. Should "The" at the start of a name be ignored in sorting? Proposed: no, a setting later if asked for.
 2. A walk on every start costs battery and card time. If it takes more than a few seconds on a full card, a cheap sign
    for "this card wasn't changed elsewhere" is wanted; none is known that is reliable for both FAT32 and exFAT.
-3. Whether index writes can run while playing from the same card: measured in step 4.
+3. How long the internal flash takes for a write of 8 sectors, and whether music from the internal volume plays on
+   beside them: ap30emu counts the same time for 1 and for 8 sectors. [T28](../milestones/t28.md) measures the first.
 4. Covers in album lists (small pictures in the index) are left out of the first version.
 5. CUE sheets: not in the first version.
+6. **Writing to the card** has to pass its device test. On exFAT a power cut while the file is made can cost up to 1 MiB of space (above).
+7. **The internal volume's music** in the library: not built yet.

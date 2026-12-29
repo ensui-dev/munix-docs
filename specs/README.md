@@ -40,7 +40,7 @@ Every fact says where it comes from, so it can be checked and so independent cre
 | [audio.md](audio.md) | audio clocks, I2S, DMA ring, CS43198, internal ACODEC |
 | [opus_celt.md](opus_celt.md) | what the Opus standard's text leaves open in CELT: rules, formulas, tables and tests |
 | [services.md](services.md) | service interfaces for apps (display, input, player, browser, settings, system), DSP modules |
-| [library.md](library.md) | the music library, favourites and playlists: a design, in no image yet |
+| [library.md](library.md) | the music library, favourites, playlists and search: built, switched off in the player |
 | [ui.md](ui.md) | the UI design system: font, tokens, themes, components, screens, partial redraws |
 | [test_images.md](test_images.md) | the test-image plan and the device-test rules |
 
