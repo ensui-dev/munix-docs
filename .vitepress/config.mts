@@ -149,7 +149,7 @@ export default defineConfig({
     outline: { level: [2, 3] },
     // links that leave the site carry a sign, as on the other pages
     externalLinkIcon: true,
-    search: { provider: 'local' },
+    // no search of VitePress's own: /search looks through these pages and the website's (tools/make_search.py)
     socialLinks: [{ icon: 'github', link: codeRepo }],
     editLink: { pattern: `${repo}/edit/main/:path`, text: 'Edit this page on GitHub' },
     footer: {

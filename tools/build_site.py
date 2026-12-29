@@ -5,6 +5,10 @@ every address the docs had before. Usage: build_site.py OUT [--munix CHECKOUT] [
 --docs:  docs that are built already, instead of building them."""
 import argparse, hashlib, html, os, re, shutil, subprocess, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import make_search  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = "https://munix.ensui.dev"
 MODULES = os.path.join(ROOT, "node_modules")
@@ -93,6 +97,7 @@ def main():
     for name in ENGINE:
         shutil.copyfile(os.path.join(MODULES, "pyodide", name), os.path.join(out, "engine", name))
     pages = [p for p in sorted(os.listdir(out)) if p.endswith(".html")]
+    make_search.make(out)
     print(f"{forward(out)} forwarding pages")
     bad = links(out, pages)
     if bad:

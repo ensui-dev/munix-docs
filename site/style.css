@@ -52,5 +52,11 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:t
 @media(max-width:26.25em){.doors{grid-template-columns:1fr}}
 /* very large text on a small screen: one thing per line */
 @media(max-width:17em){.pick.four,.pick.four>*{min-width:0}.pick.four{display:block}.pick.four label{white-space:normal;margin:0 0 6px!important;border-radius:10px!important}tr,th,td{display:block}th{padding-bottom:0}td{border:0;padding-top:0}h1,.hero h1{font-size:1.75rem;overflow-wrap:anywhere}pre,td,th,p,code{overflow-wrap:anywhere}}
+/* the search: in the menu, beside the name on a small screen; its page */
+nav .find{display:flex;align-items:center;gap:7px}nav .find svg{height:17px;width:17px}
+@media(max-width:53.75em){nav .home{flex-basis:auto!important;flex-grow:1}nav .home,nav .find{order:-1}nav::before{content:"";order:-1;flex-basis:100%;height:0}nav .home,nav .find{order:-2}}
+.ask{max-width:720px}.ask label{display:block;color:var(--s);margin:0 0 8px}.ask input{width:100%;height:52px;padding:0 14px;font:inherit;font-size:1.1875rem;color:var(--t);background:var(--bg);border:1px solid var(--ring);border-radius:6px;accent-color:auto}.intro:has(.ask){padding-bottom:0}#say{margin:14px 0 0;min-height:1.5em}
+#found section{padding:28px 0 36px}#start{border:0!important;padding-top:28px}.res{list-style:none;padding:0;margin:0}.res li{max-width:720px;margin:0 0 20px}.res .go{margin:0}.res .go a{font-weight:550;padding:2px 0}.res p{margin:0;max-width:none;overflow-wrap:anywhere}.res .path{font-size:.9375rem;color:var(--s)}.res .path+.s{margin-top:2px}mark{background:none;color:var(--t);font-weight:650}
+.more{font:inherit;font-weight:550;color:inherit;background:none;border:1px solid var(--ring);border-radius:6px;padding:9px 16px;cursor:pointer}.more:hover{background:var(--f)}
 /* four things stand two by two, so that none is left alone on a row */
 @media (min-width:800px){.its:has(> :nth-child(4):last-child){grid-template-columns:1fr 1fr}}

@@ -42,5 +42,6 @@ onUnmounted(() => { removeEventListener('click', press); removeEventListener('ke
       <summary>About</summary>
       <ul><li v-for="[href, name, what] in about" :key="href"><a :href="href" target="_self"><b>{{ name }}</b><span>{{ what }}</span></a></li></ul>
     </details>
+    <a class="find" href="/search" target="_self"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 2.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM13 13l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>Search</a>
   </nav>
 </template>

@@ -50,14 +50,17 @@
 .site-links li a[aria-current] { box-shadow: inset 3px 0 var(--vp-c-brand-1); }
 .site-links li b { display: block; font-weight: 550; }
 .site-links li span { display: block; color: var(--vp-c-text-2); font-size: .9375rem; }
+.site-links .find { display: flex; align-items: center; gap: 7px; }
+.site-links .find svg { width: 17px; height: 17px; }
 .VPNavBar .site-links { display: none; }
-/* below 768px: the site's name and menu in a row of their own; VitePress's bar keeps the search and the docs' contents */
+/* below 768px: the site's name and menu in a row of their own; VitePress's own bar has nothing left to show there */
 .site-top { position: relative; z-index: 41; padding: 28px 16px 12px; }
 .site-top .munix-name { height: 36px; display: block; }
 .site-top .site-links { flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; padding: 0; }
+.site-top .find { position: absolute; top: 34px; right: 16px; }
 .site-top details { position: static; }
 .site-top .site-links details ul { left: 16px; right: 16px; width: auto; }
-@media (max-width: 767px) { .VPNavBarTitle .munix-name { display: none; } }
+@media (max-width: 767px) { .VPNav { display: none !important; } }
 @media (min-width: 768px) { .site-top { display: none; } .VPNavBar .site-links { display: flex; gap: 20px; } }
 @media (min-width: 960px) { .VPNavBar .site-links { gap: 28px; } }
 
