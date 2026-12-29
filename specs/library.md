@@ -249,7 +249,7 @@ out (the count), favourites full, a favourite not kept (stays set until it is ke
   given whole in one call. Lists in another order (an artist's albums, an album's songs) have none.
 
 The tag reader gives album artist, genre, disc number and longer texts for the index (64 bytes a text), also from Opus,
-DSF and M4A files. An Opus song's length is read from the file's last page. APE tags and DSDIFF are not read.
+DSF and M4A files. An Opus song's length is read from the file's last page, an M4A file's from its header. APE tags and DSDIFF are not read.
 
 ## Favourites
 ### Identity
@@ -371,7 +371,11 @@ no task waits for another.
 * **Resume point:** folder and song as today, and with them the source (kind, identities, row). At a start the song is
   found by folder and name first, so it can play before the index is open; the source is taken up again when the
   index is ready. If the list no longer exists, the song's folder is the source.
-  The source counts only when its song is the resume point's: an older firmware moves the resume point on and leaves
+  When the card has to be read anew, that takes longer, and the end of a song, Next and Previous go on in the folder
+  meanwhile: the source is then taken up with the song playing by the time the index is ready, if the list has it, and
+  until then it is stored with that song. After a change of card it is taken up only for the very song that was kept.
+  What the user opens meanwhile ends the source.
+  At a start the source counts only when its song is the resume point's: an older firmware moves the resume point on and leaves
   the source behind. The volume is the resume point's too (which counts 0 internal, 1 microSD).
   The source is a settings key of its own (0x0122), 28 bytes, so an older firmware keeps it without knowing it: u8 kind of list,
   u8 zero, u16 row, then three identities of 8 bytes (what the list was opened from, the second one of

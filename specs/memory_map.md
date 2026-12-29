@@ -72,6 +72,11 @@ write-mask in bits 31:16) [TRM ch3.7].
   memory: a kernel must put a `DSB` between a register write and anything that depends on its side effect (starting
   DMA, sleeping, polling a status set by another master) [ARM; consequence = [?], no fault seen in the stock code].
 * **Execute-never:** code cannot run from 0x40000000-0x5FFFFFFF or the SCS [ARM]. RAM and the boot ROM are executable.
+* **A store to the boot ROM is ignored, without a fault** (remap = 0): word, half word and byte at 0x0000, 0x008C and
+  0x3FFC with the write buffer off, a word at 0x0000 also with it on; the ROM is the same afterwards. A read behind it (0x4000, 0xFFFC) and any
+  access at 0x02000000 end in a bus fault; a store there with the write buffer on is imprecise, taken 6 instructions
+  later, BFAR not valid. Core A only; core B not tried, nor a store behind the ROM [AP30 device: [T31](../milestones/t31.md) R1, 2026-12-29].
+  So a store through a null pointer goes unseen: the kernel has to look for it itself.
 
 ### Peripheral bases [TRM fig 2-1]
 Every block occupies a 64 KiB window. IRQ numbers and DMA requests: [platform.md](platform.md) § Interrupts and § DMA.
@@ -237,3 +242,4 @@ when the corresponding address area is not used"]; treat gated banks as content-
 | Loader copy at 0x0304A000-0x0304DFFF, NOLOAD use of the loader area | [EM] | ETUDE.md §9 |
 | PMU-SRAM kept across reset | [EM] | ETUDE.md §9 (log ring) |
 | Loader markers survive soft reset, cleared by long press | [AP30, measured] | device tests |
+| Stores to the boot ROM ignored, bus faults behind it and at 0x02000000 | [AP30 device] | munix T31 R1, 2026-12-29 |
