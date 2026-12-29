@@ -85,7 +85,7 @@ an index of the internal volume's own music. Decisions: D-040 (part of the alpha
 * **A write is at most 8 sectors**, the most the flash driver takes in one command by default (option
   `soc-rknanod-mshc.write_max`; the player doesn't build with less). The sort and the finished lists use
   that size, other parts are written a sector at a time.
-* **A format number** (`IX_VERSION`, 5 now, since playlists came in) is in the header. A copy of another version isn't read; the index is
+* **A format number** (`IX_VERSION`, 6 now, since Opus lengths and M4A tags came in) is in the header. A copy of another version isn't read; the index is
   built anew.
 
 **Size.** The file is at least 8 MiB and grows in steps of 1 MiB with the number of songs (an eighth more than there are
@@ -248,8 +248,8 @@ out (the count), favourites full, a favourite not kept (stays set until it is ke
 * **Letter jump:** a table per list with the first row of each of #, A to Z, the ten kana rows, and "other" (38 entries),
   given whole in one call. Lists in another order (an artist's albums, an album's songs) have none.
 
-The tag reader gives album artist, genre, disc number and longer texts for the index (64 bytes a text), also from Opus
-and DSF files. APE tags and DSDIFF are not read.
+The tag reader gives album artist, genre, disc number and longer texts for the index (64 bytes a text), also from Opus,
+DSF and M4A files. An Opus song's length is read from the file's last page. APE tags and DSDIFF are not read.
 
 ## Favourites
 ### Identity
