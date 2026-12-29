@@ -30,6 +30,9 @@ the watchdog are started. A crash restarts the device. So does a hang of a task 
 | Call | For |
 |---|---|
 | `board_backlight(percent)`, `board_usb_power()` | the same on every board ([munix/board.h](https://github.com/ensui-dev/munix/blob/main/boards/ap30/base/include/munix/board.h)) |
+| `light_*()` | the display's brightness: the setting, one shown on trial that goes back by itself, the screen on and off ([munix/light.h](https://github.com/ensui-dev/munix/blob/main/services/light/include/munix/light.h)); apps ask for it with `SYSI_POLICY` and `SYSI_LIGHT_TRY` ([munix/svc_system.h](https://github.com/ensui-dev/munix/blob/main/sdk/include/munix/svc_system.h)) |
+| `mem_*()` | memory that changes hands while the firmware runs: who holds which KiB, asking for it, giving it back, an area with an owner who always gets it back ([munix/mem.h](https://github.com/ensui-dev/munix/blob/main/kernel/mem/include/munix/mem.h)). A firmware whose parts keep their memory for good leaves it out |
+| `appmem_*()` | the same for the running app: what its arena has left is a pool it gets pieces from and gives them back to; the firmware can borrow there too ([munix/appmem.h](https://github.com/ensui-dev/munix/blob/main/services/appmem/include/munix/appmem.h)). Without it apps are told that there is none |
 | `system_power_off(...)` | switching off, also with a cable in ([munix/system.h](https://github.com/ensui-dev/munix/blob/main/soc/rknanod/system/include/munix/system.h)) |
 | `system_phase(n)` | a note in the crash record |
 | `screen_start(...)`, `board_screen_init()` | the screen, black, with its light still off ([munix/screen.h](https://github.com/ensui-dev/munix/blob/main/boards/ap30/screen/include/munix/screen.h)) |
@@ -50,6 +53,10 @@ scene = { nodes = 16, arena = 512 }                 # RAM for what is on the scr
 ```
 The roles are caption, body, label, title, heading and hero; one that isn't named has every character. A character that
 isn't there shows as an empty box. The first theme named is the one a new player starts with. For the stopwatch this section saves 37 KB.
+
+## The folder on the card
+A firmware with storage has one hidden folder on the card, `.munix`. `"storage.folder" = ".myplayer"` under `[options]` in
+`image.toml` gives it a name of its own ([building.md](building.md) says when to share it).
 
 ## Screens
 A page is a constant table: what it shows, what its keys do, or the rows of a list or of settings. The component

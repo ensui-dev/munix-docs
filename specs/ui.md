@@ -21,6 +21,10 @@ code. They are written in TOML, the form a product's UI configuration takes, and
 * **Rendering:** `tools/strokefont.py` renders it at every size the type roles use. **Smooth** is 8 × 8 supersampled
   down to 4-bit coverage. **Pixel** snaps the strokes to the pixel grid, with the width rounded to whole pixels.
 * **Characters:** ASCII plus the UI's own · … − – (D-023). Digits share one width, so times line up.
+* **Letters with marks (2026-12-28):** é, ã, š, ł and the signs ’ “ « ¿ € are drawn in MUNIX Sans too, for the pixel sizes in
+  bold: a letter's own pixels with a hand-drawn mark over or under it (`ui/fonts/munix-sans.marks`), put together by
+  Unicode's table. A product whose tokens name that file has them in the image's font file, at every text size; the glyph
+  cache takes a letter from there first, and what isn't there from the card's font.
 * **Pixel rendering:** every coordinate snaps to the grid by one rule. Ellipses and arcs are drawn on their snapped
   bounding box, so curves are symmetric, and every glyph keeps at least one empty column after its ink.
 * **Hand fixes:** pixel glyphs that still don't read well get a hand-drawn bitmap for their size and weight, in munix
@@ -79,7 +83,7 @@ Large is not offered, and a heading takes the bar titles' size.
 
 The word mark's 24 / 32 px hero stays ASCII. CJK glyphs are full width (the em) beside narrower Latin ones.
 
-**Font file** (`/MUNIX/FONTS/*.mfnt`, built by our tool from the downloaded fonts, with the licence text beside it;
+**Font file** (`/.munix/fonts/*.mfnt`, built by our tool from the downloaded fonts, with the licence text beside it;
 little-endian; the glyph data in the formats the draw loop takes, § On the device, in the board's order):
 * header: magic `MXFN`, version 1, the board order it was built for (`columns-rtl` / `rows`), the strike count;
 * per strike: size, bpp (1 / 4), style, weight, ascent, descent, line height, the offset of its block table;
@@ -104,7 +108,7 @@ common kanji in a few dozen.
   header is word-aligned;
 * errors: SYS_EINVAL (strike, count), SYS_EFAULT (buffers), SYS_ESTATE (no font file, or a read error before
   any glyph was done; after one, the reply is partial).
-The first `.mfnt` in `MUNIX/FONTS` is used, looked for on the internal user volume, then the microSD; a card swap
+The first `.mfnt` in `.munix/fonts` is used, looked for on the internal user volume, then the microSD; a card swap
 drops the card's file and bumps the counter, and a new card is searched again in the browser's server task (the
 service shares it: every volume read stays in one task; `fontapp_finder`/`fontapp_rescan`). The base keeps the
 file's extents and 4 cached sectors (0xC00 bytes of PMU-SRAM, a NOLOAD buffer of the product).
@@ -173,7 +177,7 @@ The row heights move from D-026's first 18 / 22 / 26 px to the 4 px grid: 20 / 2
 * **retro:** coloured, MUNIX's own 16-colour palette; the retro default (D-029).
 * **retro LCD:** MUNIX's own 4-tone palette.
 
-**Theme files (UI backlog S-1, S-6):** `.mthm` files in `MUNIX/THEMES` on the microSD or the internal volume. A file
+**Theme files (UI backlog S-1, S-6):** `.mthm` files in `.munix/themes` on the microSD or the internal volume. A file
 names a smooth built-in theme as its base (fonts, icons, type sizes) and brings every colour role, the parts above and
 up to five **marks**, each a one-colour coverage mask: the theme's glyph at 16 px (the playing track's row) and 32 px
 (the menu's Now playing tile), its number for Now playing, and two numbers for the boot and charging screens. The app
@@ -230,15 +234,20 @@ section says nothing, the tables above hold. Host tests: `test_ui_look_host.py`.
 | Part | Rule |
 |---|---|
 | Sheet | Flat, on cells of 8 px. A band of 24 px at the top and one at the foot, in the light shade; eight rows of 24 px between them, the last for the playing song. Areas may run under the glass's round corners, text and signs never: text starts 16 px from the straight side |
-| Head | Where you are, in capitals; at the right the volume and the battery |
+| Head | Where you are, in capitals; at the right the volume and the battery, each behind its sign, also when the battery shows its number |
 | Foot | What the keys do now, in the order they have under the glass: left pill, D-pad, right pill, B, A. A key without a use here is not named |
 | Selection | The row with its shades turned round. No icons in rows, but in lists of songs and folders two small signs before the name: the triangle, which means "playing" and nothing else, and a small folder for a row that holds more |
-| Song | The cover in the four shades, each picture spread over all of them; the title, artist and album; the time in segment digits, the dark segments showing; 37 whole progress cells; the format line |
+| Home | The library's first screen: Artists, Albums, Songs, Genres, Playlists, Folders, Settings. The playing song's line under them can be chosen like a row and opens the song. Where the library is not switched on, home is a menu of Now playing, Folders and Settings |
+| Function | Home from anywhere. Pressed again there it returns to the screen, list and row it was pressed at; when home was reached another way, it goes to the song. The foot says which: BACK or SONG |
+| Back from the song | To the list it was opened from, at the song that plays now, when it is in that list |
+| Song | The cover in the four shades, each picture spread over all of them, or in full colour (Settings > Covers). It is there at once when the screen comes back; after a skip its box is empty until the new one is decoded. Then the title, artist and album; the time in segment digits, the dark segments showing; 37 whole progress cells; the format line |
 | Format line | "FLAC 96 / 24": the format, kHz, and the depth for lossless formats only. No "HR" flag: the figures say it |
 | Volume | A sheet from the bottom edge, 48 px high, in the bands' shade, only while it changes. It covers the last row and the foot |
 | Notes | What the player has to say stands on the foot, one row, or three with the reason; the foot names the key that answers |
 | A-Z | A list sorted by name and longer than the screen names Left for A-Z in its foot. It opens every letter at once, ten in a row, those without names faint, the kana only where there are such names, with the first name at the chosen letter and how many there are. OK goes there, Back closes it. Up / Down held goes by rows, then by letters, with the letters round the current one on the sheet. Left never goes back; Back does |
-| Settings | Theme is called "Colours". Row size and Cover are not there (one row size, one place for the cover), nor Font (pixel letters only) |
+| Settings | Five groups: Sound, Screen, Buttons, Music, System; under a group's rows stands what the chosen one is for. Theme is called "Colours". Row size and Cover are not there (one row size, one place for the cover), nor Font (pixel letters only) |
+| Level | A setting from 0 to 100 (Brightness, Highest volume) is set on a sheet that stands on the foot, 48 px high like the volume's: name, number, bar. The wheel and all four arrows change it and it acts at once; OK or Back closes it. Brightness goes in steps of 5, below 10 in steps of 1, and stops at both ends. The question about a loud highest volume is asked on the sheet, with YES and NO in the foot |
+| Equaliser | One screen: five columns of 48 px, 60 Hz to 12 kHz, 12 pieces of 4 px up and down from a middle line, a piece per dB; the chosen column has its shades turned round. The preset's name at the left, the chosen band and its level at the right. Left / Right choose a band, Up / Down change it, OK is the next preset, after the last the listener's own. A preset's columns are its filters' real curve at the five bands; a change there begins from it |
 
 ## Implementation (munix ui/core, the player's ui/screens)
 The building blocks are MUNIX's: `ui/core`, `ui/scene`, `ui/pages`, the fonts and the themes. The music player's own
@@ -292,8 +301,9 @@ and the UI app. Below they are called the player's ui/screens, ui/scenes and ui/
 * **Covers (T18):** a 240 × 240 JPEG decoded into the 112 px box takes 55 ms in ap30emu, almost all of it the
   decoder (T16 measured a 150 × 150 cover at 96 ms on the device). So a cover is decoded once per track, and never inside a frame (2026-12-26):
   Now playing is drawn at once with the empty box, then the app decodes a slice a pass of its loop (`jpeg_slice`) and
-  sends the finished rows in groups of 8, with keys, the time and track changes served in between. The decode pauses
-  while the volume overlay is up and is dropped when the screen or the track changes. The next track with the same
+  keeps them packed (4 bits a pixel, in colour), with keys, the time and track changes served in between. Once whole it is
+  drawn, and again from the packed copy each time the screen comes back, without a read (2026-12-28; before, each return
+  decoded again). A decode stops when the track changes and waits while a list has its memory. The next track with the same
   picture (its length and 192 bytes from inside the coded data, hashed) keeps the cover on the screen. When Now
   playing updates its progress, only the progress area is redrawn, never the cover; that is partial redrawing, for
   the screens' owner.

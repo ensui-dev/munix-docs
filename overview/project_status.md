@@ -31,10 +31,13 @@ end. Only a test image, [T29](../milestones/t29.md), does this so far; the playe
 
 These come before the player's first test release ("alpha"):
 
-* the music library: artists, albums, search and playlists. Its screens, without search, and the part that sorts the music
+* the music library: artists, albums, search and playlists. Its screens, without one for search, and the part that sorts the music
   for them are written and have run in the emulator with up to 20,000 songs. It is still switched off, so the player shows
   "Not in this version" there: it has to write to the internal storage, and that is tried on a player first. A test image for it, [T30](../milestones/t30.md),
-  is ready but has only run in the emulator; it puts the files on the internal storage at risk, so its page starts with two copies. Search and playlists are still missing;
+  ran on a player for the first time on 28 December. It stopped before it wrote anything, because that storage was marked as not cleanly removed.
+  It can deal with such a mark now and waits for its second run. It puts the files on the internal storage at risk, so its page starts with two copies.
+  Playlists (`.m3u` and `.m3u8` files on the card) are written too, only for reading and playing, and are switched on together with the library.
+  A search is written as well, but it has no screen yet;
 * favourites: in the newest source you can mark the playing track in the track menu, and it stays marked after a restart. This has
   run in the emulator only, not on a player yet. The list of your favourites is written too and is switched on together with the
   library;

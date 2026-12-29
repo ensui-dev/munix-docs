@@ -416,7 +416,7 @@ drives, file-level USB transfer and phone sync.
    Android's scoped storage and iOS's app containers:
    * `music/` and the volume roots for listing: shared, read for apps that ask;
    * `apps/<id>/`: an app's private folder (its saves and caches), read and write for that app only;
-   * `MUNIX/` (the font files in `MUNIX/FONTS`, the library index, the sync manifest): the system's; the user may add
+   * `.munix/` (hidden; the font files in `.munix/fonts`, the library index, the sync manifest): the system's; the user may add
      font files there by hand (from a computer), apps read fonts only through the font service.
    Ownership is the place an app was given; nothing is stored per file.
 5. **Change counters per volume**, the generalisation of `BRS_VOLS` and the font set's counter: any client (the
@@ -509,7 +509,7 @@ for D-017's first stage; the test image T25 is its only user so far.
     (only `music/` and `fonts/` shown, say); native on Windows, Linux and Android, macOS through an app, not on
     iOS.
 * **Phone sync:** over USB only (the Bluetooth chip carries audio and its own control protocol, not data;
-  `peripherals.md` § 3). By files, not a custom protocol: MUNIX keeps a manifest in `MUNIX/` (files, sizes, times, the
+  `peripherals.md` § 3). By files, not a custom protocol: MUNIX keeps a manifest in `.munix/` (files, sizes, times, the
   library index's ids), and a phone app reads and writes it through the platform's own file access (Files on iOS over
   mass storage; MTP or mass storage on Android). iOS apps cannot use a custom USB protocol without MFi.
 
@@ -530,7 +530,7 @@ for D-017's first stage; the test image T25 is its only user so far.
    file-manager view possible. Each listed entry carries its kind (folder, audio, picture, font, other) and its
    hidden flag, so a UI parses no extensions; the client chooses the name length per request (a list row's 40 bytes,
    or the full 255-byte name of one entry for details or a rename).
-3. **Writes** in D-017's stages: MUNIX's own files (`MUNIX/`), then app folders, then copies between volumes, then
+3. **Writes** in D-017's stages: MUNIX's own files (`.munix/`), then app folders, then copies between volumes, then
    USB writes from a computer. Copies and the USB export get a status page (the file, bytes done of the total, an
    error, a volume detached while a computer holds it) and a cancel request, its format agreed with the UI area.
 4. Then MTP or USB host (the user's order), and the sync manifest.

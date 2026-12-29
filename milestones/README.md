@@ -53,6 +53,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [m2](m2.md) | M2 self-test: the kernel core on the device |
 | [m3](m3.md) | M3 self-test: core B |
 | [m3b](m3b.md) | M3b: DMA reach, IRQ routing and the audio ring in HIGHRAM1 (T1 steps 5-6, AU-A13) |
+| [t31](t31.md) | T31: a store to the boot ROM |
 
 ## Audio
 

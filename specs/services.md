@@ -177,7 +177,7 @@ where each track's picture is (the tag reader finds it). On the browser's server
 card.
 
 **Theme files (built 2026-12-26, host tests and ap30emu; UI backlog S-1).** The same capability serves requests from 32
-(`BRS_MORE`) up for other files of the same volumes; today the `.mthm` theme files in `/MUNIX/THEMES`
+(`BRS_MORE`) up for other files of the same volumes; today the `.mthm` theme files in `/.munix/themes`
 (munix `svc_theme.h`, `services/appsrv/theme`). They share the capability because apps have eight slots and seven are
 used. No session is needed.
 
@@ -389,7 +389,7 @@ silent and pulled as above.
 
 **Apps from the card** (2026-12-28) [built, emulator; only in the test image
 [T29](../milestones/t29.md); not on the device yet, and the player doesn't use it]. `services/appfiles` lists the
-`.mapp` files in `MUNIX/APPS` on both volumes, each with the reason when it can't run, and reads one. `apprun_start_from`
+`.mapp` files in `.munix/apps` on both volumes, each with the reason when it can't run, and reads one. `apprun_start_from`
 starts it: hashed every time, because nothing vouches for a file, and refused when it asks for more than the firmware allows (T29: the
 screen and the keys). `services/appsrv/apps` serves the home app (`munix/svc_apps.h`: list, open, how the last one ended) on the browser's
 task, without RAM of its own for the list, and tells the base what comes next when an app ends. The home app's end after an accepted

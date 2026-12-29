@@ -3,8 +3,8 @@
 **Status, 2026-12-28: a design agreed with the base and the UI on 2026-12-27; its first version is built and switched off.**
 On MUNIX's main branch: the index, the service behind the library's screens, the player's source for its lists, the screens,
 the favourites' store, their list, and Favourite in the track menu for the playing song. Tried in ap30emu with up to 20,000 songs and with
-power cuts, not on the device; it stays off until writing to the internal volume has been tried there ([T30](../milestones/t30.md), so far only run in the emulator). Search and playlists
-are still to come. This page is the design; the code may differ from it in places. Decisions: D-040 (part of the alpha), D-017 (each kind of write passes
+power cuts; there are no measurements from a device yet. It stays off until writing to a volume has been tried on one ([T30](../milestones/t30.md): its first run on a player stopped before the first write). Playlists
+(`.m3u` and `.m3u8`, read only) and the search are in the source since then, tried in ap30emu; the search has no screen yet. This page is the design; the code may differ from it in places. Decisions: D-040 (part of the alpha), D-017 (each kind of write passes
 on the device before the next). It builds on the file service (D-037, [storage.md](storage.md), The file service).
 Every size and time marked [est] is an estimate and has to be measured.
 
@@ -27,14 +27,14 @@ For now the index is kept on the internal storage (see [Releases](../milestones/
  +------------------+   walk    +----------------------------+  rows   +--------------+
  | folders, files   |---------->| 1 walk  2 tags of new files|-------->| UI: lists    |
  +------------------+           | 3 sort  4 write other copy |  next   | player: next |
- | MUNIX/ index     |<--------->|                            |-------->|        track |
+ | .munix/ index    |<--------->|                            |-------->|        track |
  +------------------+           +-------------+--------------+         +--------------+
                                               | favourites
                                 +-------------v--------------+
                                 | MUNIX area, internal flash |
                                 +----------------------------+
 ```
-* The **card's index** is a file in `MUNIX/` on that card: each card brings its own.
+* The **card's index** is a file in `.munix/` on that card: each card brings its own.
 * The **internal volume's index** is in the MUNIX area: 256 sectors for two copies, and 128 for sorting (area sectors
   416-799).
 * **Favourites** are in the MUNIX area (288 sectors), for all cards together.
@@ -52,7 +52,7 @@ For now the index is kept on the internal storage (see [Releases](../milestones/
   swapped; writing to old sectors would then destroy music. After every mount, card change and release by a computer
   the file is looked up by name, and its size and its being in one piece are checked. The write handle dies with the
   volume's change counter. A file of the wrong size or in pieces is not written to: it is deleted and created again.
-* **Create** makes `MUNIX/` too if it is missing. Its answers are cases of their own: done, no room, room but not in one
+* **Create** makes `.munix/` too if it is missing. Its answers are cases of their own: done, no room, room but not in one
   piece (an old, full card), no free entry in the folder, not writable, not ejected (below), I/O error, volume gone.
   The new file's sectors hold whatever was there before, so only magic and CRC count.
 * **A card pulled out of a computer without ejecting it** is marked by the computer. Its free space can't be trusted
