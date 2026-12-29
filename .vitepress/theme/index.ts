@@ -14,7 +14,8 @@ const Layout = defineComponent({
     return () => h(DefaultTheme.Layout, null, {
       'nav-bar-title-before': () => h(SiteName),
       'nav-bar-content-before': () => h(SiteLinks),
-      'nav-screen-content-before': () => h(SiteLinks),
+      // on a phone the menu stands above the docs' own bar, as on every other page (custom.css shows one or the other)
+      'layout-top': () => h('div', { class: 'site-top' }, [h('a', { href: '/', target: '_self' }, h(SiteName)), h(SiteLinks)]),
     })
   },
 })

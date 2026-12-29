@@ -147,6 +147,8 @@ export default defineConfig({
       { text: 'Contribute', link: '/CONTRIBUTING' },
     ],
     outline: { level: [2, 3] },
+    // links that leave the site carry a sign, as on the other pages
+    externalLinkIcon: true,
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: codeRepo }],
     editLink: { pattern: `${repo}/edit/main/:path`, text: 'Edit this page on GitHub' },

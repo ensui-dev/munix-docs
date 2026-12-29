@@ -34,16 +34,32 @@
 
 /* The website's name and menu (SiteName.vue, SiteLinks.vue) */
 .munix-name { height: 30px; width: auto; color: var(--vp-c-text-1); }
-.site-links { display: flex; align-items: center; gap: 28px; margin-left: auto; padding: 0 16px; white-space: nowrap; }
-.site-links a { font-size: 1rem; padding: 4px 0; }
-.site-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.site-links { display: flex; align-items: center; gap: 28px; margin-left: auto; padding: 0 16px; white-space: nowrap; font-size: 1rem; line-height: 1.5; }
+.site-links > a, .site-links summary { padding: 4px 0; }
+.site-links > a:hover, .site-links summary:hover { text-decoration: underline; text-underline-offset: 3px; }
 .site-links .here { font-weight: 650; }
+.site-links details { position: relative; }
+.site-links summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.site-links summary::-webkit-details-marker { display: none; }
+.site-links summary::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.site-links details[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.site-links ul { position: absolute; z-index: 40; top: calc(100% + 6px); left: -17px; width: 300px; padding: 8px 0; background: var(--vp-c-bg); border: 1px solid #767676; border-radius: 6px; }
+.site-links details:not(:first-of-type) ul { left: auto; right: -17px; }
+.site-links li a { display: block; padding: 8px 16px; }
+.site-links li a:hover { background: var(--vp-c-bg-elv); }
+.site-links li a[aria-current] { box-shadow: inset 3px 0 var(--vp-c-brand-1); }
+.site-links li b { display: block; font-weight: 550; }
+.site-links li span { display: block; color: var(--vp-c-text-2); font-size: .9375rem; }
 .VPNavBar .site-links { display: none; }
-/* from 768px VitePress hides its menu button, so the links have to be there */
-@media (min-width: 768px) { .VPNavBar .site-links { display: flex; gap: 20px; } }
+/* below 768px: the site's name and menu in a row of their own; VitePress's bar keeps the search and the docs' contents */
+.site-top { position: relative; z-index: 41; padding: 28px 16px 12px; }
+.site-top .munix-name { height: 36px; display: block; }
+.site-top .site-links { flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; padding: 0; }
+.site-top details { position: static; }
+.site-top .site-links details ul { left: 16px; right: 16px; width: auto; }
+@media (max-width: 767px) { .VPNavBarTitle .munix-name { display: none; } }
+@media (min-width: 768px) { .site-top { display: none; } .VPNavBar .site-links { display: flex; gap: 20px; } }
 @media (min-width: 960px) { .VPNavBar .site-links { gap: 28px; } }
-.VPNavScreen .site-links { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
-.VPNavScreen .site-links a { padding: 12px 0; border-bottom: 1px solid var(--vp-c-divider); }
 
 /* the language in the corner of a code block: VitePress's own grey is too light to read (2.9 : 1) */
 .vp-doc [class*='language-'] > span.lang { color: var(--vp-c-text-2); }
