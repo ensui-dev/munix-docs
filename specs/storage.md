@@ -476,20 +476,21 @@ for D-017's first stage; the test image T25 is its only user so far.
 * **Open:** the time writes take on a real card (T25 measures 8 sectors at once and single sectors, in a row and
   scattered).
 
-### Work that can wait, beside the music (D-050, on munix main since 76bf8dc, 2026-12-30; in ap30emu, not yet on the device)
+### Work that can wait, beside the music (D-050, on munix main since 76bf8dc, reworked in bcaf965, 2026-12-30; in ap30emu, not yet on the device)
 **Problem.** The block server lets the most urgent caller go first, but a command that has begun can't be interrupted: a
 write that takes the card 250 ms holds up the music's next read by 250 ms.
 
 **Rule** (munix `services/storage/pace.c`). Whoever works on a device for something that can wait asks before each piece
-(`pace_wait`), and says afterwards how long the piece took (`pace_took`). The piece may begin when the reader that can't wait
-has enough in hand. Not at fixed times: the buffers say when.
+(`pace_wait`), and gives its turn back afterwards (`pace_done`). The device's own read and write functions measure how long each command
+takes (`struct blk_watch`): a caller's clock would count its waiting behind the music as slowness of the card. The piece may begin when the
+reader that can't wait has enough in hand. Not at fixed times: the buffers say when.
 
 | Quantity | Value |
 |---|---|
 | in hand | input ring (64 KiB) by the song's largest possible byte rate + PCM ring (8,192 frames) by the output rate, less 20 ms for the player's loop. Parts the decoder only skips (covers) count nothing (`player_hand`) |
-| asked for | 250 ms for a write, 100 ms for a read [ours]; with shorter buffers 7/8 of what they hold |
+| asked for | a write: 250 ms, on a card over 32 GB (SDXC) 500 ms (SD Physical Layer Simplified Specification 4.6.2.2); a read: 100 ms; with shorter buffers 7/8 of what they hold |
 | at least | 50 ms, and the slowest piece of its kind seen on this device + 1/4 + 10 ms. If full buffers don't hold that: `PACE_NEVER`, and the caller decides (rest, or accept a gap) |
-| nothing plays from the device, or paused | at once |
+| nothing plays from the device, or paused | at once, but one piece at a time here too: the player looks before it starts (`pace_busy`) and waits for the end of a piece under way, 0.6 s at most |
 
 ```
  callers that can wait               pace.c (one per device)        player (its own reads: straight to the server)
@@ -499,15 +500,16 @@ has enough in hand. Not at fixed times: the buffers say when.
         | GO = the turn                 | no: nap 1 or 5 ms, ask again
         v
    block server (one command at a time, most urgent caller first) ---> card
-        '---- took N us, turn given back ---->  slowest read / write of this card
+        |---- each command took N us -------->  slowest read / write of this card
+        '---- piece done -------------------->  turn free
 ```
 
 **Taken over from [jobq](https://github.com/ensui-dev/jobq), a job queue for shared Linux machines, which solves the same task for memory:**
 
 | jobq | Here |
 |---|---|
-| one place decides, and a running job's reservation counts until it ends | `PACE_GO` is a turn; while music plays one background piece at a time is on its way. Two that ask at the same moment would both see the same sound in hand. In a model of the server that cost 253 gaps a minute (96 kHz / 24 bit, 95 ms); in ap30emu no gap, but the copy stopped for good, as each counted the other's piece as the card's slowness |
-| sessions with fewer jobs go first, then arrival; nobody waits forever | who found the turn taken goes before the one who had it. A copy without a pause in it would else keep the second writer out |
+| one place decides, and a running job's reservation counts until it ends | `PACE_GO` is a turn; one background piece at a time is on its way. Two that ask at the same moment would both see the same sound in hand. In a model of the server that cost 253 gaps a minute (96 kHz / 24 bit, 95 ms); in ap30emu no gap, but the copy stopped for good, as each counted the other's piece as the card's slowness |
+| sessions with fewer jobs go first, then arrival; nobody waits forever | who found the turn taken goes before the one who had it. A copy without a pause in it would else keep the second writer out. A write that waits for more sound keeps its place, but reads, which need less, may pass it |
 | only the last 5 runs count, and only for 30 days | the slowest piece is forgotten after 10 to 20 minutes: one odd pause doesn't keep hi-res songs from ever having a copy beside them. The price is a possible gap once in that time |
 | the estimate is per kind of command | reads and writes apart |
 | a client that dies leaves the queue | a turn not given back is free again after 5 s, a place in the order after 50 ms |
@@ -521,12 +523,16 @@ pause, not the size).
 **Full buffers last** (stereo): 0.53 s at 44.1 kHz / 16 bit, 0.18 s at 96 kHz / 24 bit, 0.08 s at 192 kHz / 24 bit, after the 20 ms.
 
 **Measured** ([T33](../milestones/t33.md) in ap30emu, 8 KiB pieces, every 50th write made longer): without asking 61 gaps in 26 s with pauses of
-250 ms at 96 and 192 kHz, 102 with 95 ms at 192 kHz. With it none where the buffers can hold the pause, else one, the first,
-which teaches the rule. The DAC's samples are the same as without a copy. Cost: 360 bytes of code and 16 of RAM in the player,
-until something there uses it.
+250 ms at 96 kHz, 102 with 95 ms at 192 kHz. With it none where the buffers can hold the pause, else one, the first, which teaches
+the rule. Play pressed during a copy (192 kHz, pauses of 95 ms, 16 different moments): no gap.
 
-**Limit.** When the last song is decoded to its end and the next can't be opened early (another output rate, the edge of a
-large folder), the player holds nothing that could run dry and the rule says "at once": a long write there makes that pause longer.
+**Changes to the file system** (creating, deleting, renaming) are several writes that can't stop half-way. Each takes its own turn
+(`pace_step`); one that got none within the time given goes ahead. Whoever starts such a change asks first and leaves it if the answer
+is `PACE_NEVER`.
+
+**Limits.** The first long pause a card ever makes is only known afterwards: with short buffers (96 and 192 kHz) it can cost one gap.
+When the next song can't be opened early (another output rate, the edge of a large folder), a piece that begins once the last buffers have
+played out can make that pause longer. That comes from reading the code; no run has shown it, and the pause's length wasn't measured.
 
 **Who uses it:** nobody in the player yet, only the test image T33; it has run only in the emulator so far, not on the player. `ap30_pace(volume)` gives the one state per device. Settings saves
 stay as they are: they are short. Not built: the library's index and copies over USB asking here, and apps writing files at all.
