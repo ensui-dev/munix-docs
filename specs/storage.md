@@ -534,8 +534,11 @@ is `PACE_NEVER`.
 When the next song can't be opened early (another output rate, the edge of a large folder), a piece that begins once the last buffers have
 played out can make that pause longer. That comes from reading the code; no run has shown it, and the pause's length wasn't measured.
 
-**Who uses it:** nobody in the player yet, only the test image T33; it has run only in the emulator so far, not on the player. `ap30_pace(volume)` gives the one state per device. Settings saves
-stay as they are: they are short. Not built: the library's index and copies over USB asking here, and apps writing files at all.
+**Who uses it:** the test image T33 and, since munix 096eb89, the library when it writes its index. The library is still switched off in the
+public image. An index on the card is written beside music only with the option `library-task.card_beside_music`, which is off until T33 has
+shown on the player that a card's pauses make no gaps. All results so far are from the emulator; there are no measurements from a device yet.
+`ap30_pace(volume)` gives the one state per device. Settings saves stay as they are: they are short. Not built: copies over USB asking here,
+and apps writing files at all.
 
 ### Agreed with the media and UI areas (before approval)
 * **A listing brings its own memory.** A pager's state (its samples, counts and heap: 3.5-4.7 KiB today) is the
