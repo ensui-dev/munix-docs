@@ -80,6 +80,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t25](t25.md) | T25: the first files written on a microSD card |
 | [t28](t28.md) | T28: how long writes to the internal flash take |
 | [t30](t30.md) | T30: the first files written on the internal volume |
+| [t33](t33.md) | T33: writing on the card while music plays from it |
 | [m12b](m12b.md) | M12b: settings store, the first flash writes |
 | [m13a](m13a.md) | M13a: USB mass storage, read-only |
 
