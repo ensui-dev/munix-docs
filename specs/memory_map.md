@@ -75,8 +75,9 @@ write-mask in bits 31:16) [TRM ch3.7].
 * **A store to the boot ROM is ignored, without a fault** (remap = 0): word, half word and byte at 0x0000, 0x008C and
   0x3FFC with the write buffer off, a word at 0x0000 also with it on; the ROM is the same afterwards. A read behind it (0x4000, 0xFFFC) and any
   access at 0x02000000 end in a bus fault; a store there with the write buffer on is imprecise, taken 6 instructions
-  later, BFAR not valid. Core A only; core B not tried, nor a store behind the ROM [AP30 device: [T31](../milestones/t31.md) R1, 2026-12-29].
-  So a store through a null pointer goes unseen: the kernel has to look for it itself.
+  later (`adds`; the very next one if that is an `sdiv`), BFAR not valid; stores at 0x4000 and 0xFFFC answer the same way. Core A
+  only; core B not tried [AP30 device: [T31](../milestones/t31.md) R1, [T32](../milestones/t32.md) R1, 2026-12-29].
+  So a store through a null pointer goes unseen: the kernel watches for it (D-049, [architecture.md](architecture.md) § 4.6).
 
 ### Peripheral bases [TRM fig 2-1]
 Every block occupies a 64 KiB window. IRQ numbers and DMA requests: [platform.md](platform.md) § Interrupts and § DMA.
@@ -242,4 +243,4 @@ when the corresponding address area is not used"]; treat gated banks as content-
 | Loader copy at 0x0304A000-0x0304DFFF, NOLOAD use of the loader area | [EM] | ETUDE.md §9 |
 | PMU-SRAM kept across reset | [EM] | ETUDE.md §9 (log ring) |
 | Loader markers survive soft reset, cleared by long press | [AP30, measured] | device tests |
-| Stores to the boot ROM ignored, bus faults behind it and at 0x02000000 | [AP30 device] | munix T31 R1, 2026-12-29 |
+| Stores to the boot ROM ignored, bus faults behind it and at 0x02000000 | [AP30 device] | munix T31 R1, T32 R1, 2026-12-29 |

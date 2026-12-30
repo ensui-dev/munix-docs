@@ -540,6 +540,15 @@ stays undetectable without an MPU. The hardware watchdog is also
 kicked from the watchdog timer while every critical task is on time, so a CPU-bound app (a game, a hang) starving
 the idle task does not reset the device. Details: munix docs/m10a.md.
 
+**Null pointers (D-049, built 2026-12-29; the watch itself measured on the device with [T32](../milestones/t32.md), the kernel's use of it
+only in the emulator so far):** a store to 0x0000-0x3FFF goes to the boot ROM, which ignores it ([memory_map.md](memory_map.md)). One of core A's four data
+watchpoints [AP30 device: DWT_CTRL 0x4F000000, largest range 2^15 bytes] covers the 16 KiB for writes and raises
+DebugMonitor, priority 0, 1 to 3 instructions after the store; without privilege and inside critical sections too. It
+goes the way of a fault: `fault_user_hook` ends the app, else the run ends. The event can overtake an `SVC` right behind
+the store; the hook takes that call back (SHCSR.SVCALLPENDED). With PRIMASK set the event is lost, only the
+watchpoint's MATCHED bit tells. A watchpoint is no MPU: it reports after the store, for a few power-of-two ranges, for all
+code alike. Interface: `port_watch_stores()` (munix/port_watch.h).
+
 **Implemented (munix M11a, 2026-12-20; passed on the device 2026-12-21):** layers 3 and 4.
 * Arena canaries = **guard zones** of 64 bytes below and above the app's region (address-dependent pattern),
   checked with the stack canary whenever the app leaves the CPU; a hit ends the app (GUARD).
