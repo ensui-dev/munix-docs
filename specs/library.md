@@ -221,9 +221,15 @@ out (the count), favourites full, a favourite not kept (stays set until it is ke
 ### Playing comes first
 * The library runs in its own task below the player, the browser and the UI. It reads at most 8 sectors at a time and
   looks for waiting requests in between.
-* **When it writes:** to the card only while nothing plays. To the internal volume also beside music: while something plays that needs little (up to 48 kHz and 16 bits, or
-  MP3 and Opus), writes go on, with a rest after one that took more than 20 ms. Beside anything larger, and while the file
-  itself is created, it waits for a pause and the status page says so.
+* **When it writes:** each write (at most 8 sectors) asks first for its turn at the device (D-050, [storage.md](storage.md) § Work that can wait):
+  it begins only while the music has more sound in hand than the slowest write seen on this device needs. A turn that doesn't come within
+  about a second, or can't come beside this song, shows on the status page as waiting for a pause. The index file itself is made
+  or removed only while nothing plays; if music starts meanwhile, each of those writes waits for its turn, 1 s at most, as
+  a change of the file system can't stop half-way.
+* **To the card beside music** only with the option `library-task.card_beside_music`, off until [T33](../milestones/t33.md) has passed on the
+  device. In ap30emu, on a card made to pause for 95 ms at every 18th write: 12 songs added to 4,010 took 94.8 s beside a FLAC of
+  44.1 kHz and 94.6 s without; the music was the same to the sample after its fade-in as without any writing, and so was a WAV of
+  192 kHz. There are no measurements from a device yet.
 * **RAM:** the task's stack of 2.4 KB (784 bytes of it never used [emu]) and four sectors for the reader are its own. The
   work itself needs 16 KiB, which it **borrows** while it looks or builds and gives back when someone else wants them; the work is then broken off and
   goes on later from its last saved state.

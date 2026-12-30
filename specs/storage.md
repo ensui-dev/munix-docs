@@ -723,6 +723,8 @@ has the wrong length or is out of range gives that one setting its default at lo
 | 0x010B | volume | u8, level 0-100: 0 silent, 1-41 = −80 to −40 dB (1 dB a step), 41-81 = −40 to −20 dB (0.5 dB), 81-100 = −20 to −1 dB (1 dB); written by the player only, never above 0x010C | 41 (−40 dB) |
 | 0x010C | highest volume | u8, level 1-100: the wheel stops there; an invalid value becomes the default, not 100 | 81 (−20 dB) |
 | 0x010D | volume shown as | u8, 0 level / 1 dB / 2 level with a % sign | 0 |
+| 0x010E | covers | u8, 0 in the look's own shades / 1 in full colour | 0 |
+| 0x010F | Repeat | u8, 0 list / 1 song / 2 off; written by the player only, apps can read it; any other value counts as list | 0 |
 | 0x0110 | EQ | u8 on, u8 bands (≤ 10), i16 preamp in 0.1 dB (−240-0), then per band u8 type (0 peak, 1 low shelf, 2 high shelf), u32 f0 (20-24000 Hz), i16 gain in 0.1 dB (±120), u16 Q × 100 (10-2000) | off |
 | 0x0120 | resume point | u8 volume (0 internal, 1 microSD), u8 flags (bit 0 playing), u32 folder hash, u32 file-name hash (`player_name_hash`), u32 frame | none |
 | 0x0121 | resume folder path | u8 n (0-8), n × u32: a hash of each level's folder name from the root (`player_name_hash` of its first 47 characters, as the browser keeps it); 0 = the root, or a point from before the path (then the folder hash above names a folder of the root). Written with the resume point (built 2026-12-24). | none |

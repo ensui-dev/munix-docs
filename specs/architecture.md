@@ -1055,6 +1055,11 @@ starts writing a new stream or format.
   position (DAC soft-mute first, so the cut is click-free), the stream service repositions, decoding resumes.
 * **Gapless scope v1:** same rate and output format, any codec pair whose switch fits the PCM ring (§ 3.5). The Echo
   Mini FOSS firmware proved this same-format path sample-exact on this SoC [EM audio.md § Echo Mini differences].
+* **Taking back what is queued** (`COREB_R_UNQUEUE`, protocol 3.2, 2026-12-30, for Repeat changed in a song's last seconds, M-107):
+  the newest queued stream leaves the queue as long as core B hasn't begun it. Core B has read none of its bytes then, as the
+  current stream ends where that one starts, so core A sets the input position back and queues the right song there, gapless.
+  Begun already (its first sound is at most one PCM ring away): the song heard plays out and the player jumps; 76 ms of silence in
+  ap30emu. No answer within 1 s is neither yes nor no: flush and open the song heard anew at its place. Only in ap30emu so far.
 
 ### 7.3 Sample-rate change [P]
 Cannot be gapless (one I2S clock). Sequence (audio.md § Gapless req. 6, made concrete):
