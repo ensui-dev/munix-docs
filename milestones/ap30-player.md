@@ -23,6 +23,9 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   by PIO (DMAC1's reach into HIGHRAM0 is not established), reads into SYSRAM by DMA.
 * **The EQ:** the stage `PEQB` on core B with its core-A half (`services/eq`). The stored EQ setting (key 0x0110) is
   applied at boot and whenever the key changes, so a UI only stores it (or sets it live with `PL_DSP_SET`).
+  The stage is a part of the store too (`peq.mmod`), read into core B's memory each time core B starts. Without it the music plays
+  without the EQ, and the setting says "failed". For stereo FLAC
+  with more than 16 bits above 96 kHz the EQ is off: core B has no time for both (M-187).
 * **The power manager** (`services/power`, as T15):
   * Power's short press switches the screen off and on; held alone for 2 s it switches the player off (below; the
     hardware's own cut comes at about 8 s and saves nothing);
@@ -47,7 +50,8 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   The store writes it soon after a track change or a pause, otherwise every 60 s (below). A reset in between goes back
   to the last place stored, so by up to a minute; after a pause it is the exact frame. At boot it finds the folder again by its path from the
   card's root (up to the browser's 8 levels, a hash of each level's name, `SET_K_RES_PATH`) and starts there: playing if it was playing, else paused at the same frame (`player_cfg.resume_paused`;
-  Play starts it). It holds through a reset and through switching off. A kept store also keeps its theme: the player's
+  Play starts it). After a fault, a watchdog restart or a loss of power it is always paused. No start is louder than level 81 (-20 dB): a
+  higher stored volume comes down to it, and the listener chooses more again. It holds through a reset and through switching off. A kept store also keeps its theme: the player's
   default (blue) seeds only a fresh one.
 * **Card swaps:** the microSD can be pulled and put back (or swapped) at any time, with or without USB. Out: every
   card read fails at once, one already waiting for data within about 4 ms (ap30emu, M-029: the driver looks at card
@@ -104,12 +108,13 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   after the start-up card is sent (M-058). ap30emu: the menu is drawn 0.40 s after the first stage begins; the
   loader's own time is not in that. On the device, from a restart to the player's USB in the computer's log: 1.53 s with a
   build that has this start and more (one restart), 2.71 to 2.74 s before; device_queue.md row 35 has the rest.
-* **Home:** with the library switched on, the player's home is the library's first screen: Artists, Albums, Songs, Genres,
+* **Home:** the player's home is the library's first screen: Artists, Albums, Songs, Genres,
   Playlists (Favourites is its first row), Folders and Settings. Function goes there from anywhere, and pressed again
   there it returns to the place it came from: the screen, its list and the row. When home was reached another way, it goes to
   the song. The playing song's line under the rows can be chosen like a row, and OK opens the song. After switching on the player goes to the song it was at, or stays at home without one. While the music is read for
-  the first time, home says so with the waiting sign, how many songs of how many, and Folders works meanwhile. Without the
-  library, as in the image today, home is the menu.
+  the first time, home says so with the waiting sign, how many songs of how many, and Folders works meanwhile. In an image
+  without the library, home is a menu. What the library writes: one index file in the hidden folder `.munix` on the card; the
+  music itself is only read.
 * **The song's options (UI backlog B-8):** OK on the song, or holding Function (400 ms) anywhere, opens them beside the song:
   Favourite, Repeat (Off, List, Song), Equaliser (the preset, as in Settings) and Show folder, which lists the song's folder with the
   song selected. A row that can't be used now is dimmed, and OK on it says why. Left and Right step the others. Back, or
@@ -143,8 +148,8 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   * Saved 3 s after the last change (a lowered volume or limit after about 0.5 s), the place every 60 s and on a pause
     or a track change. A save waits for a pause in key use, 0.4 s without a key and 3 s at most, because the flash is
     busy for up to 95 ms now and then.
-  * Switched off by its user or by an empty battery, the player comes back **paused** at its place. After a crash or a
-    reset it goes on playing.
+  * Switched off by its user or by an empty battery, the player comes back **paused** at its place. After a crash or
+    a sudden loss of power it is paused too; after a plain reset it goes on playing.
   * A power cut during a save leaves the old or the new settings (ap30emu, 159 cuts at 8 places). Every write stays in
     MUNIX's area, the last 1 MiB of part 1.
   * Going back to an image without this option starts with that image's defaults; the stored settings stay.
@@ -156,6 +161,10 @@ grown from T23 (the UI as an app), which stays the test of the app path.
     has changed, only the sectors that differ; the file's CRCs tell a copy cut short by a power loss. With the card out
     the UI reads its chosen theme from the copy too.
 * **Known limit (M-061):** uncompressed 192 kHz music on the internal volume can have a 40 ms gap during a long save.
+* **FLAC with 24 bits at 192 kHz can still drop out, but only extreme files** (M-186): in ap30emu four made-up files in the
+  usual form, two of which had gaps before, play without any, and so does one with blocks of 8,192 samples. Very loud files
+  with such blocks and files with predictors of order 32 throughout take longer to decode than they play. At 96 kHz the
+  heaviest file that could be made plays without gaps. Not measured on a player.
 
 * **Memory watch (`products/ap30-player/guard`, since 2026-12-30):** `kernel/guard` looks at the player's code, read-only data
   and vector table, 4 KiB every 100 ms, and at every task's record each time. Damage ends in a restart that goes on with
@@ -184,6 +193,10 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   and % stay built in, and without the file the titles are drawn in a built-in size.
   **121 KB on 2026-12-28** (124 032 bytes): the main program starts at 0x03053000, and the arena takes the 8 KB more
   below it. The base keeps 200 704 bytes for its code.
+  **122 KB on 2026-12-31** (124 544 bytes): the protection for apps took 3.5 KB of code; three unused gaps between the
+  buffers (4.6 KB) went to the arena and the code. The main program started at 0x03052C00 and ends below 0x03084B00.
+  **121 KB on 2027-01-01** (124 032 bytes): the library was switched on, whose writing to the card needed 0.4 KB more code. 0.5 KB
+  that neither the UI nor its borrowed memory used went to the code, which starts at 0x03052A00.
 * **Letters beyond ASCII:** the image's font file also has the Latin letters with marks (é, ã, š, ł) and signs such as ’ “ €
   in the player's own letters, at each text size. Japanese and everything else comes from a font file on the card or the
   internal storage.
@@ -197,9 +210,27 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   (`SETK_KEYMAP`), short and long. With the screen off, Play, Left and Right keep play / pause, previous and next.
 * **Favourites (F-001, UI backlog B-8):** the song's options start with Favourite, Yes or No, for the playing
   track; OK, Left and Right change it. When a change can't be made or kept, the row says why. The list of all
-  favourites is one of the library's; it shows once the library is switched on.
+  favourites is one of the library's.
+* **Music library (`products/ap30-player/library`), on by default:** songs, artists, albums and genres of the card, read from
+  the files' tags and sorted, and its playlists. The first reading of a card takes longest; after that, a start only looks for
+  changes, and the lists can be used meanwhile. After one song has changed everything is sorted again in the background.
+  * Only the card's music is in it. Music on the internal volume plays from Folders.
+  * The index lies on the card, in a hidden folder (`.munix`), at least 8 MB, more for more than 12,000 songs. Nothing else on
+    the card is written. Deleting the folder on a computer removes it; the player makes it again at its next start.
+  * It is written only while no music plays. The card can be pulled out or the power can go meanwhile: the next start reads
+    again what is missing. In ap30emu that left every other file as it was; on a FAT32 card a power cut in the first
+    moments can leave some space (0.5 MB seen) marked as used until a computer repairs the card.
+  * A card that wasn't removed cleanly from a computer is checked first, as far as the index's own files go. If they share
+    space with another file, nothing is written there, and the library says so. Lists that are there stay usable.
+  * If the card is full, the home screen says so and the lists are missing. Folders and playing still work. Free 8 MB and
+    choose Try again.
+  * Tried in ap30emu on 2027-01-01, every other file on the card compared before and after, none changed: FAT32 and exFAT, the
+    power cut after 3 to 16,450 written sectors (15 runs), full cards, damaged indexes, songs added and removed, music
+    started during the first reading. Not tried on a device yet: FAT32, full or write-protected cards.
+  * A folder that can't be read is left out and counted (`bad_folders`), and tried again at the next start.
+  * Files the player can't play are listed, dimmed, with the reason.
 * **Playlists (`products/ap30-player/playlists`):** the `.m3u` and `.m3u8` files on the card are lists of the library, by
-  name, once it is switched on. They are read when the library is, and only read. An entry is the song at its path; if
+  name. They are read when the library is, and only read. An entry is the song at its path; if
   there is none, the one song with that file name in a folder of that name. Others are left out. At most 256 lists.
   With 4,010 songs in ap30emu, three lists, one of 2,000 songs, add 3 s to the 21 s of a first reading.
   Paths an Android player wrote (`/storage/1A2B-3C4D/Music/...`) are taken from the card's top.
@@ -376,7 +407,8 @@ version 1), redrawn each second while it is open. The image header carries the p
 ## Build
 `SOURCE_DATE_EPOCH=1795564800 make PRODUCT=products/ap30-player/image.toml` gives `build/ap30-player/AP30PLAY.IMG`.
 
-Image sha256 49260108ea32f733c5e003c189110e85a6ee981eca07093758aa4826df8d8aaa.
+Image sha256 0388fafac220d412841a8161cd8bdcef3dad91def5d225f0e7c23efc66b2ddb5. The version of 8e4d7b4
+(2027-01-01) is aba1dbc4f2751dda54b3b8ba1dce7320c883d526d52f0e637e701c711264f8cf; its own page named an older sum by mistake.
 
 ## Runs
 2026-12-27, an earlier build with the kept settings (sha256 8f3002c9...), the same owner and card: theme, key actions and

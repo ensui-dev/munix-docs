@@ -107,3 +107,4 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t22](t22.md) | T22: emulator calibration probes (built 2026-12-24: parts 1-3 and 5-8; part 4 in M13a's place, W gated) |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
 | [t27](t27.md) | T27: the talk with the Bluetooth module |
+| [t36](t36.md) | T36: sound over Bluetooth |
