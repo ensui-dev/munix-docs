@@ -59,7 +59,11 @@ an index of the internal volume's own music. Decisions: D-040 (part of the alpha
   volume's change counter. A file of the wrong size or in pieces is not written to: it is deleted and created again.
 * **Create** makes `.munix/` too (the hidden folder, D-048) if it is missing. Its answers are cases of their own: done, no room, room but not in one
   piece, no free entry in the folder, not writable, not ejected (below), I/O error, volume gone.
-  The new file's sectors hold whatever was there before, so only magic and CRC count.
+  The new file's sectors hold whatever was there before: pieces of deleted files, which anyone would get who copies the
+  file from the card (M-111 in the [bug list](../milestones/bugs.md)). So all of it is cleared, 8 sectors at a time and with the same turns as the index itself; a
+  mark in its last sector, written after that, makes the file count. Stopped in between, by music or because the memory is wanted
+  back, it goes on where it was; after a restart or a card change from the start. 8 MiB take about 3.4 s in ap30emu. A file with the mark
+  of an earlier build is cleared once. Until the mark is there, after a power cut too, old pieces can still be in it.
 * **What a power cut costs while the file is created or enlarged** (host-tested). The new file is made
   as `.munix/NEW.TMP` in steps and renamed when it is complete; an old one is renamed
   to that name and then deleted in steps. At every moment an entry names all clusters but one step's, and the
