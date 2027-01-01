@@ -54,6 +54,27 @@ function pageTitle(file: string): string {
   return h ? h[1].replace(/[`*_]/g, '').trim() : file
 }
 
+// architecture/: one folder per part, one folder per chapter; the names of the chapters are the headings of the part's README.
+function architecture(): DefaultTheme.SidebarItem {
+  const dir = join(root, 'architecture')
+  const parts = existsSync(dir) ? readdirSync(dir).filter((d) => existsSync(join(dir, d, 'README.md'))).sort() : []
+  return {
+    text: 'Architecture', link: '/architecture/', collapsed: true,
+    items: parts.map((part) => {
+      const chapters = readFileSync(join(dir, part, 'README.md'), 'utf8').split(/^## /m).slice(1)
+      return {
+        text: pageTitle(`architecture/${part}/README.md`), link: `/architecture/${part}/`, collapsed: true,
+        items: chapters.map((c) => ({
+          text: c.split('\n')[0].trim(), collapsed: true,
+          items: [...c.matchAll(/^\| \[(.+?)\]\((\S+?)\.md\)/gm)].map((m) => ({
+            text: m[1].split(':')[0], link: `/architecture/${part}/${m[2]}`,
+          })),
+        })),
+      }
+    }),
+  }
+}
+
 function sidebar(): DefaultTheme.SidebarItem[] {
   const order = layoutOrder()
   return sections.map(({ dir, title, auto }) => {
@@ -89,6 +110,7 @@ export default defineConfig({
   rewrites: {
     'README.md': 'index.md',
     ':dir/README.md': ':dir/index.md',
+    ':dir/:sub/README.md': ':dir/:sub/index.md',
   },
   markdown: {
     // The pages contain no intended HTML; text such as `<id>` or `<= 0x40` must stay text.
@@ -143,7 +165,7 @@ export default defineConfig({
     siteTitle: false,
     nav: [],
     sidebar: [
-      ...sidebar(),
+      ...sidebar().flatMap((s) => (s.text === 'Specifications' ? [s, architecture()] : [s])),
       { text: 'Contribute', link: '/CONTRIBUTING' },
     ],
     outline: { level: [2, 3] },
