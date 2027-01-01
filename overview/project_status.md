@@ -1,6 +1,6 @@
 # Where MUNIX stands
 
-In plain words, for AP30 owners who found this site. State of 28 December 2026.
+In plain words, for AP30 owners who found this site. State of 1 January 2027.
 
 **namix, the AP30 player built with MUNIX, is not ready to install.** You can make a firmware file of it [in your browser](https://munix.ensui.dev/builder)
 and [try it in an emulator](https://munix.ensui.dev/try) on your computer. Please don't put that file on a player yet: there is no
@@ -11,36 +11,43 @@ that most people need every day, and a mistake while installing it can leave a p
 
 ## What works today
 
-On one AP30, in daily use since 26 December 2026:
+Earlier versions have been in daily use on one AP30 since 26 December 2026. **The version of 1 January has not run on a player yet.**
+What the player does:
 
 * plays WAV, FLAC, MP3, DSD and Opus from the microSD card and the internal storage, without gaps between tracks (the formal test runs are still to be done; rare exceptions are in the
   [bug list](../milestones/bugs.md));
 * browses folders, shows covers and track information;
-* an equaliser, themes, text sizes, and a choice of what the keys do;
+* an equaliser, two colourings, text sizes, and a choice of what the keys do;
 * keeps its settings and its place in the music when it is switched off;
 * a computer can read the card and the internal storage over USB, but not write to them.
 
-**New in the source since 28 December 2026, so far only run in the emulator:** the player has a look of its own in two
-colourings, blue and pale, instead of the themes it had before. The last line of each screen names the keys that do something
-there. Theme files don't work with this look, and Left no longer goes back in lists; the Back key does.
+The player has a look of its own in two colourings, blue and pale. It has been in use on one player since 28 December 2026. The last
+line of each screen names the keys that do something there. Theme files don't work with this look, and Left doesn't go back in
+lists; the Back key does.
 
-**Also new, and also only run in the emulator:** a home screen can open apps that lie as files on the card, and comes back when they
-end. Only a test image, [T29](../milestones/t29.md), does this so far; the player doesn't yet.
+**New since 1 January 2027:**
+
+* **The music library is on:** artists, albums, songs, genres, the playlists (`.m3u`, `.m3u8`) on the card and your favourites. Its list is one file in
+  the hidden folder `.munix` on the card; your music is only read. Music on the internal storage plays from Folders. Earlier
+  versions with the library have run on one player with one card. The version of 1 January has been tried in the emulator only. Other cards have
+  not been tried on a player.
+* **Apps from the card:** a page lists the apps that lie as files on the card or the internal storage. Only apps for the built-in
+  interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. This
+  page has been tried in the emulator.
+* **Volume:** no start is louder than level 81 of 100, and after a crash or a loss of power the player waits for Play.
+* **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
+  equaliser is off for DSD and for stereo FLAC with more than 16 bits above 96 kHz; the setting says so. Tested on a computer and in
+  the emulator only.
+
+**Known limit:** FLAC with 24 bits at 192 kHz plays without gaps in the emulator in its usual form. Extreme files, such as very loud ones in
+blocks of 8,192 samples, can still drop out.
+Everything else is in the [bug list](../milestones/bugs.md) and on [the player's page](../milestones/ap30-player.md).
 
 ## What is missing
 
 These come before the player's first test release ("alpha"):
 
-* the music library: artists, albums, search and playlists. Its screens, without one for search, and the part that sorts the music
-  for them are written and have run in the emulator with up to 20,000 songs. It is still switched off, so the player shows
-  "Not in this version" there: it has to write to the internal storage, and that is tried on a player first. A test image for it, [T30](../milestones/t30.md),
-  ran on a player for the first time on 28 December. It stopped before it wrote anything, because that storage was marked as not cleanly removed.
-  It can deal with such a mark now and waits for its second run. It puts the files on the internal storage at risk, so its page starts with two copies.
-  Playlists (`.m3u` and `.m3u8` files on the card) are written too, only for reading and playing, and are switched on together with the library.
-  A search is written as well, but it has no screen yet;
-* favourites: in the newest source you can mark the playing track in the track menu, and it stays marked after a restart. This has
-  run in the emulator only, not on a player yet. The list of your favourites is written too and is switched on together with the
-  library;
+* the library's test on a player in its present version, and a screen for its search, which is written but can't be reached yet;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
 * Bluetooth, and use as a USB sound card;

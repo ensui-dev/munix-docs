@@ -1,10 +1,12 @@
 # Music library, favourites and playlists (MUNIX)
 
-**Status, 2026-12-29: built and on MUNIX's main branch, switched off in the player's image.** Artists, albums, genres, all songs,
-favourites, playlists from the card and the search work in ap30emu; the search has no screen yet. The host tests go to 100,000
-songs. **There are no measurements from a device yet.** It writes files, to the card or to the internal volume, and each kind of
-write passes a device test of its own first (D-017); until then both are off in the player's image, and the library with them. Not built yet:
-an index of the internal volume's own music. Decisions: D-040 (part of the alpha). It builds on the file service (D-037,
+**Status, 2027-01-01: on in the player** (munix 8e4d7b4). Artists, albums, genres, all songs, favourites, playlists from
+the card and the search work in ap30emu; the search has no screen yet. The host tests go to 100,000 songs. **There are no
+measurements from a device yet.** The index is one file in the hidden folder `.munix` on the card, written only while no
+music plays. Nothing is written on the internal volume: the fallback described below is built but switched off until its
+writes have passed their device test (D-017). The favourites are not in the index: they are in MUNIX's own area of the
+internal flash, as before. Only the card's music is in the library; an index of the internal volume's own music is not
+built yet. Decisions: D-040 (part of the alpha). It builds on the file service (D-037,
 [storage.md](storage.md), The file service).
 
 [host] is counted by the host tests, [emu] measured in ap30emu with the write times of one player's internal flash (M12b),
@@ -86,6 +88,7 @@ an index of the internal volume's own music. Decisions: D-040 (part of the alpha
 * After a cut each sector may be old, new, mixed or unreadable. Each block of 8 sectors has a CRC in the copy's block
   table, and the header has a CRC over itself and that table. A copy with a wrong header is not used. A block that
   fails later makes the copy invalid and starts a build.
+* What the library reads from its index file is checked (M-124). What doesn't fit is thrown away and built anew.
 * **A write is at most 8 sectors**, the most the flash driver takes in one command by default (option
   `soc-rknanod-mshc.write_max`; the player doesn't build with less). The sort and the finished lists use
   that size, other parts are written a sector at a time.
@@ -439,10 +442,10 @@ They need no index and belong to the browser's service, whose task reads the sto
 | 1. Favourites' store, `BRS_FAV` and `BRS_FAVS` | on main; host tests with power cuts, ap30emu |
 | 2. Tags: album artist, genre, disc | on main; host tests, fuzzing |
 | 3. Index format, walk, sort, reader | on main; host tests up to 100,000 songs, with power cuts |
-| 4. Index file on the card or the internal volume | on main, switched off; ap30emu. **Next: device tests of its writes** |
+| 4. Index file on the card or the internal volume | on the card: on in the player since 2027-01-01; on the internal volume: on main, switched off. Both in ap30emu. **Next: device tests of its writes** |
 | 5. Player source, `LIB_*`, favourites' list, songs that can't be played | on main; gapless in ap30emu |
 | 6. Screens | the UI's; first ones on main |
-| 7. Playlists, read-only; search | on main, switched off with the library; the search without a screen |
+| 7. Playlists, read-only; search | on in the player since 2027-01-01; the search without a screen |
 
 ## Open
 1. Should "The" at the start of a name be ignored in sorting? Proposed: no, a setting later if asked for.

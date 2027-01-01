@@ -80,7 +80,9 @@ ring that never stops, and what has been played is cleared behind it. So when so
 to be silence, never noise or a repeated piece. Volume counts as a safety matter: a start never comes at full volume, and after a
 crash the player waits for the Play key.
 
-*The volume rules are decided, but not in a released version yet; the rest is a working draft.*
+*The two volume rules are built, and in the player's image since 2027-01-01: no start is louder than level 81 of 100 (-20 dB), and after a
+crash, a watchdog restart or a loss of power the player waits for Play. That image has not run on a device yet. The rest is a
+working draft.*
 
 ## Storage, apps and interfaces
 
@@ -92,10 +94,12 @@ held down or when the music needs the card ([storage.md](storage.md)).
 *Working draft. Some limits are open.*
 
 ### 9. Keeping programs apart without memory protection
-The chip can't fence programs in. How apps are kept apart without that is being reworked; until then
-[D-008](decisions.md) applies.
+The chip can't fence programs in, so the kernel doesn't start everything. Apps that are part of the image are trusted with it. From a
+card or the internal storage only two kinds may start: modules for the VM, and native code that the kernel has checked
+first. Native code without that check is refused, and there is no way to start it anyway.
 
-*Being reworked.*
+*Built. The check for native code is switched off in the player (option `checked_apps`) until it has passed everything on its list;
+until then only apps for the VM start from storage.*
 
 ### 10. Every part has an interface
 Every block of the chip and every chip on the board gets a place in the kernel's interfaces: a driver, or a written reason why

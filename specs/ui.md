@@ -177,7 +177,7 @@ The row heights move from D-026's first 18 / 22 / 26 px to the 4 px grid: 20 / 2
 * **retro:** coloured, MUNIX's own 16-colour palette; the retro default (D-029).
 * **retro LCD:** MUNIX's own 4-tone palette.
 
-**Theme files (UI backlog S-1, S-6):** `.mthm` files in `.munix/themes` on the microSD or the internal volume. A file
+**Theme files (UI backlog S-1, S-6; the format is going to change):** `.mthm` files in `.munix/themes` on the microSD or the internal volume. A file
 names a smooth built-in theme as its base (fonts, icons, type sizes) and brings every colour role, the parts above and
 up to five **marks**, each a one-colour coverage mask: the theme's glyph at 16 px (the playing track's row) and 32 px
 (the menu's Now playing tile), its number for Now playing, and two numbers for the boot and charging screens. The app

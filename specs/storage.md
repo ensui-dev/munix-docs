@@ -534,8 +534,8 @@ is `PACE_NEVER`.
 When the next song can't be opened early (another output rate, the edge of a large folder), a piece that begins once the last buffers have
 played out can make that pause longer. That comes from reading the code; no run has shown it, and the pause's length wasn't measured.
 
-**Who uses it:** the test image T33 and, since munix 096eb89, the library when it writes its index. The library is still switched off in the
-public image. An index on the card is written beside music only with the option `library-task.card_beside_music`, which is off until T33 has
+**Who uses it:** the test image T33 and, since munix 096eb89, the library when it writes its index. The library is on in the
+player since 8e4d7b4 (2027-01-01). An index on the card is written beside music only with the option `library-task.card_beside_music`, which is off until T33 has
 shown on the player that a card's pauses make no gaps. All results so far are from the emulator; there are no measurements from a device yet.
 `ap30_pace(volume)` gives the one state per device. Settings saves stay as they are: they are short. Not built: copies over USB asking here,
 and apps writing files at all.
@@ -639,7 +639,7 @@ MUNIX's 0x63800. Aerogel image D reads and writes no internal sector at all: its
 |---|---|
 | 0-63 | settings ring: 32 slots of 2 sectors |
 | 64-79 | a copy of the chosen theme's file, for the start-up and power-off screens and for a start without its card |
-| 80-2047 | reserved for MUNIX (favourites, bookmarks, the library index: beta) |
+| 80-2047 | reserved for MUNIX (favourites, later bookmarks). The library's index isn't here: it is a file on the card, in `.munix` |
 
 **The theme's copy** (built, emulator; written only with the option `flash_settings`): the `.mthm` file as it is, from
 sector 64, zeros after its end; one copy, no header. The file's own CRCs tell a copy cut short by a power loss, and it

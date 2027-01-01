@@ -1,5 +1,8 @@
 # Making a theme
 
+> [!WARNING]
+> **The theme file format is going to change.** A theme you make now will probably have to be converted later. There is no date yet.
+
 > [!IMPORTANT]
 > **The AP30 player in today's source can't use theme files.** Since 28 December 2026 it has a look of its own in two
 > colourings, blue and pale (**Settings**, then **Colours**). A theme file builds on MUNIX's dark or light theme, and the
