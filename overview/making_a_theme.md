@@ -5,9 +5,8 @@
 
 > [!IMPORTANT]
 > **The AP30 player in today's source can't use theme files.** Since 28 December 2026 it has a look of its own in two
-> colourings, blue and pale (**Settings**, then **Colours**). A theme file builds on MUNIX's dark or light theme, and the
-> player no longer contains those, so it shows the file as "Damaged" even when nothing is wrong with it. Theme files stay a part of MUNIX, for
-> firmwares that have the dark or the light theme. To try this page, use the source from just before the change (step 3).
+> colourings, blue and pale (**Settings**, then **Colours**), and since 1 January 2027 it no longer looks for theme files at all. They
+> stay a part of MUNIX, for firmwares that have its dark or light theme. To try this page, use the source from just before the change (step 3).
 
 A theme file changes the colours of a firmware built with MUNIX, and can add small one-colour drawings. It is a file on the
 card: you do not build the firmware for it, and you need only Python 3.11 or newer and the

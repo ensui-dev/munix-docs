@@ -190,8 +190,8 @@ gives up its year, never a figure of the track. A track without an album does no
 A product names its themes in its tokens file; the first one is what a fresh player starts with. MUNIX's four above stay
 with MUNIX. The AP30 player, which started in retro until 2026-12-28 (D-029), has its own two, blue and pale.
 
-A theme file needs its base theme in the image. An image without dark and light, as the AP30 player's is, can't use one:
-it is still listed, and choosing it says "Damaged" (to be changed: the file is sound, it doesn't fit).
+A theme file needs its base theme in the image. An image with the theme files' service but without dark and light lists a file
+and says "Damaged" when it is chosen, though the file is sound. The AP30 player has neither since 2027-01-01.
 
 A theme may set `weight = "bold"`, which puts every text role in the bold weight. Both retro themes do, for the
 chunkier pixel look.

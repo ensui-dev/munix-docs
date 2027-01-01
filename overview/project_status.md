@@ -22,7 +22,7 @@ What the player does:
 * a computer can read the card and the internal storage over USB, but not write to them.
 
 The player has a look of its own in two colourings, blue and pale. It has been in use on one player since 28 December 2026. The last
-line of each screen names the keys that do something there. Theme files don't work with this look, and Left doesn't go back in
+line of each screen names the keys that do something there. The player doesn't use theme files, and Left doesn't go back in
 lists; the Back key does.
 
 **New since 1 January 2027:**
@@ -34,13 +34,17 @@ lists; the Back key does.
 * **Apps from the card:** a page lists the apps that lie as files on the card or the internal storage. Only apps for the built-in
   interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. This
   page has been tried in the emulator.
+* **Start and power-off screen:** it shows the name namix. Tried in the emulator only.
 * **Volume:** no start is louder than level 81 of 100, and after a crash or a loss of power the player waits for Play.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
-  equaliser is off for DSD and for stereo FLAC with more than 16 bits above 96 kHz; the setting says so. Tested on a computer and in
-  the emulator only.
+  equaliser is off for DSD, and has one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
+  passed its own test on a player; the player's firmware with it has run in the emulator only.
 
-**Known limit:** FLAC with 24 bits at 192 kHz plays without gaps in the emulator in its usual form. Extreme files, such as very loud ones in
-blocks of 8,192 samples, can still drop out.
+**Known faults of this version:**
+
+* Music at 176.4 kHz doesn't work yet: on a player it probably plays at about twice its speed. The fix comes with the next version.
+* DSD128 drops out, because decoding it takes longer than playing it. DSD64 plays.
+
 Everything else is in the [bug list](../milestones/bugs.md) and on [the player's page](../milestones/ap30-player.md).
 
 ## What is missing
@@ -50,7 +54,7 @@ These come before the player's first test release ("alpha"):
 * the library's test on a player in its present version, and a screen for its search, which is written but can't be reached yet;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
-* Bluetooth, and use as a USB sound card;
+* Bluetooth, and use as a USB sound card. Play and pause over Bluetooth work in a [test program](../milestones/t37.md), not in the player yet;
 * an updater that goes back to the old version by itself when a new one fails;
 * a way into the recovery mode from the computer, without holding buttons;
 * two things in [the builder](https://munix.ensui.dev/builder): adding parts that a firmware doesn't have, and choosing by what you need.
