@@ -39,10 +39,13 @@ lists; the Back key does.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
   equaliser is off for DSD, and has one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
   passed its own test on a player; the player's firmware with it has run in the emulator only.
+* **Bluetooth:** music on wireless headphones or a speaker, with its own screen in the settings and a volume of its own, never above level 81. The device's keys
+  for play, pause, next and previous work. Tried in the emulator only, not yet on a player.
+* **Music at 176.4 kHz** plays at its right speed again; by calculation, an earlier version of 1 January played it about twice as fast. The right speed was measured on a player with a
+  [test program](../milestones/m7b.md).
 
-**Known faults of this version:**
+**Known fault of this version:**
 
-* Music at 176.4 kHz doesn't work yet: on a player it probably plays at about twice its speed. The fix comes with the next version.
 * DSD128 drops out, because decoding it takes longer than playing it. DSD64 plays.
 
 Everything else is in the [bug list](../milestones/bugs.md) and on [the player's page](../milestones/ap30-player.md).
@@ -54,9 +57,10 @@ These come before the player's first test release ("alpha"):
 * the library's test on a player in its present version, and a screen for its search, which is written but can't be reached yet;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
-* Bluetooth, and use as a USB sound card. Play and pause over Bluetooth work in a [test program](../milestones/t37.md), not in the player yet;
+* Bluetooth's test on a player, and use as a USB sound card;
 * an updater that goes back to the old version by itself when a new one fails;
-* a way into the recovery mode from the computer, without holding buttons;
+* a tested way into the recovery mode from the computer, without holding buttons. It works on a player in [test programs](../milestones/m13a.md); the player
+  has the same code, but hasn't been tried with it, and the tool on the computer still needs administrator rights;
 * two things in [the builder](https://munix.ensui.dev/builder): adding parts that a firmware doesn't have, and choosing by what you need.
   Leaving parts out works, in the browser and [on the command line](../milestones/builder.md);
 * an install and recovery guide;
