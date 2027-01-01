@@ -82,6 +82,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t28](t28.md) | T28: how long writes to the internal flash take |
 | [t30](t30.md) | T30: the first files written on the internal volume |
 | [t33](t33.md) | T33: writing on the card while music plays from it |
+| [t40](t40.md) | T40: does USB survive a restart, and does the boot loader then appear? |
 | [m12b](m12b.md) | M12b: settings store, the first flash writes |
 | [m13a](m13a.md) | M13a: USB mass storage, read-only |
 
