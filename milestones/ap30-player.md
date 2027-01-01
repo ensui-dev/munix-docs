@@ -24,8 +24,9 @@ grown from T23 (the UI as an app), which stays the test of the app path.
 * **The EQ:** the stage `PEQB` on core B with its core-A half (`services/eq`). The stored EQ setting (key 0x0110) is
   applied at boot and whenever the key changes, so a UI only stores it (or sets it live with `PL_DSP_SET`).
   The stage is a part of the store too (`peq.mmod`), read into core B's memory each time core B starts. Without it the music plays
-  without the EQ, and the setting says "failed". For stereo FLAC
-  with more than 16 bits above 96 kHz the EQ is off: core B has no time for both (M-187).
+  without the EQ, and the setting says "failed". Beside stereo FLAC with more than
+  16 bits above 96 kHz there is time for one band, as long as the chip's FLAC filter (HIFIACC) works; if it fails, the EQ goes off
+  for such files, in the middle of a song too (M-187). For DSD it is always off.
 * **The power manager** (`services/power`, as T15):
   * Power's short press switches the screen off and on; held alone for 2 s it switches the player off (below; the
     hardware's own cut comes at about 8 s and saves nothing);
@@ -94,12 +95,13 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   its two 8 KiB transfer buffers (`products/ap30-player/workram`, which the library borrows while it builds its index) and
   the USB tasks' stacks live in PMU-SRAM; reads into memory that DMAC1 is not known to
   reach (PMU-SRAM, HIGHRAM0) go by PIO.
-* **Start-up and power-off screens (UI backlog S-9, `ui/core/card.c`):** the chosen theme's, drawn by the base: at
-  start from the moment the settings are read until the UI's first frame (nothing waits for it), and for 0.7 s when an
-  app asks for the power-off (`SYSI_POWER_OFF`) or Power is held. The base then keeps the place and the settings, ends the app, draws the
-  screen and releases the supply; where USB power keeps the chip on it stays dark until Power is pressed anew. A theme
-  file's own screens need its copy on the internal flash, so they need `flash_settings` (below); without it a theme
-  file shows the built-in theme's.
+* **Start-up and power-off screens:** the firmware's name in the chosen colours, drawn by the base: at start from the
+  moment the settings are read until the UI's first frame (nothing waits for it), and for 0.7 s when an app asks for the
+  power-off (`SYSI_POWER_OFF`) or Power is held. The base then keeps the place and the settings, ends the app, draws the
+  screen and releases the supply; where USB power keeps the chip on it stays dark until Power is pressed anew. The
+  drawing is `products/ap30-player/ui/look/name.txt`; `namepix.py` beside it makes the rows the base draws (1 KB). No
+  text or font is drawn by the base, which makes its code 8.8 KB smaller than with the kit's start screen
+  (`ui/core/card.c`, where a theme file can bring its own pictures); that one stays in the kit for other firmwares.
 * **The start (2026-12-27):** the image has a small first stage (`products/first-stage`, `soc/rknanod/first`): the
   boot loader reads only that, and it reads the rest itself, at the internal flash's full speed. Each part is
   checked by its CRC, with three tries; when one stays bad, it restarts into the loader's USB mode with a cable in,
@@ -161,10 +163,13 @@ grown from T23 (the UI as an app), which stays the test of the app path.
     has changed, only the sectors that differ; the file's CRCs tell a copy cut short by a power loss. With the card out
     the UI reads its chosen theme from the copy too.
 * **Known limit (M-061):** uncompressed 192 kHz music on the internal volume can have a 40 ms gap during a long save.
-* **FLAC with 24 bits at 192 kHz can still drop out, but only extreme files** (M-186): in ap30emu four made-up files in the
-  usual form, two of which had gaps before, play without any, and so does one with blocks of 8,192 samples. Very loud files
-  with such blocks and files with predictors of order 32 throughout take longer to decode than they play. At 96 kHz the
-  heaviest file that could be made plays without gaps. Not measured on a player.
+* **FLAC uses the chip's own filter, HIFIACC** (predictors of order 3 to 32; M12a's device run compared 6,734 subframes with the
+  CPU's, all equal). In ap30emu, with the filter's time fitted to that run, eight demanding 24-bit files (seven at 192 kHz, one at
+  96; blocks of 8,192 samples and order 32 throughout among them) play without gaps and exact from the first sample. If the filter
+  stops answering, one block (4,096 samples in the test) is silent and the CPU decodes from there on; the heaviest files can then
+  drop out (M-186). The player itself has not been run on a device with the filter on.
+* **Known limit (M-201): DSD128 drops out.** Core B at 100 MHz decodes it more slowly than it plays (M12a's device run: 98 %, with
+  underruns). DSD64 plays, at 86 %.
 
 * **Memory watch (`products/ap30-player/guard`, since 2026-12-30):** `kernel/guard` looks at the player's code, read-only data
   and vector table, 4 KiB every 100 ms, and at every task's record each time. Damage ends in a restart that goes on with
@@ -238,14 +243,12 @@ grown from T23 (the UI as an app), which stays the test of the app path.
   Case, accents, spaces and signs don't count, and kana are alike with and without their marks. An app asks for it
   (`LIB_SEARCH`, `munix/svc_library.h`); this image has no screen for it yet. In ap30emu with 4,010 songs, 12 hits come
   after 31 to 222 ms, and a search without any takes 0.2 s. Without the part the code is 1,056 bytes smaller.
-* **Theme files (UI backlog S-1):** `.mthm` files in `.munix/themes` on the internal volume and the card, at most 32,
-  listed by name; the internal volume's wins a name that is on both. The base lists and reads them for the UI app
-  (`munix/svc_theme.h`) on the browser's task and checks their fixed fields; the app checks their CRCs. In ap30emu, 40
-  files on an exFAT card during playback: 26 ms for the first list, then from RAM, and about 1 ms to read a theme. The
-  chosen name is a setting (0x010A), kept like the others. **Not usable with the player's own look:** a theme file
-  builds on the kit's dark or light theme, and this image has neither, so its UI app is built without the code that reads
-  them. The player's two colourings are blue and pale
-  (`products/ap30-player/ui/look`); Settings > Screen > Colours lists only them.
+* **Theme files (UI backlog S-1): not in this player** since 2027-01-01. A theme file builds on the kit's dark or light
+  theme, and this image has neither. The part stays in the repository for other firmwares (`products/ap30-player/themes`
+  with `services/appsrv/theme`, `munix/svc_theme.h`): it lists `.mthm` files in `.munix/themes` on the internal volume
+  and the card, at most 32, and reads them for the UI app, which checks their CRCs. In ap30emu, 40 files on an exFAT
+  card during playback: 26 ms for the first list, then from RAM, and about 1 ms to read a theme. The player's two
+  colourings are blue and pale (`products/ap30-player/ui/look`); Settings > Screen > Colours lists only them.
 * **Folders:** up to 4096 playable files, 128 of them held at a time (F-005), names cut at 39 characters.
 
 ## Emulator check (2026-12-24, ap30emu v0.1.2-5)
@@ -407,7 +410,7 @@ version 1), redrawn each second while it is open. The image header carries the p
 ## Build
 `SOURCE_DATE_EPOCH=1795564800 make PRODUCT=products/ap30-player/image.toml` gives `build/ap30-player/AP30PLAY.IMG`.
 
-Image sha256 0388fafac220d412841a8161cd8bdcef3dad91def5d225f0e7c23efc66b2ddb5. The version of 8e4d7b4
+Image sha256 d3e084aca1c253641de46141cd7a2cf29db8cf345c5e46cceb9b6628aa4c4fa5. The version of 8e4d7b4
 (2027-01-01) is aba1dbc4f2751dda54b3b8ba1dce7320c883d526d52f0e637e701c711264f8cf; its own page named an older sum by mistake.
 
 ## Runs

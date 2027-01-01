@@ -105,6 +105,10 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 |---|---|
 | [t10](t10.md) | T10: timing calibration, VOP CON after a store (Q18), I2S alignment after an underrun (A16) |
 | [t22](t22.md) | T22: emulator calibration probes (built 2026-12-24: parts 1-3 and 5-8; part 4 in M13a's place, W gated) |
+| [t35](t35.md) | T35: core B's side with its power off |
+| [t38](t38.md) | T38: what ap30emu still guesses |
+| [testlog](testlog.md) | The test images' shared log |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
 | [t27](t27.md) | T27: the talk with the Bluetooth module |
 | [t36](t36.md) | T36: sound over Bluetooth |
+| [t37](t37.md) | T37: play and pause over Bluetooth |
