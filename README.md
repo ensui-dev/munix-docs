@@ -53,6 +53,7 @@ overview/
 specs/
   README.md            what the specifications are and how facts are tagged
   architecture.md      kernel, dual-core model, memory, apps, components, audio engine, roadmap
+  direction.md         where the architecture is going: a draft, not today's code
   decisions.md         the design decision record
   platform.md          boot chain, image format, clocks, resets, power
   memory_map.md        SRAM regions, peripheral map, what the boot loader owns

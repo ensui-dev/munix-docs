@@ -30,6 +30,7 @@ Every fact says where it comes from, so it can be checked and so independent cre
 | File | Subsystem |
 |---|---|
 | [architecture.md](architecture.md) | the whole design: kernel, dual-core model, memory, apps, components, audio engine, roadmap |
+| [direction.md](direction.md) | where the architecture is going: a draft in fourteen points, not today's code |
 | [decisions.md](decisions.md) | the decision record |
 | [platform.md](platform.md) | boot chain, image format, clocks, resets, power |
 | [memory_map.md](memory_map.md) | SRAM regions, peripheral map, what the boot loader owns |
