@@ -1,8 +1,8 @@
 # Music library, favourites and playlists (MUNIX)
 
-**Status, 2027-01-01: on in the player** (munix 8e4d7b4). Artists, albums, genres, all songs, favourites, playlists from
+**Status, 2027-01-02: on in the player** (munix d66ecfd). Artists, albums, genres, all songs, favourites, playlists from
 the card and the search work in ap30emu; the search has a screen since 2027-01-02 (Left at home). The host tests go to 100,000 songs. **The library has
-run on one player with one card, but there are no published measurements from a device yet.** The index is one file in the hidden folder `.munix` on the card, written only while no
+run on one player with one card** and was measured there once, in an older version ([below](#one-measurement-on-a-player)). The index is one file in the hidden folder `.munix` on the card, written only while no
 music plays. Nothing is written on the internal volume: the fallback described below is built but switched off until its
 writes have passed their device test (D-017). The favourites are not in the index: they are in MUNIX's own area of the
 internal flash, as before. Only the card's music is in the library; an index of the internal volume's own music is not
@@ -11,6 +11,19 @@ built yet. Decisions: D-040 (part of the alpha). It builds on the file service (
 
 [host] is counted by the host tests, [emu] measured in ap30emu with the write times of one player's internal flash (M12b),
 [est] an estimate. None of them replaces a measurement on the device.
+
+## One measurement on a player
+A trial version of 2026-12-29, one run, an exFAT card, no music playing:
+
+| What | Result |
+|---|---|
+| Songs on the card | 342 |
+| Time until the first lists were on the home screen | 3.4 s, of which about 1.8 s went into looking through the folders |
+| Size of the index | one file of 8 MiB, its smallest size; it says nothing about the space per song |
+
+The time was read from a film at 30 frames per second, counted from pulling the USB cable, without a restart. Since then the library
+also reads the tags of M4A files and the length of Opus files, so the first reading can take longer now. The present version hasn't
+been measured on a player.
 
 ## What it must do
 | Need | Source |
@@ -92,8 +105,8 @@ built yet. Decisions: D-040 (part of the alpha). It builds on the file service (
 * **A write is at most 8 sectors**, the most the flash driver takes in one command by default (option
   `soc-rknanod-mshc.write_max`; the player doesn't build with less). The sort and the finished lists use
   that size, other parts are written a sector at a time.
-* **A format number** (`IX_VERSION`, 6 now, since Opus lengths and M4A tags came in) is in the header. A copy of another version isn't read; the index is
-  built anew.
+* **A format number** (`IX_VERSION`, 7 since the readings came in) is in the header. A copy of another version isn't read; the index is
+  built anew once.
 
 **Size.** The file is at least 8 MiB and grows in steps of 1 MiB with the number of songs (an eighth more than there are
 now), up to 40 times that. Two copies take four fifths of it, the scratch space for sorting the rest.
@@ -255,8 +268,20 @@ out (the count), favourites full, a favourite not kept (stays set until it is ke
 * **Genres:** by name, then as Artists, with only the songs of that genre; an album opened there is the whole album. **All songs:** by title.
 * No title tag: the file name without its extension. No artist, album or genre: one "Unknown" row at the end. "Various artists" stands at its
   place in the alphabet.
-* Letters compare without case, and Latin letters with accents next to their base letter. Kana sort in their code
-  order, kanji by code: the tags carry no readings, so a true Japanese order isn't possible.
+* Letters compare without case, and Latin letters with accents next to their base letter. Kana (hiragana, katakana, half-width) sort
+  by the plain kana: small, voiced and half-voiced ones count as the plain one, a long mark as the vowel in front of it. Only names
+  equal so far are told apart by the marks: small, plain, voiced, half-voiced (after JIS X 4061 as others describe it; the standard
+  itself wasn't read).
+* **Japanese readings (since 2027-01-02).** A kanji's code says nothing about its place in the alphabet, but many files
+  carry a name to sort by: ID3 TSOT, TSOP, TSOA, TSO2 (v2.2: TST, TSP, TSA, TS2), Vorbis TITLESORT, ARTISTSORT, ALBUMSORT,
+  ALBUMARTISTSORT, M4A sonm, soar, soal, soaa. It counts only for a name with a kanji in it whose first letter is a kana or a kanji
+  (brackets and signs in front are skipped, a digit isn't), and only if it begins with a kana. So "24..." stays under #, "Love ..."
+  under L. The list shows the name as it is. Other kanji names sort by code. It has run in host tests and ap30emu, not on a player.
+  * Stored in the texts right behind its name, with a first byte of 1, so no record changes; at most 15 kana of it.
+  * Files that disagree about a name: the reading that sorts first, and any is better than none. An update keeps the one it has.
+  * Before entries are changed for that, the saved state is dropped: a cut in the sorting that follows then costs the reading of all
+    tags again. Only with files that disagree.
+  * Search finds a name by either text, once.
 * **Favourites:** the newest first. **A text that is too long** is cut at a character and ends with "…", within its size.
 * **Letter jump:** a table per list with the first row of each of #, A to Z, the ten kana rows, and "other" (38 entries),
   given whole in one call. Lists in another order (an artist's albums, an album's songs) have none.
