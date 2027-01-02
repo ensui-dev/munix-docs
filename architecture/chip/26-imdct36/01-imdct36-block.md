@@ -97,6 +97,7 @@ clock is gated may stall core B (and possibly the bridge for its other PD_LOGIC 
 | C.022601-2 | core-B liveness | ACK never written / handler removed while IRQ 7 is enabled → level re-entry forever | core-B liveness (core A) | core restart | the handler acks first |
 | C.022601-3 | output level (+12 dB, clipping) | MODE bit 1 changed mid-stream | none | — | MODE once per stream |
 | C.022601-4 | core B (wait forever) | MODE = 0 / SOFTRST / gate while a transform is pending; stock waits without bound for IRQ 7, which never comes | liveness | restart | gate/reset only after the module stopped |
+| C.022601-5 | core-B memory | the transform is triggered at a wrong time, and the handler copies its 36 words to a destination pointer that is out of date. Original Hidizs firmware (V1.7.8): it keeps that pointer in one global variable; the fault is sure, from the code; the trigger is unknown (it needs code already running on the player, and no path from a music file is known); V1.8.3 was not checked | none | — | one transform in flight; the pointer valid for the transform's life |
 | C.022601-6 | control flow | a branch into 0x6001xxxx | UsageFault likely | fault handler | R.022601-4 |
 
 ## 8. Open questions
