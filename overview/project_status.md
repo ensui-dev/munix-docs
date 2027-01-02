@@ -28,8 +28,9 @@ lists; the Back key does.
 **New since 1 January 2027:**
 
 * **The music library is on:** artists, albums, songs, genres, the playlists (`.m3u`, `.m3u8`) on the card and your favourites. Its list is one file in
-  the hidden folder `.munix` on the card; your music is only read. It is now built with few songs by many different artists too; before, that failed. Music on the internal storage plays from Folders. Earlier
-  versions with the library have run on one player with one card. The version of 2 January has been tried in the emulator only. Other cards have
+  the hidden folder `.munix` on the card; your music is only read. It is now built with few songs by many different artists too; before, that failed. Music on the internal storage plays from Folders. Test
+  versions with the library have run on one player with one card, most recently on 2 January: the list was built, was there again at a later start, and songs could be
+  chosen and played. Favourites were not tested in those latest runs. The published version of 2 January has been tried in the emulator only. Other cards have
   not been tried on a player.
 * **Apps from the card:** a page lists the apps that lie as files on the card or the internal storage. Only apps for the built-in
   interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. This
@@ -55,7 +56,7 @@ Known faults are in the [bug list](../milestones/bugs.md); more about this versi
 
 These come before the player's first test release ("alpha"):
 
-* the library's test on a player in its present version, and a screen for its search, which is written but can't be reached yet;
+* the library's full test on a player, favourites included, and a screen for its search, which is written but can't be reached yet;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
 * the rest of Bluetooth's tests on a player (headphones, next and previous with a speaker's keys, range, battery life), and use as a USB sound card;
