@@ -1,8 +1,8 @@
 # Music library, favourites and playlists (MUNIX)
 
 **Status, 2027-01-01: on in the player** (munix 8e4d7b4). Artists, albums, genres, all songs, favourites, playlists from
-the card and the search work in ap30emu; the search has a screen since 2027-01-02 (Left at home). The host tests go to 100,000 songs. **There are no
-measurements from a device yet.** The index is one file in the hidden folder `.munix` on the card, written only while no
+the card and the search work in ap30emu; the search has a screen since 2027-01-02 (Left at home). The host tests go to 100,000 songs. **The library has
+run on one player with one card, but there are no published measurements from a device yet.** The index is one file in the hidden folder `.munix` on the card, written only while no
 music plays. Nothing is written on the internal volume: the fallback described below is built but switched off until its
 writes have passed their device test (D-017). The favourites are not in the index: they are in MUNIX's own area of the
 internal flash, as before. Only the card's music is in the library; an index of the internal volume's own music is not
