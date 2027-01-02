@@ -611,7 +611,7 @@ audio path from the JieLi back into the headphone amplifier, which is not known 
 ### [board: AP30]
 | Item | Value | Source |
 |---|---|---|
-| Chip | JieLi (JL logo) QFN-32 `FP00115-56C4`, 24.000 MHz crystal, coax pigtail soldered to a pad, FPC antenna `B_1597-2.4G_A1` on the back cover; part number not decoded | [AP30 photo] |
+| Chip | JieLi (JL logo) QFN-32 `…-56C4`, 24.000 MHz crystal, coax pigtail soldered to a pad, FPC antenna `B_1597-2.4G_A1` on the back cover; part number not decoded | [AP30 photo] |
 | Power / enable | **GPIO2_7** (output, 1 = module powered) | [AP30 stock BT module power-on, power-off service] |
 | UART | **UART1A**: RKNanoD TX = **GPIO2_16** → module RX; module TX → **GPIO2_17** = RKNanoD RX; no flow control (GPIO2_14/15 are used for other things) | [AP30] |
 | Format | 115200 baud, 8 data bits, no parity, 1 stop; RX interrupt only | [AP30] |
@@ -742,7 +742,7 @@ same setting [AP30].
 ### Open questions
 | Question | How to answer |
 |---|---|
-| JieLi part number and capabilities (sink, AAC) | Decode `FP00115-56C4` (JieLi marking codes); read the chip's ID over its programming interface if one is found |
+| JieLi part number and capabilities (sink, AAC) | Decode `…-56C4` (JieLi marking codes); read the chip's ID over its programming interface if one is found |
 | Where the JieLi audio input comes from (DAC out, amp out, which side of the volume) and whether it has an output wired anywhere | Continuity from the JieLi's analog pins to the CS43198 outputs / RT6863 inputs / jacks |
 | Meaning of the `CY0` byte (0x14 AP30, 0x1E Echo Mini), `CC00`, `CH06` vs `CL06`, `CKKK`, `CD`/`CU`/`CM` | UART capture of both lines (115200 8N1) while stock scans, pairs, plays, pauses and uses headphone buttons |
 | PIN / passkey pairing support | Same capture while pairing a device that asks for a PIN (EchoPod has the same question) [EM] |
