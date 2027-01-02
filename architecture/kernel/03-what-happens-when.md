@@ -18,7 +18,7 @@ again. Planned: a hang is noticed within about 19 to 36 ms at 192 kHz. *Built. A
 4.4 mm jack gives no signal. *Not built: today a pulled plug neither silences nor pauses.*
 
 **Bluetooth.** The module gets power, answers after about 1.3 s and connects after another 0.6 s. The player stays paused until you press Play. The headphone output is muted meanwhile, and the volume
-starts at a limited level. If the link is lost, music pauses and doesn't move to the headphones by itself. *Built.*
+starts at a limited level. If the link is lost or you disconnect, the music pauses. Press Play to go on by cable. *Built.*
 
 ## Keys and screen
 

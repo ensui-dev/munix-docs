@@ -81,8 +81,8 @@ to be silence, never noise or a repeated piece. Volume counts as a safety matter
 crash the player waits for the Play key.
 
 *The two volume rules are built, and in the player's image since 2027-01-01: no start is louder than level 81 of 100 (-20 dB), and after a
-crash, a watchdog restart or a loss of power the player waits for Play. That image has not run on a device yet. The rest is a
-working draft.*
+crash, a watchdog restart or a loss of power the player waits for Play. A later image with both has run on a device, but neither rule was checked
+there by itself. The rest is a working draft.*
 
 ## Storage, apps and interfaces
 

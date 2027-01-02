@@ -11,7 +11,9 @@ that most people need every day, and a mistake while installing it can leave a p
 
 ## What works today
 
-Earlier versions have been in daily use on one AP30 since 26 December 2026. **The version of 2 January has not run on a player yet.**
+Earlier versions have been in daily use on one AP30 since 26 December 2026. The version that the [builder page](https://munix.ensui.dev/builder) offered on the morning of 2 January (munix `99bdcd4`)
+has run on that player, and its user reports that it seems to work well. They tried it in general use, without a test list and without apps, on one player with one card.
+Favourites, the search and different formats worked fine with the versions of that day, they report.
 What the player does:
 
 * plays WAV, FLAC, MP3, DSD and Opus from the microSD card and the internal storage, without gaps between tracks (the formal test runs are still to be done; rare exceptions are in the
@@ -30,20 +32,20 @@ lists; the Back key does.
 * **The music library is on:** artists, albums, songs, genres, the playlists (`.m3u`, `.m3u8`) on the card and your favourites. Its list is one file in
   the hidden folder `.munix` on the card; your music is only read. It is now built with few songs by many different artists too; before, that failed. Music on the internal storage plays from Folders. Test
   versions with the library have run on one player with one card, most recently on 2 January: the list was built, was there again at a later start, and songs could be
-  chosen and played. Favourites were not tested in those latest runs. The published version of 2 January has been tried in the emulator only. Other cards have
-  not been tried on a player.
+  chosen and played. In a test version the card was pulled out three times, twice while the library was being read: each time the player
+  found it again when it was back, and the library was ready again. Other cards have not been tried on a player.
 * **Apps from the card:** a page lists the apps that lie as files on the card or the internal storage. Only apps for the built-in
-  interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. This
-  page has been tried in the emulator.
-* **Start and power-off screen:** it shows the name namix. Tried in the emulator only.
+  interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. On 2 January a game for the
+  interpreter ran from the card on a player, and a native version of it, which had not been checked, was refused.
+* **Start and power-off screen:** it shows the name namix. Checked in the emulator; on a player nobody has reported on it separately.
 * **Volume:** no start is louder than level 81 of 100, and after a crash or a loss of power the player waits for Play.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
   equaliser has up to two bands for DSD64, none for DSD128, and one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
-  passed its own test on a player; the player's firmware with it has run in the emulator only.
+  passed its own test on a player, and it's on in the versions that ran there on 2 January; how the heaviest files do with it hasn't been noted.
 * **Bluetooth:** music on wireless headphones or a speaker, with its own screen in the settings and a volume of its own, never above level 81. Test versions of
   the player have been tried on a device with one speaker: it connects and plays music, and the sound can be moved between the speaker and the cable while the music plays.
-  Known problems: after the first connection you may have to move the sound to the speaker yourself, and the sound paused briefly twice, for a reason we don't know yet.
-  Headphones haven't been tried. Next and previous with the speaker's own keys were the wrong way round; that is corrected, but the correction hasn't been tried on a player.
+  Known problems: after the first connection you may have to move the sound to the speaker yourself, and the sound paused briefly twice, for a reason we don't know yet. Once "No card." appeared after a disconnect.
+  Play/pause on the speaker itself works. Its next and previous keys reach the player; they were the wrong way round, and whether the correction is right hasn't been checked. Headphones haven't been tried.
 * **Music at 176.4 kHz** plays at its right speed again; by calculation, an earlier version of 1 January played it about twice as fast. The right speed was measured on a player with a
   [test program](../milestones/m7b.md).
 * **DSD128** plays without dropouts. This was measured on a player with a [test program](../milestones/m12a.md).
@@ -56,13 +58,13 @@ Known faults are in the [bug list](../milestones/bugs.md); more about this versi
 
 These come before the player's first test release ("alpha"):
 
-* the library's full test on a player, favourites and the new search included. Left at home opens the search; so far it has run only in the emulator;
+* the library's full test on a player, step by step, favourites and the search (Left at home) included;
 * copying music over USB (today the card goes into a card reader);
-* AAC files (`.m4a`);
+* AAC files (`.m4a`): the library lists them with "Can't play";
 * the rest of Bluetooth's tests on a player (headphones, next and previous with a speaker's keys, range, battery life), and use as a USB sound card;
 * an updater that goes back to the old version by itself when a new one fails;
-* a tested way into the recovery mode from the computer, without holding buttons. It works on a player in [test programs](../milestones/m13a.md); the player
-  has the same code, but hasn't been tried with it, and the tool on the computer still needs administrator rights;
+* a way into the recovery mode from the computer that needs no administrator rights there. The way itself works: with the cable in and the player running, no button is needed
+  ([how it was found](https://ap30re.ensui.dev/experiments/loader_entry)). A player that doesn't start still needs the buttons;
 * two things in [the builder](https://munix.ensui.dev/builder): adding parts that a firmware doesn't have, and choosing by what you need.
   Leaving parts out works, in the browser and [on the command line](../milestones/builder.md);
 * an install and recovery guide;
