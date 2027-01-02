@@ -37,14 +37,15 @@ lists; the Back key does.
 * **Apps from the card:** a page lists the apps that lie as files on the card or the internal storage. Only apps for the built-in
   interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. On 2 January a game for the
   interpreter ran from the card on a player, and a native version of it, which had not been checked, was refused.
+  New: Left on an app shows what it uses, where it is stored, its version and its size. That has been tried in the emulator only.
 * **Start and power-off screen:** it shows the name namix. Checked in the emulator; on a player nobody has reported on it separately.
 * **Volume:** no start is louder than level 81 of 100, and after a crash or a loss of power the player waits for Play.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
   equaliser has up to two bands for DSD64, none for DSD128, and one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
   passed its own test on a player, and it's on in the versions that ran there on 2 January; how the heaviest files do with it hasn't been noted.
 * **Bluetooth:** music on wireless headphones or a speaker, with its own screen in the settings and a volume of its own, never above level 81. Test versions of
-  the player have been tried on a device with one speaker: it connects and plays music, and the sound can be moved between the speaker and the cable while the music plays.
-  Known problems: after the first connection you may have to move the sound to the speaker yourself, and the sound paused briefly twice, for a reason we don't know yet. Once "No card." appeared after a disconnect.
+  the player have been tried on a device with one speaker: it connects and plays music. Connecting during a song moves the music to the speaker; after a disconnect it pauses, and Play goes on by cable.
+  Known problems: after the first connection the sound may stay on the cable (disconnecting and connecting again helped), and the sound paused briefly twice, for a reason we don't know yet. Once "No card." appeared after a disconnect.
   Play/pause on the speaker itself works. Its next and previous keys reach the player; they were the wrong way round, and whether the correction is right hasn't been checked. Headphones haven't been tried.
 * **Music at 176.4 kHz** plays at its right speed again; by calculation, an earlier version of 1 January played it about twice as fast. The right speed was measured on a player with a
   [test program](../milestones/m7b.md).
