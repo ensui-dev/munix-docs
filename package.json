@@ -13,5 +13,8 @@
     "mermaid": "12.3.0",
     "pyodide": "314.0.8",
     "vitepress": "1.6.4"
+  },
+  "overrides": {
+    "vite": "6.4.6"
   }
 }
