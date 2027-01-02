@@ -1,8 +1,9 @@
-// The website's search. It loads two lists (made by tools/make_search.py) and looks through them here: nothing typed leaves the computer.
+// The website's search. It loads three lists, the largest last (made by tools/make_search.py), and looks through them here: nothing typed leaves the computer.
 (() => {
 const $ = id => document.getElementById(id), q = $("q"), out = $("found"), say = $("say"), start = $("start");
 const SMALL = new Set("a an and are at be by can do does for from how i if in is it me my of on or that the this to what when where which who why will with you your".split(" "));
 const SAME = { license: "licence", licensed: "licence", color: "colour", colors: "colour", centre: "center", customize: "choose", customise: "choose" };
+const LISTS = [["site", "On the website"], ["docs", "In the docs"], ["architecture", "In the Architecture chapters"]];
 const FEW = 6; let lists = {}, failed = {}, all = {};
 const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const safe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -67,14 +68,14 @@ function result(s, ws) {
   return make("li", "", make("p", "go", a), ...(path ? [make("p", "path", path)] : []), make("p", "s", ...extract(s, ws)));
 }
 function show() {
-  const text = q.value.trim(), done = Object.keys(lists).length + Object.keys(failed).length === 2; let ws = words(text);
+  const text = q.value.trim(), done = Object.keys(lists).length + Object.keys(failed).length === LISTS.length; let ws = words(text);
   history.replaceState(null, "", text ? "#q=" + encodeURIComponent(text) : location.pathname);
   document.title = (text ? text + " | " : "") + "Search MUNIX"; out.replaceChildren(); start.hidden = ws.length > 0;
   if (!ws.length) { say.textContent = ""; return; }
   let note = "";
   if (done) { const m = ws.map(w => known(w) ? w : mend(w)); if (m.join() !== ws.join()) { note = `Nothing contains “${ws.filter((w, i) => w !== m[i]).join(" ")}”. These are for “${m.join(" ")}”.`; ws = m; } }
   let n = 0;
-  for (const [kind, title] of [["site", "On the website"], ["docs", "In the docs"]]) {
+  for (const [kind, title] of LISTS) {
     if (failed[kind]) { out.append(make("p", "", `${title}: this list couldn't be loaded. Please load the page again.`)); continue; }
     if (!lists[kind]) continue;
     let hits = find(lists[kind], ws), close = false;
@@ -88,7 +89,7 @@ function show() {
       b.onclick = () => { const next = rest.slice(at, at + 20).map(s => result(s, ws)); at += next.length; list.append(...next); next[0].querySelector("a").focus(); if (at < rest.length) name(); else b.remove(); }; part.append(b); }
     out.append(part);
   }
-  say.textContent = note + (note ? " " : "") + (n ? `${n} ${n === 1 ? "result" : "results"}${done ? "" : ", still looking in the docs …"}` : done ? `Nothing found for “${text}”. Try one word, or a shorter one.` : "Looking …");
+  say.textContent = note + (note ? " " : "") + (n ? `${n} ${n === 1 ? "result" : "results"}${done ? "" : ", still looking …"}` : done ? `Nothing found for “${text}”. Try one word, or a shorter one.` : "Looking …");
   if (!n && done) start.hidden = false;
 }
 let wait; q.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(show, 120); });
@@ -96,5 +97,5 @@ $("form").addEventListener("submit", e => { e.preventDefault(); clearTimeout(wai
 const asked = () => { const m = /[#&]q=([^&]*)/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ""; } catch { return ""; } };
 addEventListener("hashchange", () => { q.value = asked(); show(); });
 q.value = asked(); show(); if (!q.value) q.focus();
-(async () => { for (const kind of ["site", "docs"]) { try { const r = await fetch(`/search-${kind}.json`); if (!r.ok) throw 0; read(kind, await r.json()); } catch { failed[kind] = 1; } vocabulary = null; if (q.value.trim()) show(); } })();
+(async () => { for (const [kind] of LISTS) { try { const r = await fetch(`/search-${kind}.json`); if (!r.ok) throw 0; read(kind, await r.json()); } catch { failed[kind] = 1; } vocabulary = null; if (q.value.trim()) show(); } })();
 })();

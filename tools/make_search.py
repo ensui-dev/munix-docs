@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: CC0-1.0
 """What the website's search page looks through: every section of every page, the website's and the docs', from the finished HTML.
-Usage: make_search.py OUT (the folder build_site.py makes; it calls this). Writes OUT/search-site.json and OUT/search-docs.json:
-{"pages": [[address, name, where]], "parts": [[page, id, heading, text]]}. The visitor's browser does the searching."""
+Usage: make_search.py OUT (the folder build_site.py makes; it calls this). Writes OUT/search-site.json, OUT/search-docs.json and
+OUT/search-architecture.json (the long technical chapters, a list of their own: the page loads it last, so that the others are there
+sooner): {"pages": [[address, name, where]], "parts": [[page, id, heading, text]]}. The visitor's browser does the searching."""
 import json, os, re, sys
 from html.parser import HTMLParser
 
 FOLDERS = {"overview": "Overview", "specs": "Specifications", "milestones": "Milestones and tests", "community": "Community"}
+DEEP = "/docs/architecture/"
 SKIP = {"script", "style", "svg", "nav", "footer", "noscript", "button", "template"}
 VOID = {"area", "br", "col", "hr", "img", "input", "link", "meta", "source", "wbr"}
 HEADS = {"h1", "h2", "h3", "dt"}
@@ -110,7 +112,9 @@ def docs(out):
 
 
 def make(out):
-    for name, entries in (("site", website(out)), ("docs", docs(out))):
+    of_docs = list(docs(out))
+    deep = [e for e in of_docs if e[0].startswith(DEEP)]
+    for name, entries in (("site", website(out)), ("docs", [e for e in of_docs if not e[0].startswith(DEEP)]), ("architecture", deep)):
         data = collect(entries)
         with open(os.path.join(out, f"search-{name}.json"), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
