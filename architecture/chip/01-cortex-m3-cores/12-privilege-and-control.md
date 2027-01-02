@@ -121,7 +121,7 @@ contention remain but there is no secret to leak; glitching needs physical acces
 TRM]; the software answer is duplicated critical checks (tens of cycles each) (C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter,
 C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM).
 Defences and costs summary: unprivileged apps 0; USERSETMPEND = 0; syscall argument checks 4-8 cycles per pointer; switch-in record checks ~10 cycles per switch; DWT watches 0 (1-2 stores per switch for
-the thread band); errata/image scan build time; install-time checker install time + 0-25 %; VM/interpreter typically 10-50× slower [S]; MUNIX's VM measured on the device 165-170× native on a game's own work today and 73-75× in the kernel's next round, checked native 1.44-1.50× [M REC:T47] (C5.05.03 The VM's cost: interpreter speed and size).
+the thread band); errata/image scan build time; install-time checker install time + 0-25 %; VM/interpreter typically 10-50× slower [S]; MUNIX's VM measured on the device 73-75× slower than native on a game's own work (165-170× before munix b5c7a56), checked native 1.44-1.50× [M REC:T47] (C5.05.03 The VM's cost: interpreter speed and size).
 
 ## 9. Open questions
 None.
