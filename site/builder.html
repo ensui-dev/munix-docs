@@ -114,7 +114,7 @@ const PLAYER = F.find(f => f.parts.length), WATCH = F.find(f => !f.parts.length)
 const FORMATS = PLAYER.parts.filter(p => p.open), REST = PLAYER.parts.filter(p => !p.open), LINKED = p => p.size === undefined;   // (a part with a size is a file of its own: it only takes storage)
 for (const p of FORMATS) p.text = { DSD:".dsf and .dff", Opus:"music only" }[p.title] || "";
 /* what people should know before they choose, until it is fixed or tried: take a line out when it no longer holds */
-const KNOWN = { "ap30-player-bluetooth":"It works in the emulator, but hasn't been tried on the player yet.", "ap30-player-library":"The newest version has only been tried in the emulator." };
+const KNOWN = { "ap30-player-bluetooth":"Test versions played on one speaker; there are known problems, and headphones haven't been tried.", "ap30-player-library":"Test versions were tried on a device." };
 for (const p of REST) if (KNOWN[p.id]) p.text += " " + KNOWN[p.id];
 const all = REST.filter(LINKED).map(p => p.id), most = PLAYER.rows[all.join(",")];
 /* parts whose absence costs more than they do: the row without them is larger */
