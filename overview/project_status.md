@@ -39,8 +39,10 @@ lists; the Back key does.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
   equaliser has up to two bands for DSD64, none for DSD128, and one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
   passed its own test on a player; the player's firmware with it has run in the emulator only.
-* **Bluetooth:** music on wireless headphones or a speaker, with its own screen in the settings and a volume of its own, never above level 81. The device's keys
-  for play, pause, next and previous work. Tried in the emulator only, not yet on a player.
+* **Bluetooth:** music on wireless headphones or a speaker, with its own screen in the settings and a volume of its own, never above level 81. Test versions of
+  the player have been tried on a device with one speaker: it connects and plays music, and the sound can be moved between the speaker and the cable while the music plays.
+  Known problems: after the first connection you may have to move the sound to the speaker yourself, and the sound paused briefly twice, for a reason we don't know yet.
+  Headphones haven't been tried. Next and previous with the speaker's own keys were the wrong way round; that is corrected, but the correction hasn't been tried on a player.
 * **Music at 176.4 kHz** plays at its right speed again; by calculation, an earlier version of 1 January played it about twice as fast. The right speed was measured on a player with a
   [test program](../milestones/m7b.md).
 * **DSD128** plays without dropouts. This was measured on a player with a [test program](../milestones/m12a.md).
@@ -56,7 +58,7 @@ These come before the player's first test release ("alpha"):
 * the library's test on a player in its present version, and a screen for its search, which is written but can't be reached yet;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
-* Bluetooth's test on a player, and use as a USB sound card;
+* the rest of Bluetooth's tests on a player (headphones, next and previous with a speaker's keys, range, battery life), and use as a USB sound card;
 * an updater that goes back to the old version by itself when a new one fails;
 * a tested way into the recovery mode from the computer, without holding buttons. It works on a player in [test programs](../milestones/m13a.md); the player
   has the same code, but hasn't been tried with it, and the tool on the computer still needs administrator rights;
