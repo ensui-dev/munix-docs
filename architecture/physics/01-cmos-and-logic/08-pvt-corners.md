@@ -151,8 +151,8 @@ clock regime; SETTLED).
   loaded cut-off that keeps the supply out of the corner; C10.02.01 PLL loss of lock
   — the degraded crystal mode; C10.02.03 SRAM timing violation (missing response cycle)
   — detection by code CRC; C10.06.02 Heat: no sensor, indirect signs, margins — error counts as
-  the heat signal; A3.07.05 JD9853 panel: bus timing limits — the panel default inside the
-  data sheet; A3.00.09 Signal integrity — the SD speed ladder;
+  the heat signal; [A3.07.05 JD9853 panel: bus timing limits](../../board/07-jd9853-panel/05-bus-timing.md) — the panel default inside the
+  data sheet; [A3.00.09 Signal integrity](../../board/00-board/09-signal-integrity.md) — the SD speed ladder;
   C13.06.02 Tables: build at load when it is cheap, ship standard tables, the CRC table out of the code bank — build-time range checks;
   R2.02.01 Tests of A1: physics — the register entries of the
   tests named here.

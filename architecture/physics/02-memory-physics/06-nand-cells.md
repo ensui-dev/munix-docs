@@ -130,7 +130,7 @@ writes to the card carry a risk to data they did not address, and are kept as la
 
 - **Up:** the physics of tunnelling and charge storage is textbook (Cai et al. 2017), not a document of this tree.
 - **Down:**
-  - A3.05.02 TM3F04GUAI: write and read behaviour — the TM3F04GUAI's measured write times and pauses.
+  - [A3.05.02 TM3F04GUAI: write and read behaviour](../../board/05-tm3f04guai-sd-nand/02-write-behaviour.md) — the TM3F04GUAI's measured write times and pauses.
   - C6.00.01 The storage stack: from charge in a cell to the stores — the storage stack from cells to files.
   - C6.01.01 A write counts only when the card says it is finished — a write counts only after busy release and CMD13 `tran`.
   - C6.01.02 The torn-write model and the damage radius — the old/new/unreadable/garbage model the block layer designs for.

@@ -224,7 +224,7 @@ Rules that apply this law (home elsewhere):
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](01-switching-energy.md) — per-cycle energies (busy, idle, stall); [A1.01.02 leakage and
   temperature](02-leakage-and-temperature.md) — the floor P_0; [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](06-timing-limits-of-synchronous-logic.md)
   — why the SRAMs need the response cycle above ~150 MHz and its speed break-even; A2.03.02 SRAM response-cycle control
-  — GRF_INTER_CON0 bits per bank; A3.14.01 Regulators and rails —
+  — GRF_INTER_CON0 bits per bank; [A3.14.01 Regulators and rails](../../board/14-regulators-and-rails/01-ldo-and-rails.md) —
   the discrete regulators and the open rail mapping; A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach
   — the clock ladders the PLL and dividers can reach (T-144 and its variants).
 - **Down:** C4.00.04 Slowest feasible clock

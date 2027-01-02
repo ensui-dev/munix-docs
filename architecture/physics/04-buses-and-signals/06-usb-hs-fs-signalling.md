@@ -18,11 +18,11 @@ transfers cannot lose data to a slow device (NAK/retry), so the USB interrupt is
 
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
-| F.010406-1 | Chain: USB-C J2 (16-pin, USB 2.0 only) → TVS `88` D13-D15, U10 `mBJ3H` [U role], U22 [U role] → U8 `7227` DPDT switch (S = GPIO0_14: 1 → RKNanoD, 0 → ALC5686) → RKNanoD USB PHY (UTMI+ level 3, 16-bit, 30 MHz) → DWC2-class OTG controller in device mode, base 0x60080000, IRQ 5. (homes: A3.03.05 The USB data path: which chip owns D± (GPIO0_14), A2.20.02 USB PHY, clocks, resets and suspend) | [M photo] / [U] / [V] / [M REC:M13a] | board photographs; RKNanoD TRM V1.0 § 14.2.2, GRF_UOC_CON0; REC:M13a |
+| F.010406-1 | Chain: USB-C J2 (16-pin, USB 2.0 only) → TVS `88` D13-D15, U10 `mBJ3H` [U role], U22 [U role] → U8 `7227` DPDT switch (S = GPIO0_14: 1 → RKNanoD, 0 → ALC5686) → RKNanoD USB PHY (UTMI+ level 3, 16-bit, 30 MHz) → DWC2-class OTG controller in device mode, base 0x60080000, IRQ 5. (homes: [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md), A2.20.02 USB PHY, clocks, resets and suspend) | [M photo] / [U] / [V] / [M REC:M13a] | board photographs; RKNanoD TRM V1.0 § 14.2.2, GRF_UOC_CON0; REC:M13a |
 | F.010406-2 | Full speed (12 Mb/s): voltage mode, 28-44 Ω drivers, J/K/SE0; device pull-up 1.5 kΩ on D+ to 3.0-3.6 V; host pull-downs 15 kΩ on both lines. | [V] | USB 2.0 § 7.1.2, § 7.1.5 |
 | F.010406-3 | High speed (480 Mb/s ± 500 ppm): current mode, 17.78 mA steered into D+ or D−, 45 Ω termination to ground at both ends; 400 mV differential nominal, 360-440 mV at the transmitter; unit interval 2.083 ns; squelch ≤ 100 mV indicated, ≥ 150 mV not; a HS edge may be as fast as 500 ps. | [V] | USB 2.0 § 7.1.1.3, § 7.1.7.2, § 7.1.11, t7-3, t7-8 |
 | F.010406-4 | Attach: the device pulls D+ high and the host sees J. The controller's soft-disconnect bit (DCTL.SftDiscon) removes the pull-up; PHY OPMODE 01 (non-driving) also disables it. | [V] | USB 2.0 § 7.1.7.3; RKNanoD TRM V1.0 § 14.3 step 2 |
-| F.010406-5 | Switch (SGM7227): R_ON 5 Ω typ, 8 Ω max at 25 °C, 9 Ω max at −40…85 °C (VCC 3.0 V, 8 mA); −3 dB bandwidth 500 MHz (CL 5 pF); break-before-make 0.5 / 4 / 8 ns; t_ON 20 ns typ (35 max), t_OFF 18 ns typ (30 max); VIH ≥ 1.6 V, VIL ≤ 0.3 V; power-off leakage on D± ≤ 1 µA. (home: A3.03.05 The USB data path: which chip owns D± (GPIO0_14)) | [V] | SGM7227 DS Rev B.2 p. 4 |
+| F.010406-5 | Switch (SGM7227): R_ON 5 Ω typ, 8 Ω max at 25 °C, 9 Ω max at −40…85 °C (VCC 3.0 V, 8 mA); −3 dB bandwidth 500 MHz (CL 5 pF); break-before-make 0.5 / 4 / 8 ns; t_ON 20 ns typ (35 max), t_OFF 18 ns typ (30 max); VIH ≥ 1.6 V, VIL ≤ 0.3 V; power-off leakage on D± ≤ 1 µA. (home: [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md)) | [V] | SGM7227 DS Rev B.2 p. 4 |
 | F.010406-6 | One unit enumerates at HS through the switch and moved gigabytes without errors. | [M REC:M13a 2026-12-21/22 R1/R2, one unit, room temperature] | REC:M13a |
 | F.010406-7 | Stock writes `hs_eye_height[2:0] = 000` (lowest) in GRF_USBPHY_CON1 and `hs_eye_diag_adjust = 100` (pre-emphasis in the non-chirp state) in GRF_USBPHY_CON0. | [V stock V1.7.8 code] / [V] field names | stock firmware (analysed); RKNanoD TRM V1.0 ch. 4 GRF_USBPHY_CON0/1 |
 | F.010406-8 | Type-C: a sink presents Rd = 5.1 kΩ on CC; a Type-C source keeps VBUS at vSafe0V until it sees Rd; an A-to-C cable carries Rp 56 kΩ and VBUS is always on. Advertised current by the CC voltage at Rd: 0.25-0.61 V default, 0.70-1.16 V 1.5 A, 1.31-2.04 V 3.0 A. Whether the AP30 has Rd is unknown; the SoC cannot read CC. | [S] (Type-C spec not held) / [U] board | USB Type-C Cable and Connector Specification 2.x § 4.5.1.2, § 4.11, § 4.11.3 |
@@ -71,7 +71,7 @@ the charger draws from VBUS (C9.01.03 The USB current contract: the kernel canno
 D− driven high with D+ low is a low-speed attach (F.010406-12): a real host debounces, then drives SE0 for 10 ms; its 28-44 Ω FS driver fights
 our D− pad: I ≈ 3.3 V / (≈ 40 + R_pad) ≈ tens of mA [D, R_pad U]: far outside normal operation, it stresses both pads. So the bypass is safe
 only with VBUS absent (no host without VBUS) and GPIO0_14 = 1 (else the console goes into the ALC5686), and it must be left at once if VBUS
-appears, before the host's 100 ms debounce ends. It is also a console on the connector (§ 8), so it belongs only in builds marked for
+appears, before the host's 100 ms debounce ends. It is also a console on the connector, so it belongs only in builds marked for
 development. 115,200-1.5 MBd through a 500 MHz switch is trivially within bandwidth.
 
 ### 3.8 ESD at the connector
@@ -136,7 +136,7 @@ from "detached" [D].
   drivers and pulls.
 - **Down:** C9.01.01 USB at the wire: connector, signalling consequences, the 7227 switch, the UART0 bypass — the connector, the switch select and the PHY settings; C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce — VBUS debounce and classification;
   C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the hand-over to the USB audio chip with a soft-disconnect first; A2.20.02 USB PHY, clocks, resets and suspend — the PHY, its suspend and the UART0 bypass
-  bits; A3.03.05 The USB data path: which chip owns D± (GPIO0_14) — the switch chip's datasheet facts.
+  bits; [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md) — the switch chip's datasheet facts.
 - **Sideways:** [A1.04.05 UART electrical: oversampling tolerance, idle level, and framing by silence](05-uart-electrical.md) — the UART the bypass carries; [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../05-esd-latchup-emc/01-esd.md) — ESD at the connector.
 
 ## 10. Sources

@@ -26,7 +26,7 @@ frame (≈ 2 mA at 60 frames/s) and nothing for a static picture. Board capacita
 | F.010410-6 | GPIO1_0 can carry I2S1A_CLK (MCLK out). Stock muxes it at every track start; munix@8e4d7b4's I2S driver muxes GPIO1_1..1_3 only, not GPIO1_0; the board description lists GPIO1_0 as never-touch "charge control"; the CS43198 plays with the pin not driven (it clocks from its crystal Y2). | [V stock V1.7.8 code] / [V code] / [M REC:T24 2026-12-27, one unit] | stock firmware (analysed); munix@8e4d7b4:soc/rknanod/i2s/i2s.c:34-36, boards/ap30/board.toml:32; REC:T24 |
 | F.010410-7 | Internal SD NAND DMA read 19.8 MB/s (fits 50 MHz High Speed). | [M REC:M6b 2026-11-30, one unit] | REC:M6b |
 | F.010410-8 | USB PHY analog supply: HS active ≈ 2.2 mA (1.2 V) + 0.1 mA (3.3 V) typ; suspend 5 µA + 50 µA max. | [V prelim] | RKNanoD DS V1.8 t3-7 |
-| F.010410-9 | A full frame is 296 × 240 × 2 = 142,080 bytes (296 × 240 pixels at 16 bit). (home of the panel size: A3.07.01 JD9853 panel: identity and glass) | [S] (our own display description) + [D] arithmetic | A3.07.01 JD9853 panel: identity and glass |
+| F.010410-9 | A full frame is 296 × 240 × 2 = 142,080 bytes (296 × 240 pixels at 16 bit). (home of the panel size: [A3.07.01 JD9853 panel: identity and glass](../../board/07-jd9853-panel/01-identity-and-glass.md)) | [S] (our own display description) + [D] arithmetic | [A3.07.01 JD9853 panel: identity and glass](../../board/07-jd9853-panel/01-identity-and-glass.md) |
 | F.010410-10 | Cards draw less with the clock stopped: 70-100 µA standby on relatives. Gap: no datasheet of the AP30's SD NAND or of a given microSD states its clock-stopped current. | [S rel: SD NAND / microSD datasheets of other parts] | vendor datasheets of comparable SD NAND parts |
 | F.010410-11 | The host updates the card clock with an "update clock" command only when the card is not busy. (home: A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)) | [V] | RKNanoD TRM V1.0 ch. 10 (CMD update_clock_registers_only) |
 
@@ -70,7 +70,7 @@ byte = 2 cycles per byte → 284,160 C·V²; RS and CS a few cycles per frame. W
 
 Counting ≈ 3·C·V² per random byte with C = 10-20 pF gives 47-93 µJ per frame (2.8-5.6 mW at 60 frames/s) ([A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](07-i8080-parallel-bus.md)
 § 3.6): the same law with a different C and transition count; the two bracket the real value [D]. The panel's internal scan (≈ 15 mA on,
-A3.07.08 JD9853 panel: energy) is separate and independent of our writes. At 1.8 V IO: × 0.30 (2.1 mW at 60 frames/s). **Consequence:** the bus costs nothing
+[A3.07.08 JD9853 panel: energy](../../board/07-jd9853-panel/08-energy.md)) is separate and independent of our writes. At 1.8 V IO: × 0.30 (2.1 mW at 60 frames/s). **Consequence:** the bus costs nothing
 for an unchanged picture; dirty-region updates remove most of it — an electrical argument for partial updates.
 
 ### 3.4 Other buses
@@ -130,7 +130,7 @@ its power and its emission at once [D].
 
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../01-cmos-and-logic/01-switching-energy.md) — αCV²f inside the chip, the same law; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) — pad capacitance and pull fights.
 - **Down:** C4.02.02 SD clock gating — the SD clock-gating lever; C4.02.03 MCLK and I2S pins — MCLK and IO pin states as levers; C4.02.04 USB PHY suspend — USB PHY suspend;
-  A3.00.10 IO power (what toggling and fighting pins cost) — the board's IO power instance; A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit) — the host's clock control and low-power bit.
+  [A3.00.10 IO power (what toggling and fighting pins cost)](../../board/00-board/10-io-power.md) — the board's IO power instance; A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit) — the host's clock control and low-power bit.
 - **Sideways:** [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](07-i8080-parallel-bus.md) — the panel bus's energy per byte; [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../05-esd-latchup-emc/03-emc-and-coexistence.md) — running clocks as
   emitters in the 2.4 GHz band; [A1.08.02 Capacity math: usable charge and energy, sensitivity per milliamp, off-state arithmetic, self-measurement limits](../08-energy-storage-and-heat/02-capacity-math.md) — turning mA into minutes of battery.
 

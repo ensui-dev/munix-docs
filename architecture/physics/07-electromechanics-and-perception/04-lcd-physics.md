@@ -20,7 +20,7 @@ not by writing faster (≈ 38-49 % at the fastest setting).
 
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
-| F.010704-1 | Controller Jadard JD9853; glass 2.0" IPS, natively 240 columns × 320 rows (portrait); 296 rows lit (rows 296..319 beyond the glass); rounded corners of radius 60 ± 1 px. (home: A3.07.01 JD9853 panel: identity and glass) | [V prelim JD9853 V1.01 § 8] / [M REC:M4N R2, REC:M4 R9-R11] | JD9853 V1.01; REC:M4N; REC:M4 |
+| F.010704-1 | Controller Jadard JD9853; glass 2.0" IPS, natively 240 columns × 320 rows (portrait); 296 rows lit (rows 296..319 beyond the glass); rounded corners of radius 60 ± 1 px. (home: [A3.07.01 JD9853 panel: identity and glass](../../board/07-jd9853-panel/01-identity-and-glass.md)) | [V prelim JD9853 V1.01 § 8] / [M REC:M4N R2, REC:M4 R9-R11] | JD9853 V1.01; REC:M4N; REC:M4 |
 | F.010704-2 | Interface 8-bit i8080 (DBI type B), write-only on this board: no RD and no TE reach a SoC pin. (home: A2.21.01 VOP in MCU mode: the i8080 display controller) | [V] / [M board wiring] | RKNanoD TRM V1.0 ch. 15 table 15-1 p. 286; board photographs |
 | F.010704-3 | GRAM holds 240 × 320 × 16 bit = 153,600 B at COLMOD 0x05 (native depth 16 or 18 bit [U]); sleep keeps GRAM (DISPOFF + SLPIN 2 s, SLPOUT + DISPON: the old picture returns). | [D] / [M REC:M4 R10] / [V prelim JD9853 § 8.6.1] | REC:M4; JD9853 V1.01 |
 | F.010704-4 | Internal oscillator 10 MHz RC, ± 5 % at 25 °C. | [V prelim] | JD9853 V1.01 § 8.4 |
@@ -154,7 +154,7 @@ columns.
 | C.010704-1 | one displayed pass | tearing | none needed | the next pass (GRAM complete) | R.010704-1..4 |
 | C.010704-2 | controller state (reset to defaults) | ESD into the flex or glass, a supply dip, a glitch on GPIO2_15 | none direct (write-only); indirect by a recorded brown-out or our own reset | re-assert; full re-init (≤ ≈ 250 ms) | R.010704-5 |
 | C.010704-3 | LC cells (retention ghost) | a static picture for hours without inversion, or power loss without discharge | none | time; prevention only | R.010704-6 |
-| C.010704-4 | the panel's one-time-programmable registers (VCOM, ID) | a vendor command beyond the stock table | none; irreversible | none | never send vendor commands beyond the stock table (A3.07.02 JD9853 panel: commands used and commands forbidden) |
+| C.010704-4 | the panel's one-time-programmable registers (VCOM, ID) | a vendor command beyond the stock table | none; irreversible | none | never send vendor commands beyond the stock table ([A3.07.02 JD9853 panel: commands used and commands forbidden](../../board/07-jd9853-panel/02-commands-used-and-forbidden.md)) |
 
 ## 8. Open questions
 
@@ -168,9 +168,9 @@ columns.
 ## 9. Cross-links
 
 - **Up:** [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](../04-buses-and-signals/07-i8080-parallel-bus.md) — the i8080 byte-time law t_B = (S + 3.5)/f_hclk used in § 3.7; [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — RC oscillators and why T_f drifts.
-- **Down:** A3.07.01 JD9853 panel: identity and glass — the panel's identity and glass; A3.07.02 JD9853 panel: commands used and commands forbidden — its command set and what not to send; A2.21.01 VOP in MCU mode: the i8080 display controller — the VOP that emits
+- **Down:** [A3.07.01 JD9853 panel: identity and glass](../../board/07-jd9853-panel/01-identity-and-glass.md) — the panel's identity and glass; [A3.07.02 JD9853 panel: commands used and commands forbidden](../../board/07-jd9853-panel/02-commands-used-and-forbidden.md) — its command set and what not to send; A2.21.01 VOP in MCU mode: the i8080 display controller — the VOP that emits
   the bus cycles; C8.01.01 Panel shadows: the shadow is the only truth — panel state shadow and re-assertion; C8.01.02 Sleep and wake: a timestamped state machine, the frame written inside the 120 ms window, backlight last — sleep and wake state machine; C8.01.03 Bus timing policy: ≥ 66 ns by default, faster only as a per-unit proven option — bus timing
-  policy (C-48); C8.01.09 The tear-free theorem: F = 1 − (N − 1)|T_r − T_w| / T_f — scan-order streaming, pacing and matched timing; C8.06.01 Press to photons: the chain, its floors (best ~31, typical ~51, worst ~97 ms at core A 144 MHz) and the levers — the latency budget with the LC term.
+  policy (C-48); C8.01.09 The tear-free theorem: F = 1 − (N − 1)\|T_r − T_w\| / T_f — scan-order streaming, pacing and matched timing; C8.06.01 Press to photons: the chain, its floors (best ~31, typical ~51, worst ~97 ms at core A 144 MHz) and the levers — the latency budget with the LC term.
 - **Sideways:** [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](05-led-backlight-and-flicker.md) — the backlight; [A1.07.06 Perception: lightness, the 100 ms rule, and the latency floors of key → photons and wheel → sound](06-perception.md) — what the eye sees of tearing and latency; C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over — the trusted path (C-38).
 
 ## 10. Sources

@@ -64,12 +64,19 @@ function architecture(): DefaultTheme.SidebarItem {
       const chapters = readFileSync(join(dir, part, 'README.md'), 'utf8').split(/^## /m).slice(1)
       return {
         text: pageTitle(`architecture/${part}/README.md`), link: `/architecture/${part}/`, collapsed: true,
-        items: chapters.map((c) => ({
-          text: c.split('\n')[0].trim(), collapsed: true,
-          items: [...c.matchAll(/^\| \[(.+?)\]\((\S+?)\.md\)/gm)].map((m) => ({
-            text: m[1].split(':')[0], link: `/architecture/${part}/${m[2]}`,
-          })),
-        })),
+        items: chapters.map((c) => {
+          const pages = [...c.matchAll(/^\| \[(.+?)\]\((\S+?)\.md\)/gm)]
+          // "Part: subject" is shortened to "Part"; where several pages of a chapter share the part, to "Subject"
+          const names = pages.map((m) => m[1].split(':')[0])
+          return {
+            text: c.split('\n')[0].trim(), collapsed: true,
+            items: pages.map((m, i) => {
+              const rest = m[1].slice(names[i].length + 1).trim()
+              const shared = rest && names.filter((n) => n === names[i]).length > 1
+              return { text: shared ? rest[0].toUpperCase() + rest.slice(1) : names[i], link: `/architecture/${part}/${m[2]}` }
+            }),
+          }
+        }),
       }
     }),
   }

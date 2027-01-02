@@ -142,7 +142,7 @@ None at the bit level: jitter cannot corrupt a transported sample inside the 25 
   — SCLK and LRCK per rate.
 - **Down:** C7.08.01 Jitter: what the kernel can and cannot affect — the
   electrical-quiet rules applied; C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back —
-  user-paced DAC writes; A3.01.05 CS43198: clocking and sample rates — the DAC's
+  user-paced DAC writes; [A3.01.05 CS43198: clocking and sample rates](../../board/01-cs43198-dac/05-clocking-and-rates.md) — the DAC's
   MCLK source and rate handling; C8.02.02 PWM frequency: ≥ 3.75 kHz, pulse ≥ 6.7 µs, outside the audio band while playing — frequency by brightness band —
   keeping the backlight PWM out of the audio band.
 - **Sideways:** [A1.06.01 Sampling and quantisation: SNR = 6.02 N + 1.76, noise shaping, dither](../06-analog-and-audio-physics/01-sampling-and-quantisation.md) — the noise

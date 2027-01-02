@@ -62,7 +62,7 @@ with the panel awake after the backlight goes off makes the wake ≈ 0 ms + LC a
 
 ### 3.4 Wheel → sound
 A detent is counted within ≈ 0.1 ms; the I2C volume write takes ≈ 75-100 µs + a task wake: the volume changes within ≈ 1 ms, plus the DAC's own soft
-ramp (A3.01.03 CS43198: registers used, and the safety registers). If applied to decoded PCM the change is heard only after the ring drains: 186 ms at 44.1 kHz, 43 ms at 192 kHz: a perceptible lag
+ramp ([A3.01.03 CS43198: registers used, and the safety registers](../../board/01-cs43198-dac/03-registers-used-and-safety-registers.md)). If applied to decoded PCM the change is heard only after the ring drains: 186 ms at 44.1 kHz, 43 ms at 192 kHz: a perceptible lag
 [D]. So volume is heard promptly only if it acts after the ring, in the DAC (C-45).
 
 ### 3.5 Where latency effort pays

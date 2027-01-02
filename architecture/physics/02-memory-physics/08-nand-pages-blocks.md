@@ -118,7 +118,7 @@ addresses are n × 512 in byte-addressed (CCS 0) cards. ∎ **Condition:** the S
 - **Up:**
   - [A1.02.06 NAND cells: charge storage, program and erase](06-nand-cells.md) — why the page is the program unit and the block the erase unit.
 - **Down:**
-  - A3.05.01 TM3F04GUAI: identity and geometry — the TM3F04GUAI's CSD, capacity and erase unit as chip facts.
+  - [A3.05.01 TM3F04GUAI: identity and geometry](../../board/05-tm3f04guai-sd-nand/01-identity-and-geometry.md) — the TM3F04GUAI's CSD, capacity and erase unit as chip facts.
   - C6.01.02 The torn-write model and the damage radius — the damage radius and copies at least one erase group apart.
   - C6.03.03 MUNIX's area: layout derived from the translation layer — MUNIX's area aligned to erase groups.
   - C6.00.04 Addressing: byte addresses on the internal chip, blocks on cards, the 32-bit clip — byte vs block addressing by CCS.

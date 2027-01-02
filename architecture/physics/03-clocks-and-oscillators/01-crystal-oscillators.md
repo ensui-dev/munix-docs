@@ -177,11 +177,11 @@ sequences); RTC trust and host time (A3.15.02 vl flag and trust, C3.03.06 wall c
 
 ## 9. Cross-links
 
-- **Up:** A3.00.07 Clocks and crystals — the five crystals and
+- **Up:** [A3.00.07 Clocks and crystals](../../board/00-board/07-clocks-and-crystals.md) — the five crystals and
   their nets; A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it — the PMU's oscillator and lock counters and their clock.
-- **Down:** A3.01.05 CS43198: clocking and sample rates — the DAC's source
-  order, MCLK_INT and bias; A3.01.04 CS43198: power-up and power-down sequences — where the
-  XTAL_READY wait sits in the power-up; A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for
+- **Down:** [A3.01.05 CS43198: clocking and sample rates](../../board/01-cs43198-dac/05-clocking-and-rates.md) — the DAC's source
+  order, MCLK_INT and bias; [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md) — where the
+  XTAL_READY wait sits in the power-up; [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../../board/15-at85163s-rtc/02-vl-flag-and-trust.md)
   — when RTC time may be used; C3.03.06 Wall clock: RTC chip anchor plus TIMER interval; nothing ordered or secured by time — kernel time
   of day and host correction; C7.06.02 Rate switching: the sequence and its floor — the
   waits a rate change must respect; C7.06.04 Analog hold: power-up, pause, power-down of the DAC and the amplifier — when the

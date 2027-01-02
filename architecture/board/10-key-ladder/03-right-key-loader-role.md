@@ -1,0 +1,85 @@
+# A3.10.03 Key ladder: D-pad Right as the loader key
+
+> A3.10.03 · working draft, January 2027 · "today" means MUNIX as of 1 January 2027 (commit 8e4d7b4); newer versions may differ
+
+## 1. Summary
+**Question:** why is D-pad Right special, and what does its role in the boot loader impose on later software?
+**Answer:** D-pad Right sits on the ladder's 0 V slot (a direct short, code 0). The stock boot loader, before any firmware runs, checks whether D-pad Right
+is held and VBUS is present, and then enters loader USB mode (Rockusb `2207:262d`). That is the recovery path for an image that does not boot:
+hold Power ~8 s (the external cut) with Right held and the cable in. The role is inherited from Rockchip's
+reference design, where the 0 V slot is the MENU key, named the upgrade key in the SDK. So no destructive function may be bound to "Right held at boot",
+and a key held through boot must be ignored until it has been read released (C-51).
+**Status:** SETTLED (the entry is proven on the device, 2026-11-17/18).
+
+
+## 2. Facts
+| F-id | statement | mark | source key |
+|---|---|---|---|
+| F.031003-1 | The loader's button check: D-pad Right held and VBUS present → loader USB mode | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
+| F.031003-3 | Hardware entry confirmed on the device: with USB connected, hold D-pad Right + Power → loader USB mode, `2207:262d`, high-speed; the ~8 s Power long-press cut is a power-on-class reset; D-pad Right is read afterwards; a hung image (patched to stop at its start) was recovered this way | [M project recovery tests 2026-11-17 and 2026-11-18] | `NOTES:loader-recovery` |
+| F.031003-4 | Right's settled code is 0; stock slot 0-69; key code 0x004 (the SDK's fast-forward key bit) | [M REC:M5 2026-11-29; V stock V1.7.8] | `REC:M5` · `STOCK:V1.7.8` |
+| F.031003-5 | Reference board: MENU on the 0 V slot; the SDK defines its upgrade key as the MENU key; Rockchip's tool manual: hold the upgrade key while plugging USB | [V EVK:rknanod schematic Sch22 p. 6; S SDK configuration; S Rockchip RKDevelopTool manual § 3.2 (no copy on file)] | `EVK:rknanod` |
+| F.031003-6 | Right settles in 0 ms (direct short); with a residual 1 kΩ contact resistance it reads ~20 codes, still far below Up (121) | [M REC:M5 2026-11-29; D A3.10.02 § 3.1] | `REC:M5` |
+| F.031003-7 | The entry needs the cable. If the cable is pulled in loader mode, the player stays on until Power is held for ~8 s (the external cut) | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
+| F.031003-8 | The button entry is the recovery path when no firmware starts | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
+| F.031003-9 | MUNIX's board description names Right the loader key ("never an action key") | [V munix@8e4d7b4:boards/ap30/board.toml (keys.loader_key, comment lines 164-165)] | `CODE:munix@8e4d7b4` |
+
+## 3. Derivation
+**3.1 Why the 0 V slot is a robust loader key.** The check needs a code near 0: Right's worst settled code (~20 with
+contact resistance) is far below Up (121) [D]. It tests by voltage, not by key code, so it is independent of the firmware's slot table and of whether the
+ladder is ratiometric (0 V is 0 against any reference) [D].
+
+**3.2 What later software sees.** Software after the loader never sees the loader entry (the loader takes it before any image runs) [D]. But a key held at
+boot reaches the firmware in normal boots: Right held through a Power cycle **without** USB boots normally with Right pressed. If an action were bound to
+"Right held at start", a user attempting recovery without the cable would trigger it [D]. A time-based mask (e.g. "ignore keys in the first second") expires
+while the recovery gesture, held for seconds, is still held, and the gesture then turns into commands; a release-based rule covers any hold length [D].
+
+## 4. Hardware constraints
+| id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
+| --- | --- | --- | --- | --- | --- |
+| R.031003-1 | D-pad Right is the loader key: no destructive function is bound to "Right held at boot" in any image | § 3.2 | 0 · 0 · 0 · 0 | a failed recovery attempt triggers an action | SETTLED (forced by F.031003-1) |
+| R.031003-2 | A key held through boot is ignored until it has been read released once (release-based, not time-based); what held keys may choose at boot is B6.00.06's | § 3.2, C-51 | 1 B (held-at-boot mask) · ~24 B [E] · 0 · 0 | a boot-time hold acts as a press; a recovery gesture without the cable becomes commands | WORKING (C-51) |
+| R.031003-3 | The 0 V slot stays wired to Right in any board or UI description the builder produces (the stock loader's check expects it there) | F.031003-1 | 0 · 0 · 0 · 0 | recovery path lost | SETTLED (forced by F.031003-1) |
+
+## 5. Edge cases
+| id | situation | required behaviour | test id |
+| --- | --- | --- | --- |
+| E.031003-1 | Right held through a Power cycle without USB | normal boot; Right ignored until released | T.09.157-E (emulator) |
+| E.031003-2 | Right + Power with USB, firmware hung | loader mode after the 8 s cut | none |
+| E.031003-3 | A stuck Right key (dirt) | every boot with USB lands in loader mode; without USB a normal boot with a stuck key that masks all others | none |
+
+## 6. Optimisations
+None: later software's part is only to ignore held keys (R.031003-2).
+
+## 7. Corruption modes
+None for data: a stuck Right key makes the player enter loader mode on USB boots; entering it writes nothing.
+
+## 8. Open questions
+| Q | test id (R2) | expected | refuting | what it decides |
+|---|---|---|---|---|
+| Keys held through boot are ignored until released | T.09.157-E | no press for a key held through boot, in the emulator and on the device | a press reported | R.031003-2 |
+
+The hardware entry itself is proven (F.031003-3). MUNIX can also restart into loader mode by itself (A2.06.05, A2.10.03); D-pad Right stays
+the way in when that fails.
+
+## 9. Cross-links
+- [A3.10.01 Key ladder: the circuit](01-circuit.md) — the ladder and the 0 V slot.
+- B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path — what runs before the loader.
+- B2.00.01 The stock loader as a function, and the state it leaves — the loader's behaviour and what it leaves.
+- B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut — the recovery procedure.
+- B6.00.06 Keys held at boot: what they choose, and why everything else means nothing — held keys as a boot choice.
+- [A3.11.02 The eight-second power cut](../11-power-key-and-latch/02-eight-second-cut.md) — the cut that precedes the check.
+- R1.01.51 C-51 Keys held at boot: ignored for a time, or until released — release-based, not time-based.
+
+## 10. Sources
+
+### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
+| key | document |
+|---|---|
+| `NOTES:loader-recovery` | AP30 project notes: loader and recovery (prose facts only; private, summarised on the AP30 site) |
+| `STOCK:V1.7.8` | Hidizs stock firmware V1.7.8; behaviour described in prose |
+| `REC:M5` | device record M5 "live input and power monitor", run 2026-11-29 (public) |
+| `REC:T40` | device record T40, run 2027-01-01, one unit: the USB PHY's GRF power-on values; loader without buttons 3/3 |
+| `REC:M13a` | device record M13a (reboot and loader request), runs R5/R6 2027-01-01: the watchdog keeps running over a reset request |
+| `EVK:rknanod` | Rockchip RKNanoD reference board schematic and SDK configuration (facts only) |
+| `CODE:munix@8e4d7b4` | MUNIX source at munix@8e4d7b4 (public release on main) |

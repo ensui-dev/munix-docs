@@ -6,8 +6,9 @@ short view start with [the design in one page](../overview/README.md) or [where 
 | Part | What is in it |
 |---|---|
 | [Physics and mathematics](physics/README.md) | the laws and limits behind the chip, the memory, the sound, the keys, the screen and the battery |
+| [The board](board/README.md) | every chip and circuit on the AP30's board: what it is, how it is wired, its limits and what it asks of software |
 
-More parts follow: the chip, the board, start-up and the kernel. Where a page names one of them, there is no link yet.
+More parts follow: the main chip, start-up and the kernel. Where a page names one of them, there is no link yet.
 
 ## How to read a page
 

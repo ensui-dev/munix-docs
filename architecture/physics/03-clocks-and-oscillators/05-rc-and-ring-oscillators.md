@@ -72,7 +72,7 @@ with σ ≥ 1 rounded to integers.
 *Derivation* [D]: C = 10⁶ (5 ms at a 200 MHz ring) → σ_C ≈ 1 → H_min ≈ 1.3 bits; C = 10⁷ → σ_C ≈ 3.2 → H_min ≈ 3.0 bits. Slow drift
 with temperature and supply is not entropy: only the **difference of consecutive counts** is. Supply noise from periodic digital
 activity can pull the ring (injection locking), making counts more regular; an attacker would need physical access to the supply. Credit until measured: **0.5 bit per 5 ms sample**; 256 credited bits → 512 samples → ~2.6 s, once per device.
-Health tests on the differences (F.010305-13) discard a failing batch. The pool, conditioning and the other sources are in a later part; the entropy mathematics in A1.09.06 entropy.
+Health tests on the differences (F.010305-13) discard a failing batch. The pool, conditioning and the other sources are not this page's; the entropy mathematics in A1.09.06 entropy.
 *Breaks if* the ring is locked to a periodic supply disturbance (counts constant or periodic: health tests fail, credit 0).
 
 ### 3.5 RC oscillators as fallback clocks
@@ -131,13 +131,11 @@ oscillator is read-only. The related hazard of a mis-set PMU low clock (counters
 
 ## 9. Cross-links
 
-- **Up:** A2.05.06 PVTM: the on-chip ring-oscillator monitor — the PVTM registers and start sequence; A3.07.06 JD9853 panel: refresh and scan
+- **Up:** A2.05.06 PVTM: the on-chip ring-oscillator monitor — the PVTM registers and start sequence; [A3.07.06 JD9853 panel: refresh and scan](../../board/07-jd9853-panel/06-refresh-and-scan.md)
   — the panel's scan direction, period and frame-rate register; [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) —
   how process, voltage and temperature move gate delays.
-- **Down:** C8.01.09 The tear-free theorem: F = 1 − (N − 1)|T_r − T_w| / T_f —
-  open-loop pacing against the measured period
-  — the PVTM among the entropy sources
-  — conditioning and health tests; C10.06.02 Heat: no sensor, indirect signs, margins — heat
+- **Down:** C8.01.09 The tear-free theorem: F = 1 − (N − 1)\|T_r − T_w\| / T_f —
+  open-loop pacing against the measured period; C10.06.02 Heat: no sensor, indirect signs, margins — heat
   handling without a thermometer.
 - **Sideways:** [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the crystals these oscillators are compared with, and the
   DAC's RCO; A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests — min-entropy and the health-test cutoffs; [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../08-energy-storage-and-heat/05-heat.md)
