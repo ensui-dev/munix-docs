@@ -34,6 +34,7 @@ can brick or damage your device. MUNIX and this site are not affiliated with Hid
 | writing an app | [Your first app](overview/first_app.md) |
 | changing the colours of a firmware | [Making a theme](overview/making_a_theme.md) |
 | putting an image together or adding a part | [Components and images](overview/components_and_images.md) |
+| looking for a way to help, with or without a player | [Take part](overview/take_part.md) |
 
 * [Overview](overview/README.md): goals, design in one page, the roadmap and where it stands.
 * [Specifications](specs/README.md): architecture, decisions, and one specification per subsystem.
@@ -52,6 +53,7 @@ overview/
   first_app.md         a small app, step by step
   making_a_theme.md    a theme file, step by step
   components_and_images.md  component.toml and image.toml by example, build errors
+  take_part.md         ways to help: with a browser, a computer, an AP30 or another board
 specs/
   README.md            what the specifications are and how facts are tagged
   architecture.md      kernel, dual-core model, memory, apps, components, audio engine, roadmap
