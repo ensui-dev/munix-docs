@@ -112,8 +112,8 @@ one GPIO write before power falls, far shorter than any long press.
 ## 9. Cross-links
 - [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../../physics/04-buses-and-signals/09-back-powering.md) — the physics of injection through ESD diodes.
 - [A1.04.05 UART electrical: oversampling tolerance, idle level, and framing by silence](../../physics/04-buses-and-signals/05-uart-electrical.md) — why TX idles high.
-- A2.14.02 UART1 route A: the link to the Bluetooth module — the SoC's UART block and its mux.
-- A2.06.07 GRF: mux values that fight external drivers or take a safety pin away — the mux hazards, PMU_IDLE among them.
+- [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md) — the SoC's UART block and its mux.
+- [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../../chip/06-grf/07-mux-hazards.md) — the mux hazards, PMU_IDLE among them.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — GPIO2_7's ball, pull and never-list entry.
 - [A3.00.08 Voltage domains, level translation and back-powering](../00-board/08-voltage-domains.md) — back-powering across the board's chips.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — what each reset leaves on the pins.

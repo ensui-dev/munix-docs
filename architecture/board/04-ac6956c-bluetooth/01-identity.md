@@ -71,7 +71,7 @@ None on our side: its flash is unreachable from the RKNanoD.
 - [A3.00.01 Board overview](../00-board/01-board-overview.md) — where U17, Y4 and the antenna sit.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — the parts table with U17's marking and evidence.
 - [A3.00.03 Nets](../00-board/03-nets.md) — the BT_EN and UART nets.
-- A2.14.02 UART1 route A: the link to the Bluetooth module — the SoC's side of the UART.
+- [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md) — the SoC's side of the UART.
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — what the module understands and the two gates that decide its sound.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](05-timeouts-and-audio-input.md) — the analog input and its level.
 - [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](07-power-and-back-powering.md) — the power line and the pin order.

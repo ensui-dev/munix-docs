@@ -55,7 +55,7 @@ Condition: one speaker, one DAC volume (−24 dB) in REC:T37B.
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.030405-1 | Every dB of attenuation before the module's ADC costs a dB of stream SNR and the clip point is unknown: software that drives the module must know the clip point (T.03.159-W) before it fixes a level (the level chosen, and whether the user's volume acts at the speaker: D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the user's volume acts; the mechanism: C9.05.07 The analog path into the Bluetooth module: fixed level mechanism, the mute lines, the order at entry and exit) | D2 | 0 · 0 · 0 · 0 | up to 20-30 dB of stream SNR lost at low listening levels, or clipping | WORKING |
+| R.030405-1 | Every dB of attenuation before the module's ADC costs a dB of stream SNR and the clip point is unknown: software that drives the module must know the clip point (T.03.159-W) before it fixes a level (the level chosen, and whether the user's volume acts at the speaker: D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the listener's volume acts; the mechanism: C9.05.07 The analog path into the Bluetooth module: fixed level mechanism, the mute lines, the order at entry and exit) | D2 | 0 · 0 · 0 · 0 | up to 20-30 dB of stream SNR lost at low listening levels, or clipping | WORKING |
 | R.030405-2 | While streaming, GPIO1_4 must be high (the module listens behind it) and the wired output is silenced by GPIO2_1 high | F.030405-7 | 0 · 0 · 0 · 0 | Bluetooth silent or static; an unexpected wired output | OPEN C-2 |
 | R.A30405-1 | On the Bluetooth path GPIO1_4 low is no mute: software that must silence the speaker must close the module's output gate or turn the DAC down, not rely on GPIO1_4 | F.A30405-1, D4 | 0 · 0 · 1 command or 1 I2C write · 0 | a faint tone on the speaker at −52 to −60 dB | SETTLED (forced by F.A30405-1) |
 | R.030405-3 | The example keeps encoding an open line input with no stop on silence, so digital silence does not pause the stream; a pause must close a gate (what it closes: A3.04.04 R.030404-1) | F.030405-2 | 0 · 0 · 0 · 0 | hiss; a speaker that never sleeps | WORKING |
@@ -74,7 +74,7 @@ Condition: one speaker, one DAC volume (−24 dB) in REC:T37B.
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
-| O.030405-1 | A fixed DAC level just under the module's clip point, the user's volume at the sink | up to 20-30 dB more stream SNR at low listening levels | 0 · ≈ 50 B code [E] · 0 · 0; clipping if the clip point is wrong | medium | T.03.159-W | C9.05.07 The analog path into the Bluetooth module: fixed level mechanism, the mute lines, the order at entry and exit, D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the user's volume acts |
+| O.030405-1 | A fixed DAC level just under the module's clip point, the user's volume at the sink | up to 20-30 dB more stream SNR at low listening levels | 0 · ≈ 50 B code [E] · 0 · 0; clipping if the clip point is wrong | medium | T.03.159-W | C9.05.07 The analog path into the Bluetooth module: fixed level mechanism, the mute lines, the order at entry and exit, D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the listener's volume acts |
 
 ## 7. Corruption modes
 None: no stored state; a wrong level distorts the stream (clipping) or adds noise, recoverable at once.
@@ -101,7 +101,7 @@ None: no stored state; a wrong level distorts the stream (clipping) or adds nois
 - [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../../physics/05-esd-latchup-emc/03-emc-and-coexistence.md) — the physics behind the buzz and the card clocks.
 - C9.05.07 The analog path into the Bluetooth module: fixed level mechanism, the mute lines, the order at entry and exit — the kernel's analog-level mechanism for Bluetooth.
 - C7.09.05 Levels and headroom: full scale, gain settings, the low gain 0x20 — levels and headroom across the audio path.
-- D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the user's volume acts — the product's fixed Bluetooth level.
+- D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the listener's volume acts — the product's fixed Bluetooth level.
 
 ## 10. Sources
 

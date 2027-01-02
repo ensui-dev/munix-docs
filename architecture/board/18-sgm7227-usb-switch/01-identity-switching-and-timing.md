@@ -86,7 +86,7 @@ If U8's VCC were below the SoC's 3.3 V output level, a high S would exceed VCC +
 - [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../03-alc5686-usb-audio/05-usb-switch-7227.md) — U8's board role, reset level and the USB DAC hand-over.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — U8's row in the parts list.
 - [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](../../physics/04-buses-and-signals/06-usb-hs-fs-signalling.md) — the signalling law behind D1-D3.
-- A2.06.05 GRF: USB PHY trims, UTMI override, VBUS bits and the UART bypass — the SoC-side trim and pre-emphasis fields.
+- [A2.06.05 GRF: USB PHY trims, UTMI override, VBUS bits and the UART bypass](../../chip/06-grf/05-usb-phy-controls.md) — the SoC-side trim and pre-emphasis fields.
 - C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the kernel's step list for the hand-over.
 - [A3.17.02 U7 "A80Q": the analog audio switch ahead of the amplifier (candidate WSP6580Q)](../17-unidentified-parts/02-u7-a80q-audio-switch.md) — the analog switch on the other side of the USB audio chip.
 

@@ -19,7 +19,7 @@ Rail needs of each chip (board statements; each chip's own figure lives in its h
 
 | F-id | statement | mark | source key |
 |---|---|---|---|
-| F.031401-1 | SoC core VDD (balls C7, F8, H3, K3) and VDD_PMU (D4) need 1.08-1.32 V (1.2 V typ; 1.32 V is also the absolute maximum): a 1.2 V rail. SoC home: A2.00.01 SoC overview: the RKNanoD-G in the AP30 | [D from V prelim DS:RKNANOD-1.8 Table 2-6 p. 27, Tables 3-1 / 3-2 p. 35] | `DS:RKNANOD-1.8` |
+| F.031401-1 | SoC core VDD (balls C7, F8, H3, K3) and VDD_PMU (D4) need 1.08-1.32 V (1.2 V typ; 1.32 V is also the absolute maximum): a 1.2 V rail. SoC home: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../../chip/00-overview/01-soc-overview.md) | [D from V prelim DS:RKNANOD-1.8 Table 2-6 p. 27, Tables 3-1 / 3-2 p. 35] | `DS:RKNANOD-1.8` |
 | F.031401-2 | SoC IO domains VCC_0 (E9, F9: internal storage bank), VCC_1 (D7: LCD bus, GPIO0_B), VCC_2 (G4, H4: microSD, I2S1A) and VCC_PMU (C4: all of GPIO2), each 3.3 V class 2.97-3.6 V or 1.8 V class 1.62-1.98 V; absolute 3.6 V | [D from V prelim DS:RKNANOD-1.8 Tables 2-2, 2-6, 3-1, 3-2] | `DS:RKNANOD-1.8` |
 | F.031401-3 | SoC analog supplies: the 1.2 V PLL supply 1.08-1.32 V; the 3.3 V-class PLL supply 1.35-3.63 V (its minimum is lower than the other 3.3 V parts'); SAR-ADC, USB OTG analog and ACODEC analog (which feeds the audio PLL) 2.97-3.63 V; USB 1.2 V digital 1.08-1.32 V | [D from V prelim DS:RKNANOD-1.8 Table 3-2 p. 35] | `DS:RKNANOD-1.8` |
 | F.031401-4 | The DAC needs a 1.8 V rail for VA, VCP, VD and VL (1.66-1.94 V) and VP 3.0-5.25 V (3.3-5.25 V with HV_EN = 1, as stock sets it): its own limits are F.030102-10 in [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../01-cs43198-dac/02-interfaces.md) and its power-up rules in [A3.01.04 CS43198: power-up and power-down sequences](../01-cs43198-dac/04-power-sequences.md) | [D from F.030102-10] | `DS:CS43198` |
@@ -96,7 +96,7 @@ frequency, gating and switching consumers off, never by voltage [D].
 ## 9. Cross-links
 - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../../physics/08-energy-storage-and-heat/04-regulators.md) — dropout and quiescent-current laws.
 - [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](../../physics/01-cmos-and-logic/03-fixed-vdd-no-dvfs.md) — why a fixed VDD leaves only frequency and gating.
-- A2.00.01 SoC overview: the RKNanoD-G in the AP30 — the SoC's own supply facts.
+- [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../../chip/00-overview/01-soc-overview.md) — the SoC's own supply facts.
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — how VBUS, the charger, the cell and the latch feed VSYS.
 - [A3.00.08 Voltage domains, level translation and back-powering](../00-board/08-voltage-domains.md) — the 1.8 V / 3.3 V boundary.
 - [A3.14.02 Hold-up time and the missing brown-out detector](02-hold-up-and-no-bod.md) — what happens when a rail collapses.

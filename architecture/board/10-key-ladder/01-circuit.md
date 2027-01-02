@@ -84,7 +84,7 @@ Against margins ≥ 15 codes noise is irrelevant for classification [D].
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
 | O.031001-1 | Power the converter only around conversions | up to 0.34 mA (278 + 10 + 55 µA, F.031001-8) | 0 · ~16 B [E] · (power-up delay + 2) clocks per start · −0.34 mA | high | none | C4.02.05 ADC power |
-| O.031001-2 | ADC clock 2 MHz (divider 11) | ~5 µs conversions instead of 10-13 | 0 · 0 · shorter parks · µA | low (TRM says 1 MHz max) | T.03.242-W | A2.13.01 SARADC block, clock and conversion timing |
+| O.031001-2 | ADC clock 2 MHz (divider 11) | ~5 µs conversions instead of 10-13 | 0 · 0 · shorter parks · µA | low (TRM says 1 MHz max) | T.03.242-W | [A2.13.01 SARADC block, clock and conversion timing](../../chip/13-saradc/01-block-and-timing.md) |
 
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
@@ -104,9 +104,9 @@ Against margins ≥ 15 codes noise is irrelevant for classification [D].
 ## 9. Cross-links
 - [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](../../physics/07-electromechanics-and-perception/03-resistor-ladder-keypads.md) — the ladder physics.
 - [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — why ratiometry matters.
-- A2.13.01 SARADC block, clock and conversion timing — the converter block.
-- A2.13.02 SARADC reference: what the converter measures against — the reference question of F.031001-14 on the block side.
-- A2.13.03 SARADC channels: battery, key ladder, spare inputs — channel sharing with the battery.
+- [A2.13.01 SARADC block, clock and conversion timing](../../chip/13-saradc/01-block-and-timing.md) — the converter block.
+- [A2.13.02 SARADC reference: what the converter measures against](../../chip/13-saradc/02-reference.md) — the reference question of F.031001-14 on the block side.
+- [A2.13.03 SARADC channels: battery, key ladder, spare inputs](../../chip/13-saradc/03-channels.md) — channel sharing with the battery.
 - [A3.10.02 Key ladder: measured ramps, drift and per-unit thresholds](02-measured-ramps-and-drift.md) — the ramps and the borders.
 - [A3.10.03 Key ladder: D-pad Right as the loader key](03-right-key-loader-role.md) — the 0 V slot's role at boot.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](../13-battery-and-protection/04-low-voltage-and-peaks.md) — the battery channel on the same converter.

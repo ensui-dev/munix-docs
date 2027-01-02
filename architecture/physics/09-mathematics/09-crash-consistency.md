@@ -212,7 +212,7 @@ invalidation [U basis for 1 s; the order costs nothing].
   - C6.05.01 The persistence model: prefix, subset, bounded window, and where the durability point can move — SM as the kernel's storage contract.
   - C6.05.02 Proof: the settings-store ring never goes back past the last durable commit (within a stated loss bound) — Claims 1-3 applied to today's store, with its audit.
   - C6.05.03 Proof: a base image in two halves plus a bound change log — Claims 4-5 applied to favourites.
-  - C6.05.04 Proofs: two copies with the header last, and the firmware slots under a loader that checks only the header — Claim 6 and the firmware-slot gap.
+  - C6.05.04 Proofs: two copies with the header last, and the firmware slots — Claim 6 and the firmware-slot gap.
   - C6.05.05 Composition: facts that span two stores — dependent records across stores.
   - C6.05.06 When an old copy may be destroyed — the durability condition before invalidating a copy.
   - C6.02.01 FAT32: the update order and its proof — data → FAT1 → FAT2 → entry with FAT2 as pre-image.

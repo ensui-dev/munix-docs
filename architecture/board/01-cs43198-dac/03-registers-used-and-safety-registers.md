@@ -95,7 +95,7 @@ cannot be live ([A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-i
 | E.030103-2 | Gain setting changed while playing | ramp volume down, PDN_HP = 1, change OUT_FS, PDN_HP = 0, ramp back | T.03.023-B |
 | E.030103-3 | Headphones plugged during playback | whether the start limit applies again is a product policy (D1.00.02 Headphone plug policy: what the player does after the debounce; the hardware part: the plug edge is the level change that triggers a read-back | none (decision) |
 | E.030103-4 | Read-back mismatch on an idle DAC | mute, re-write, count; after 3 mismatches, full set-up | T.03.117-W |
-| E.030103-5 | Bluetooth connected | the DAC level suits the module's analog input ([A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../04-ac6956c-bluetooth/05-timeouts-and-audio-input.md)); the level policy is D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the user's volume acts | T.03.159-W |
+| E.030103-5 | Bluetooth connected | the DAC level suits the module's analog input ([A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../04-ac6956c-bluetooth/05-timeouts-and-audio-input.md)); the level policy is D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the listener's volume acts | T.03.159-W |
 
 
 ## 6. Optimisations

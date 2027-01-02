@@ -22,7 +22,7 @@ facts whose home is the document named; its mark says so.
 | F.030014-1 | POWERHOLD GPIO2_6 | pull-down on; output high from the loader on | high while running; low only to power off | low only after audio off and writes done | power loss on battery (mux error, floating) | power | [A3.00.05 Power tree](05-power-tree.md), [A3.00.06 Resets and safe states](06-resets-and-safe-states.md) | [D from the homes] |
 | F.030014-2 | PLAYON GPIO2_5 | input; pull per T.03.028-W | input only | — | stuck key, power cannot drop, debug-port TDO | input | [A3.11.01 Power key and the power latch](../11-power-key-and-latch/01-latch-circuit.md) | [D from the home] |
 | F.030014-3 | force_jtag GRF_INTER_CON0[0] | 1 at reset | 0 in products | first instructions | the debug pins stay active and can disturb PLAYON | boot | [A3.00.06 Resets and safe states](06-resets-and-safe-states.md) | [D from the home] |
-| F.030014-4 | noc_remap GRF_INTER_CON0[8] | 0 | 0 | — | address 0 then points at PMU-SRAM; never set in a product | boot | A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select | [D from the home] |
+| F.030014-4 | noc_remap GRF_INTER_CON0[8] | 0 | 0 | — | address 0 then points at PMU-SRAM; never set in a product | boot | [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) | [D from the home] |
 | F.030014-5 | Backlight PWM0 / GPIO2_4 | GPIO low | PWM, GPIO low | after the panel picture is ready | glare, flicker, audio-band hum | display | [A3.08.01 Backlight driver: identity and limits](../08-backlight-driver/01-identity-and-limits.md) | [D from the home] |
 | F.030014-6 | Panel reset GPIO2_15 | pull-up (out of reset) | pulse low ≥ 10 µs at init | 120 ms before SLPOUT after a warm reset | a blank or garbled screen; a TCK edge with force_jtag on | display | [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](../07-jd9853-panel/04-reset.md) | [D from the home] |
 | F.030014-7 | VOP strobe timing C-48 | the reset value | within the data sheet (≥ 66 ns a byte) by default; stock's 1/2/1 only per board after a soak | rewrite after every clock change | wrong pixels | display | [A3.00.09 Signal integrity](09-signal-integrity.md) | [D from the home] |
@@ -41,13 +41,13 @@ facts whose home is the document named; its mark says so.
 | F.030014-20 | SD bus pulls | on | on | — | a floating bus | storage | [A3.00.09 Signal integrity](09-signal-integrity.md) | [D from the home] |
 | F.030014-21 | SD slot power PWREN | [U] | power-cycle only per the card power-cycle sequence | pins low while off | a back-powered card | storage | [A3.00.08 Voltage domains, level translation and back-powering](08-voltage-domains.md) | [D from the home] |
 | F.030014-22 | I2C buses | 100 kHz | ≤ 400 kHz | recovery on error; no pclk change mid-transfer | a stuck bus, wrong timing | i2c | [A3.00.09 Signal integrity](09-signal-integrity.md) | [D from the home] |
-| F.030014-23 | ADC + VREF_CON C-12 | as found | stock's settings until T.03.024-W; power around conversions | re-assert before battery decisions | a wrong battery %, a late cut-off | power / input | [A3.13.04 Battery: low voltage, load peaks and cold cells](../13-battery-and-protection/04-low-voltage-and-peaks.md), A2.13.02 SARADC reference: what the converter measures against | [D from the homes] |
+| F.030014-23 | ADC + VREF_CON C-12 | as found | stock's settings until T.03.024-W; power around conversions | re-assert before battery decisions | a wrong battery %, a late cut-off | power / input | [A3.13.04 Battery: low voltage, load peaks and cold cells](../13-battery-and-protection/04-low-voltage-and-peaks.md), [A2.13.02 SARADC reference: what the converter measures against](../../chip/13-saradc/02-reference.md) | [D from the homes] |
 | F.030014-24 | GRF pulls (all pins) | on | off only on non-safety driven outputs | the pull rules of A3.00.04 | floating inputs, unsafe reset states | board | [A3.00.04 Pin table (board view)](04-pin-table.md) | [D from the home] |
 | F.030014-25 | iomux (all pins) | GPIO | per the board table only | in the board module only | two drivers on a net | board | [A3.00.04 Pin table (board view)](04-pin-table.md) | [D from the home] |
-| F.030014-26 | APLL | as the loader leaves it (48 MHz) | 24 MHz (PLL off) to 200 MHz | a bounded lock wait; DMA paused except I2S | a hang with interrupts off | clk | A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power | [D from the home] |
-| F.030014-27 | Audio PLL | off until audio | a VCO window of ≈ 184-369 MHz (found on a sister player) | ≥ 200 µs lock | a wrong pitch | audio clk | A2.24.02 The ACODEC audio PLL: I2S1's master clock | [D from the home; S sister-player study] |
-| F.030014-28 | PD_HIGH (core B, HIGHRAM) | on at entry | off when no decode | the switching order of A2.05.02 | a bus stall on access | core B | A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes | [D from the home] |
-| F.030014-29 | USB PHY | as found | suspended without a session | — | 1-20 mA wasted | usb | A2.20.02 USB PHY, clocks, resets and suspend | [D from the home] |
+| F.030014-26 | APLL | as the loader leaves it (48 MHz) | 24 MHz (PLL off) to 200 MHz | a bounded lock wait; DMA paused except I2S | a hang with interrupts off | clk | [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) | [D from the home] |
+| F.030014-27 | Audio PLL | off until audio | a VCO window of ≈ 184-369 MHz (found on a sister player) | ≥ 200 µs lock | a wrong pitch | audio clk | [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) | [D from the home; S sister-player study] |
+| F.030014-28 | PD_HIGH (core B, HIGHRAM) | on at entry | off when no decode | the switching order of A2.05.02 | a bus stall on access | core B | [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../../chip/05-pmu/02-pd-high-switching.md) | [D from the home] |
+| F.030014-29 | USB PHY | as found | suspended without a session | — | 1-20 mA wasted | usb | [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md) | [D from the home] |
 | F.030014-30 | Low-power mode (VD_LOGIC off) | not used | only with the sleep preconditions | — | GPIO0/1-controlled switches undefined | power | [A3.00.06 Resets and safe states](06-resets-and-safe-states.md) | [D from the home] |
 | F.030014-31 | RTC registers | as found | CLKOUT off; full-register time writes | — | a wrong time, 0.3 µA | rtc | [A3.15.01 AT85163S RTC: identity and registers](../15-at85163s-rtc/01-identity-and-registers.md) | [D from the home] |
 
@@ -133,8 +133,8 @@ by gain per cost.
 | GPIO2_14's net | T.03.264-C | a part's enable or nothing | — | F.030014-15 |
 
 ## 9. Cross-links
-- A2.00.10 Dangerous registers: the whole-chip catalogue — the register-level danger of these fields.
-- A2.06.07 GRF: mux values that fight external drivers or take a safety pin away — the forbidden mux values.
+- A2.00.10 Registers with whole-chip effects — the register-level danger of these fields.
+- [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../../chip/06-grf/07-mux-hazards.md) — the forbidden mux values.
 - C4.05.01 State machine — the power states that choose the mode matrix's free entries.
 - C1.01.04 Pins: functions, pulls and routes (GRF) — the pin driver contract.
 - C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences — the DAC driver contract.

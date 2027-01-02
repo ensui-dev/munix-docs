@@ -82,8 +82,8 @@ Below 1.8 V the relative keeps time but may not answer on I²C, so a reply failu
 | Drift and register behaviour | T.03.259-W | seconds advance 1 per s; drift against the 24 MHz crystal within tens of ppm over 1 h | registers not behaving as BCD time (model wrong) or drift > 100 ppm | D1, O.031501-2 |
 
 ## 9. Cross-links
-- A2.17.01 No on-chip RTC: wall time from the external RTC and TIMER1 — why the board needs this chip at all.
-- A2.15.04 I2C devices per bus and route — what else sits on I2C0A and I2C1C.
+- [A2.17.01 No on-chip RTC: wall time from the external RTC and TIMER1](../../chip/17-rtc/01-no-on-chip-rtc.md) — why the board needs this chip at all.
+- [A2.15.04 I2C devices per bus and route](../../chip/15-i2c/04-devices-per-bus.md) — what else sits on I2C0A and I2C1C.
 - [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) — why a 32.768 kHz tuning fork drifts.
 - [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](02-vl-flag-and-trust.md) — when the time is valid and what it may be used for.
 - [A3.13.02 Battery: the protection PCB](../13-battery-and-protection/02-protection-pcb.md) — a protection trip that may cost the time.

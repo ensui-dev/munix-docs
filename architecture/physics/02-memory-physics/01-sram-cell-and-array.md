@@ -102,7 +102,7 @@ converter needs clock edges to complete a transfer; with none it never raises HR
 F.010201-11, watchdog reset). (d) With VDD removed the cross-coupled pair loses both stable states; measured lost after 10 ms
 (F.010201-10). ∎
 **What would break it.** A gated SYSRAM macro that returns garbage instead of stalling (then the failure is silent, not a hang):
-T.01.110-W. How short a PD_HIGH cut still keeps data (remanence) is A1.02.05's law and T.01.218-D.
+T.01.110-W. How short a PD_HIGH cut still keeps data is A1.02.05's law and T.01.218-D.
 
 ### 3.5 Byte enables, and why sub-word sharing is still unproven
 
@@ -179,11 +179,11 @@ The TRM's internal errors (F.010201-22) are recorded as fact-level corrections i
   - [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) — slow corner, low VDD and heat lengthen the read path.
   - [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../04-buses-and-signals/01-ahb-lite.md) — a slave holds HREADY low as long as it likes; there is no timeout.
 - **Down (documents that apply it):**
-  - A2.03.01 The five RAMs and their ports — addresses, domains and the one port per RAM as register facts.
-  - A2.03.03 Sub-block (32 KiB) clock gating — the CRU gate bits per 32 KiB macro.
-  - A2.03.05 PMU-SRAM: the RAM that survives resets — the 64 KiB that survives a watchdog reset and PD_LOGIC off.
-  - A2.03.06 No ECC, no parity: silent corruption and what detects it — the absence recorded as a block fact.
-  - A2.02.07 Gated or unpowered target: silent loss or a possible stall — why an access to a gated slave never ends.
+  - [A2.03.01 The five RAMs and their ports](../../chip/03-sram-and-boot-rom/01-five-rams-and-ports.md) — addresses, domains and the one port per RAM as register facts.
+  - [A2.03.03 Sub-block (32 KiB) clock gating](../../chip/03-sram-and-boot-rom/03-sub-block-gating.md) — the CRU gate bits per 32 KiB macro.
+  - [A2.03.05 PMU-SRAM: the RAM that survives resets](../../chip/03-sram-and-boot-rom/05-pmu-sram.md) — the 64 KiB that survives a watchdog reset and PD_LOGIC off.
+  - [A2.03.06 No ECC, no parity: silent corruption and what detects it](../../chip/03-sram-and-boot-rom/06-no-ecc-no-parity.md) — the absence recorded as a block fact.
+  - [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../../chip/02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — why an access to a gated slave never ends.
   - C2.00.01 Memory facts, applied — the kernel's summary of these facts for placement.
   - C2.00.02 Bank roles (BM-1) — chooses which RAM holds code and which holds data.
   - C2.00.05 Lifetimes against survival (BM-16) — what may live in HIGHRAM and what must carry a check value.

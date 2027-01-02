@@ -89,7 +89,7 @@ chooses (e.g. 2,400 at 36 MHz, 1,200 at 18 MHz for 15 kHz), still ≥ 12× the p
 
 ## 9. Cross-links
 - [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — LED physics and the averaging law.
-- A2.12.01 PWM block (PWM0 / PWM1) — the shadowing and prescaler facts used in § 3.3 and § 3.5.
+- [A2.12.01 PWM block (PWM0 / PWM1)](../../chip/12-pwm/01-block.md) — the shadowing and prescaler facts used in § 3.3 and § 3.5.
 - [A3.08.01 Backlight driver: identity and limits](01-identity-and-limits.md) — the pulse and pause bounds and the write order.
 - [A3.08.03 Backlight: energy](03-energy.md) — runtime share of each level.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](../13-battery-and-protection/04-low-voltage-and-peaks.md) — why full brightness near empty matters.

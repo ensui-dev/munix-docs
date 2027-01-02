@@ -64,7 +64,7 @@ the way in when that fails.
 
 ## 9. Cross-links
 - [A3.10.01 Key ladder: the circuit](01-circuit.md) — the ladder and the 0 V slot.
-- B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path — what runs before the loader.
+- B1.00.01 What runs before the loader — what runs before the loader.
 - B2.00.01 The stock loader as a function, and the state it leaves — the loader's behaviour and what it leaves.
 - B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut — the recovery procedure.
 - B6.00.06 Keys held at boot: what they choose, and why everything else means nothing — held keys as a boot choice.

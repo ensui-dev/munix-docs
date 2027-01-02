@@ -70,7 +70,7 @@ FM+ needs rise ≤ 120 ns, which unknown pull-ups may not meet [D].
 | R.030102-1 | The DAC interface is its own voltage domain. Until T.03.001-C, software must never mux GPIO1_0-1_3 or GPIO2_12/13 to a push-pull function that drives high while the DAC is powered down; the I2C pins stay open-drain I2C or inputs | D1, F.030102-11, F.030102-17, F.A30104-2 | 0 · 0 (pin-table entries) · 0 · 0 | clamp current into an unpowered VL: half-powered DAC, latch-up risk, leakage; a supply-order violation | WORKING |
 | R.030102-2 | Leave the SoC's internal pull-ups on GPIO2_12/13 as they are until T.03.001-C; if the bus pull-ups turn out to go to 1.8 V, the internal pulls must be off while I2C owns the pins (each would feed ≈ 37 µA through 41 kΩ into VL) | D2, F.030102-14 | 0 · one GRF write · 0 · saves ≈ 37 µA per pin in that case | a small standing current into VL | WORKING |
 | R.030102-3 | If T.03.001-C finds no translator (case B or C): I2C1 at most 100 kHz, I2S stopped and its pins low whenever the DAC is off, and the board recorded as out of spec | D1, D2 | 0 · 0 · a set-up ≈ 4× longer (≈ 28 ms of I2C instead of ≈ 7 ms) · 0 | continuous overstress | WORKING (conditional on T.03.001-C) |
-| R.030102-4 | DAC I2C at ≤ 400 kHz; no I2C transaction across a pclk change | F.030102-2, F.030102-3, D4; A2.15.02 I2C timing: SCL generation and specification compliance | 0 · 0 · 0 · 0 | corrupted frames; a lost write to a safety register | WORKING |
+| R.030102-4 | DAC I2C at ≤ 400 kHz; no I2C transaction across a pclk change | F.030102-2, F.030102-3, D4; [A2.15.02 I2C timing: SCL generation and specification compliance](../../chip/15-i2c/02-timing-compliance.md) | 0 · 0 · 0 · 0 | corrupted frames; a lost write to a safety register | WORKING |
 | R.030102-5 | After GPIO2_2 high, no I2C access for ≥ 1.5 ms (t_PUD); after an MCLK-source switch, none for ≥ 150 µs | F.030102-3 | 0 · 0 · 1.5 ms per power-up, 150 µs per source switch · 0 | NAK → SoC I2C controller stuck until reset (F.030102-6) | SETTLED (forced by F.030102-3) |
 | R.030102-6 | On any NAK or timeout the SoC I2C block must be reset before the next access (F.030102-6); a failure that persists must end with the output silenced and the DAC left alone, not with endless retries. How many retries, and how the failure is reported, is a choice (choice: C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences); stock gives up after 2. Silencing: GPIO1_4 low on the wired path; on the Bluetooth path the module's gate must close as well (GPIO1_4 low is no mute there, [A3.02.02 RT6863: the enable line and the disputed mute line](../02-rt6863-amplifier/02-enable-and-mute-lines.md)) | F.030102-5, F.030102-6, F.030102-18 | ≈ 4 B counter · ≈ 100 B code [E] · one block reset (µs) per failure · 0 | a wedged bus blocks every later safety write | WORKING |
 | R.030102-7 | GPIO1_0 stays a GPIO (not I2S1A MCLK): the DAC does not need it (F.030101-9) and the board uses the pin for the charger | F.030101-9; [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) | 0 · 0 · 0 · 0 | unknown side effect on charging; 0.6-1.2 mA of switching current and a 22.6/24.6 MHz emitter [S] | SETTLED (forced by F.030101-9) |
@@ -95,7 +95,7 @@ FM+ needs rise ≤ 120 ns, which unknown pull-ups may not meet [D].
 |---|---|---|---|---|---|
 | C.030102-1 | a register value | I2C has no CRC: a bit flip in a write (ESD, marginal level) stores a wrong value | read-back compare ([A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md)) | mute, re-write | R.030102-4, read-back |
 | C.030102-2 | the DAC's VL rail state | back-powering through I2S/I2C pins while the DAC is off | DAC answers wrongly or not after power-up | GPIO2_2 low with all inputs low, then full set-up | R.030102-1 |
-| C.030102-3 | the SoC I2C controller state | NAK or stuck SDA | timeout | block reset; 9 SCL pulses + STOP (bus clear, A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer) | R.030102-5, R.030102-6 |
+| C.030102-3 | the SoC I2C controller state | NAK or stuck SDA | timeout | block reset; 9 SCL pulses + STOP (bus clear, [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../../chip/15-i2c/03-bus-recovery.md)) | R.030102-5, R.030102-6 |
 
 ## 8. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
@@ -112,9 +112,9 @@ FM+ needs rise ≤ 120 ns, which unknown pull-ups may not meet [D].
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — every SoC pin's board role.
 - [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](../../physics/04-buses-and-signals/04-open-drain-and-i2c.md) — the physics of the bus levels.
 - [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../../physics/04-buses-and-signals/09-back-powering.md) — why a high line feeds an unpowered chip.
-- A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts — the SoC's IO domains and their voltages.
+- [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](../../chip/06-grf/06-io-domains.md) — the SoC's IO domains and their voltages.
 - C1.01.14 I2C: transactions for named devices, C1.01.19 Sound port (I2S1), C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences — the driver interfaces that obey these limits.
-- A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK) — the SoC side of the I2S frame.
+- [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](../../chip/23-i2s/02-framing-and-formats.md) — the SoC side of the I2S frame.
 - [A3.01.04 CS43198: power-up and power-down sequences](04-power-sequences.md) — supply and reset order.
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — clocks and rates.
 - [A3.00.09 Signal integrity](../00-board/09-signal-integrity.md) — edges and traces on the board.

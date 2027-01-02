@@ -125,7 +125,7 @@ chip is not fed from the bus [D].
 ## 9. Cross-links
 - [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../../physics/04-buses-and-signals/08-io-pads.md) — the pad physics behind D2.
 - [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../../physics/04-buses-and-signals/09-back-powering.md) — the law behind D3 and D5.
-- A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts — the SoC's IO domains and thresholds.
+- [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](../../chip/06-grf/06-io-domains.md) — the SoC's IO domains and thresholds.
 - [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../01-cs43198-dac/02-interfaces.md) — the DAC's pin limits.
 - [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](../04-ac6956c-bluetooth/07-power-and-back-powering.md) — the module's side of D5.
 - [A3.06.04 microSD slot and card detect](../06-microsd-cards/04-slot-and-detect.md) — the slot and its supply.

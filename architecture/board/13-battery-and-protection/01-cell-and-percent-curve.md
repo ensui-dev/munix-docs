@@ -88,7 +88,7 @@ None for data: the table is constant; a wrong table shows a wrong number only.
 ## 9. Cross-links
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — the laws behind the curve and the resistance.
 - [A1.08.02 Capacity math: usable charge and energy, sensitivity per milliamp, off-state arithmetic, self-measurement limits](../../physics/08-energy-storage-and-heat/02-capacity-math.md) — what a mAh and a mV are worth.
-- A2.13.03 SARADC channels: battery, key ladder, spare inputs — the battery channel and its step.
+- [A2.13.03 SARADC channels: battery, key ladder, spare inputs](../../chip/13-saradc/03-channels.md) — the battery channel and its step.
 - C4.04.02 Software fuel gauge: the right curve, resistance, relaxation — the gauge built on this table.
 - C4.04.05 Charge indication — the percentage while charging.
 - C1.01.34 Battery gauge (voltage on ADC channel 0) — the driver entry for the reading.

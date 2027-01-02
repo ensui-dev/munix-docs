@@ -159,9 +159,9 @@ Rules that apply this law (home elsewhere):
 
 ## 9. Cross-links
 
-- **Up:** A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source — EXT_PORT, LS_SYNC, the
-  2-pclk debounce and the wake paths; A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction — the three GPIO banks and their interrupt
-  lines; A2.09.01 Mailbox: registers and semantics — the cross-core
+- **Up:** [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../../chip/07-gpio/03-interrupts-debounce-wake.md) — EXT_PORT, LS_SYNC, the
+  2-pclk debounce and the wake paths; [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../../chip/07-gpio/01-banks.md) — the three GPIO banks and their interrupt
+  lines; [A2.09.01 Mailbox: registers and semantics](../../chip/09-mailbox/01-registers-and-semantics.md) — the cross-core
   doorbell; [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](06-timing-limits-of-synchronous-logic.md) — the setup/hold law and the
   APB / crossing costs.
 - **Down:** C8.04.01 Power key (PLAYON): software debounce, edge-started sampling, and which chords exist — the

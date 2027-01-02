@@ -78,7 +78,7 @@ depends on anything further here.
 
 ## 9. Cross-links
 - [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](../../physics/07-electromechanics-and-perception/04-lcd-physics.md) — how an IPS cell and its drive work.
-- A2.21.01 VOP in MCU mode: the i8080 display controller — the VOP's i8080 (MCU) mode that drives the bus.
+- [A2.21.01 VOP in MCU mode: the i8080 display controller](../../chip/21-vop/01-mcu-mode.md) — the VOP's i8080 (MCU) mode that drives the bus.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — the 11 VOP pads and GPIO2_15.
 - C8.01.14 Rounded corners: interface content out of the 62 px corner circles — the corner keep-out in the UI.
 - C8.01.01 Panel shadows: the shadow is the only truth — the register shadows kept for the panel.

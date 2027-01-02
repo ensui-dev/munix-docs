@@ -28,7 +28,7 @@ voltage rises, and a full charge takes 1.75-2.5 h, not "about 1 h".
 | F.031201-8 | Heat: (5.0 − 3.7) V × 0.8 A = 1.04 W, which at θ_JA 118 °C/W (the DFN2×2 figure) is a 123 °C rise: more than the 120 °C regulation point allows at any ambient | [D, § 3.1] | `DS:SC70562x` |
 | F.031201-9 | A reviewer reports "full in about 1 h"; that does not fit even 0.8 A into 1200 mAh with a CV tail | [S review; D] | `NOTES:research` |
 | F.031201-10 | VBUS starts the board (diode-OR of the regulator enable); the charger runs before any software starts, also in loader mode | [M device observation, project notes] | `NOTES:research` |
-| F.031201-11 | USB charger-type detection is impossible from this board: the SoC documents no BC1.2 detection (its home: F.022006-15 in A2.20.06 VBUS sensing) and the AP30 cannot read the USB-C CC lines | [D from F.022006-15; M board: no CC line to the SoC] | `TRM:RKNANOD-1.0` · `BOARD:recon` |
+| F.031201-11 | USB charger-type detection is impossible from this board: the SoC documents no BC1.2 detection (its home: F.022006-15 in [A2.20.06 VBUS sensing](../../chip/20-usb-otg/06-vbus-sensing.md)) and the AP30 cannot read the USB-C CC lines | [D from F.022006-15; M board: no CC line to the SoC] | `TRM:RKNANOD-1.0` · `BOARD:recon` |
 | F.031201-12 | Peak VBUS draw ≈ 0.8 A (charger, if set to 800 mA) + ~0.2 A (system, with load sharing) ≈ 1.0 A, whatever is configured or declared | [D] | `NOTES:research` |
 | F.031201-13 | The power path beside the charger (Q1 P-FET at BAT+, D1-D3 Schottky diodes: the usual load-sharing circuit, not traced) is a board fact: see [A3.00.05 Power tree](../00-board/05-power-tree.md) | [D from A3.00.05] | `BOARD:recon` |
 | F.031201-14 | Other unidentified power parts (`S2ZQ`, `06T2`, `D00HAV`, `DP1 165`; nothing in marking databases) are listed in [A3.14.01 Regulators and rails](../14-regulators-and-rails/01-ldo-and-rails.md) (F.031401-7/-8) | [U identities] | `BOARD:recon` |
@@ -102,7 +102,7 @@ None known: the charger holds no data; its only failure visible to software is a
 - [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../../physics/08-energy-storage-and-heat/05-heat.md) — why the case temperature sets the charge current.
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — where the charger sits between VBUS, the cell and VSYS; the load-sharing parts.
 - [A3.00.13 Thermal](../00-board/13-thermal.md) — the case as one thermal node with the player's own heat.
-- A2.20.06 VBUS sensing — what the SoC can and cannot detect about the port (no BC1.2).
+- [A2.20.06 VBUS sensing](../../chip/20-usb-otg/06-vbus-sensing.md) — what the SoC can and cannot detect about the port (no BC1.2).
 - C9.01.03 The USB current contract: the kernel cannot keep it; what to declare (bMaxPower) — what to declare given § 3.3.
 - D3.00.03 The charge screen: what namix shows and does while the player only charges — the product's screen while charging and its power.
 - C4.03.05 On USB and charging — the energy budget on USB power.

@@ -61,7 +61,7 @@ wake; the level must be read again then [D].
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
-| O.031601-1 | An edge interrupt on GPIO0_13 (both edges by flipping the level trigger) instead of polling | reaction below one poll period; no periodic wake for the jack | ~4 B RAM · ~30 B code [E] · one interrupt per edge · saves the poll's wake-ups | medium | A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source | C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request |
+| O.031601-1 | An edge interrupt on GPIO0_13 (both edges by flipping the level trigger) instead of polling | reaction below one poll period; no periodic wake for the jack | ~4 B RAM · ~30 B code [E] · one interrupt per edge · saves the poll's wake-ups | medium | [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../../chip/07-gpio/03-interrupts-debounce-wake.md) | C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request |
 
 ## 7. Corruption modes
 None for data: the detect holds no state. A stray write to GPIO0_13's direction or mux makes the detect read wrong; a read-compare of

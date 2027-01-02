@@ -84,7 +84,7 @@ C7.09.03 Headphone plug: silence on the first edge, report after the debounce, c
 | R.030012-2 | On the first low VBUS sample in USB DAC mode: amplifier off (GPIO1_4 = 0) and mute (GPIO2_1 = 1) before anything else; then debounce, then leave the mode (home: C9.04.05 USB DAC mode: unplug, a sleeping computer, resets, power-off and a draining cell) | D4 | 0 · ~20 B · 2 GPIO writes · 0 | a pop at unplug | SETTLED (forced by D4) |
 | R.030012-3 | After **either** VBUS edge, at any battery level: no new flash / card write for 100 ms (home: C6.01.08 Write admission and fences) | D1 (8), D4; A3.00.05 D7 | 0 · ~20 B · one timestamp per edge · 0 (a write delayed ≤ 100 ms) | a torn write during the dip | WORKING C-40 |
 | R.030012-4 | Card insertion: wait out the contact bounce and ≥ 1 ms of stable VDD + 74 clocks before identification; an internal-flash write during the inrush dip (D5) is at risk. The debounce length (200-500 ms) and a write-free window after the detect edge (e.g. 50 ms) are choices (home: C9.06.01 microSD insertion: the settle bound, the rail dip, and attach only once every part is up) | D5; F.030012-9 | ~4 B · ~30 B · a debounce timer · 0 | a write during an inrush dip; a failed identification | SETTLED (forced by F.030012-9) |
-| R.030012-5 | On a detect-open edge, or any command failure with the detect open: stop the card clock, abort DMA (the FIFO / DMA reset sequence), fail pending requests with "removed", never retry; with the detect still closed, re-identify once (homes: C9.06.03 Card removal is a power cut the user chooses: what it can tear, and the only three defences, C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out" — once card identity is compared) | D6 | 0 · ~80 B · a reset sequence per removal · 0 | hangs on a busy that never ends; retries against an empty slot | SETTLED (forced by D6) |
+| R.030012-5 | On a detect-open edge, or any command failure with the detect open: stop the card clock, abort DMA (the FIFO / DMA reset sequence), fail pending requests with "removed", never retry; with the detect still closed, re-identify once (homes: C9.06.03 Card removal is a power cut at any instant: what it can tear, and the only three defences, C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out") | D6 | 0 · ~80 B · a reset sequence per removal · 0 | hangs on a busy that never ends; retries against an empty slot | SETTLED (forced by D6) |
 | R.030012-6 | A battery reading near 0 or wildly unstable with VBUS present means "no cell": show it, never calibrate from it (home: C4.04.03 The player cannot measure its own consumption) | F.030012-13 | 0 · ~20 B · one range check per sample · 0 | a bogus calibration; a false low-battery shutdown | SETTLED (forced by F.030012-13) |
 | R.030012-7 | A 3.5 mm plug edge shorts the outputs for ms (D7): software must mute within one input-poll period (≤ 10 ms) of the detect edge and stay muted until the detect is stable; the debounce length (stock 0.5 s) and whether to pause (stock pauses) are choices (home: C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request; the plug policy is namix's, D1.00.02) | D7 | ~4 B · ~40 B · one sample per poll · 0 | a scratch at volume; surprise audio on re-plug | SETTLED (forced by F.030012-12) |
 
@@ -120,11 +120,11 @@ in the C homes named in § 4.
 
 ## 9. Cross-links
 - [A3.00.05 Power tree](05-power-tree.md) — the power path behind D1 and D4.
-- A2.20.06 VBUS sensing — B-session valid.
+- [A2.20.06 VBUS sensing](../../chip/20-usb-otg/06-vbus-sensing.md) — B-session valid.
 - C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce — VBUS handling in the link layer.
 - C9.01.07 The 4.5 s silence after USB power arrives — covering the 4.5 s silence.
 - C9.06.01 microSD insertion: the settle bound, the rail dip, and attach only once every part is up — the card insertion debounce.
-- C9.06.03 Card removal is a power cut the user chooses: what it can tear, and the only three defences — what a removal may leave.
+- C9.06.03 Card removal is a power cut at any instant: what it can tear, and the only three defences — what a removal may leave.
 - C8.04.02 The PLAYON window after a VBUS edge: a short high that begins just after plugging is nobody's press — the PLAYON mask.
 - C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request — the plug mechanism.
 - C10.06.03 Card removal (and insertion) in the middle of a transfer — the fault case of D6.

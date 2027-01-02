@@ -161,7 +161,7 @@ Rules that apply this law (home elsewhere):
 
 | O-id | Optimisation | Gain | Cost (RAM · code · cycles · battery) | Used by | Status |
 |---|---|---|---|---|---|
-| O.010106-1 | Both cores at 144 MHz single-cycle instead of 200 MHz + resp | ~18 % faster on mix M; 1.29× core-B load rate at 144 (1.35× at 150); 0.6× the cycles | RAM 0 · code 0 · cycles 0 · battery +0.20 mW PLL (VCO 432 vs 400) [D] | C4.01.02 core clock regime; C4.01.03 core-B operating point | SETTLED (confirm with T.01.104-W, T.01.106-W) |
+| O.010106-1 | Both cores at 144 MHz single-cycle instead of 200 MHz + resp | 17 % faster on mix M at 144 (22 % at 150: 10.10 / 8.63 and 10.10 / 8.29 ns per instruction); 1.29× core-B load rate at 144 (1.35× at 150); 0.6× the cycles | RAM 0 · code 0 · cycles 0 · battery +0.20 mW PLL (VCO 432 vs 400) [D] | C4.01.02 core clock regime; C4.01.03 core-B operating point | SETTLED (confirm with T.01.104-W, T.01.106-W) |
 | O.010106-2 | In hot loops prefer `MOVW/MOVT` (2 × 32-bit = 2 cycles single-cycle, 4 with resp) only when they replace ≥ 2 literal loads (1.87 / 3.48 each) | fewer code-RAM data loads: ≈ 1.7 cycles saved per pair replaced (single-cycle) | RAM 0 · code +4 B per constant · cycles −1.7 per replaced pair · battery 0 | C2.00.02 bank roles (placement of literals and hot code) | WORKING |
 
 ## 7. Corruption modes
@@ -184,16 +184,16 @@ Rules that apply this law (home elsewhere):
 ## 9. Cross-links
 
 - **Up:** [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — the 6T cell, bit-line discharge and
-  sense timing; A2.03.01 The five RAMs and their ports — the banks, macros and
-  their AHB ports; A2.03.02 SRAM response-cycle control — the
-  GRF_INTER_CON0 bits per bank and their order; A2.01.02 Pipeline, buses and the timing model
+  sense timing; [A2.03.01 The five RAMs and their ports](../../chip/03-sram-and-boot-rom/01-five-rams-and-ports.md) — the banks, macros and
+  their AHB ports; [A2.03.02 SRAM response-cycle control](../../chip/03-sram-and-boot-rom/02-response-cycle-control.md) — the
+  GRF_INTER_CON0 bits per bank and their order; [A2.01.02 Pipeline, buses and the timing model](../../chip/01-cortex-m3-cores/02-pipeline-and-timing-model.md)
   — the Cortex-M3 cycle model the CPI figures use; [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../04-buses-and-signals/01-ahb-lite.md) — NONSEQ/SEQ
-  transfers and HREADY wait states; A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH — the
-  cross-core row table by clock pair; A2.02.05 APB access cost and byte lanes —
+  transfers and HREADY wait states; [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../../chip/02-bus-matrix-and-bridges/04-crossing-cost.md) — the
+  cross-core row table by clock pair; [A2.02.05 APB access cost and byte lanes](../../chip/02-bus-matrix-and-bridges/05-apb-access-cost.md) —
   the 2-pclk APB law and its rows.
 - **Down:** C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back — the
-  chosen table T-144 and the way back; A2.04.06 Frequency-change procedure
-  — slow mode, dividers and response bits in order; A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write — the refusal of
+  chosen table T-144 and the way back; [A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md)
+  — slow mode, dividers and response bits in order; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../../chip/04-cru/08-guard-facts.md) — the refusal of
   an over-limit divider; C10.02.03 SRAM timing violation (missing response cycle)
   — what the kernel does when a timing violation is suspected; C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device
   — WCET costs per row and clock pair; B5.01.01 Clock regime and operating points: the performer (door operation 1)

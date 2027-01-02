@@ -214,8 +214,8 @@ synchronous logic, A1.01.08 pvt corners and C4.06.01 corruption.
 - **Up (facts this rests on):** [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](03-fixed-vdd-no-dvfs.md) — the SoC cannot set its core voltage, so
   energy per cycle is fixed by the board; [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — derives
   the 10-30 pJ per SRAM access; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../04-buses-and-signals/08-io-pads.md) — pad input buffers, Schmitt options and
-  the DC current of a floating input; A2.01.02 Pipeline, buses and the timing model
-  — the cycle model behind CPI 1.1-1.5; A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH — the
+  the DC current of a floating input; [A2.01.02 Pipeline, buses and the timing model](../../chip/01-cortex-m3-cores/02-pipeline-and-timing-model.md)
+  — the cycle model behind CPI 1.1-1.5; [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../../chip/02-bus-matrix-and-bridges/04-crossing-cost.md) — the
   measured 6-15-cycle crossing table by clock pair.
 - **Down (documents that use it):** A4.01.01 Energy per operation: from a register access to a second of backlight
   — applies the per-cycle figures to operations; A4.00.01 Energy model facts: where the AP30's battery energy goes

@@ -110,7 +110,7 @@ not measurable per pin by software [D].
 | O.030010-2 | MCLK off GPIO1_0 (R.030010-2) | 0.6-1.2 mA | 0 | high for "no listener" (REC:T24); medium for size | — (done at munix@8e4d7b4) | C4.02.03 MCLK and I2S pins |
 | O.030010-3 | Dirty-region panel updates | ≈ 2 mA at a 60 fps redraw → near 0 static | compositor RAM and code (priced in C8) | high | — | C8.01.10 Pacing and rectangles: one flush per panel period, matched timing for animation, band padding, a flash limit |
 | O.030010-4 | Pulls off on non-safety driven outputs | up to ≈ 0.7 mA | 0 · ~20 B · GRF writes per mode change | medium | A3.00.04 R.030004-3 | C4.02.06 Pin table |
-| O.030010-5 | USB PHY suspend without a session | 1-20 mA depending on the state left | 0 · ~20 B · a PHY resume latency on attach | medium | A2.20.02 USB PHY, clocks, resets and suspend | C4.02.04 USB PHY suspend |
+| O.030010-5 | USB PHY suspend without a session | 1-20 mA depending on the state left | 0 · ~20 B · a PHY resume latency on attach | medium | [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md) | C4.02.04 USB PHY suspend |
 
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
@@ -126,8 +126,8 @@ not measurable per pin by software [D].
 
 ## 9. Cross-links
 - [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md) — the law behind D1-D3.
-- A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit) — the card clock and its low-power bit.
-- A2.20.02 USB PHY, clocks, resets and suspend — the PHY's suspend.
+- [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../../chip/18-mshc/04-clocking-and-low-power.md) — the card clock and its low-power bit.
+- [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md) — the PHY's suspend.
 - C4.02.02 SD clock gating — the gating decision.
 - C4.02.03 MCLK and I2S pins — the MCLK pin lever.
 - C4.02.04 USB PHY suspend — the PHY lever.

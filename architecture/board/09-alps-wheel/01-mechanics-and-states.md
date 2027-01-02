@@ -75,7 +75,7 @@ pull-ups; if they sit on a switchable rail it could [U]. Condition: contacts clo
 
 ## 9. Cross-links
 - [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](../../physics/07-electromechanics-and-perception/02-quadrature-encoders.md) — the decoder lemmas used in § 3.2.
-- A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source — the interrupt types and the wake source.
+- [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../../chip/07-gpio/03-interrupts-debounce-wake.md) — the interrupt types and the wake source.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — balls, domain and pulls of GPIO2_0 and GPIO2_9.
 - [A3.09.02 ALPS wheel: contact bounce](02-bounce.md) — how the contacts bounce and what sampling that needs.
 - [A3.09.03 ALPS wheel: pressing while turning](03-push-switch-interaction.md) — the push switch and its mechanical coupling.

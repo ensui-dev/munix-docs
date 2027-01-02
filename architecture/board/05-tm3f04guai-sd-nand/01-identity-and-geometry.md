@@ -116,7 +116,7 @@ A3.05.05 TM3F04GUAI: lock and write-protect support.
 - [A1.02.06 NAND cells: charge storage, program and erase](../../physics/02-memory-physics/06-nand-cells.md) — how SLC / MLC / TLC cells store bits and why P/E cycles wear them.
 - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](../../physics/02-memory-physics/08-nand-pages-blocks.md) — pages, blocks and why erase units are larger than write units.
 - [A1.02.09 Flash translation layers: mapping, merges, write amplification](../../physics/02-memory-physics/09-ftl-theory.md) — what a controller's translation layer does with small writes.
-- A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller — the SoC block this chip hangs on.
+- [A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../../chip/18-mshc/06-emmc-host.md) — the SoC block this chip hangs on.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — the VCC_0 bank and the chip's balls.
 - [A3.00.08 Voltage domains, level translation and back-powering](../00-board/08-voltage-domains.md) — the 3.3 V IO domain it shares.
 - C6.00.04 Addressing: byte addresses on the internal chip, blocks on cards, the 32-bit clip — the byte / block addressing rule built on F.030501-5.

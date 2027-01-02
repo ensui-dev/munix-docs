@@ -64,7 +64,7 @@ about GPIO2_14's level with software absent may be assumed [D; condition: which 
 
 **D4. Probing I²C without harm.** An address-only probe (START, address + R, read one byte or NACK, STOP) writes nothing to any device;
 EEPROMs and sensors ignore reads of their first byte [S I²C protocol]. It can still confuse a device left mid-transaction by a reset, so the
-9-clock bus recovery runs first (A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer) [D].
+9-clock bus recovery runs first ([A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../../chip/15-i2c/03-bus-recovery.md)) [D].
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |

@@ -172,8 +172,8 @@ Rules that apply this law (home elsewhere):
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](01-switching-energy.md) — α, the clock-tree share and the idle-cycle energies;
   [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](02-leakage-and-temperature.md) — leakage stays when only the clock stops;
   [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../04-buses-and-signals/01-ahb-lite.md) — no AHB timeout, so a silent slave stalls the master;
-  A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them — the ten gate registers and their bits;
-  A2.02.07 Gated or unpowered target: silent loss or a possible stall — the measured stall and
+  [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../../chip/04-cru/04-gates-and-soft-resets.md) — the ten gate registers and their bits;
+  [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../../chip/02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — the measured stall and
   which targets show it.
 - **Down:** C4.02.07 Gate masks — the builder's
   boot mask and open/close gating; C4.02.12 RAM bank gating: when given-back memory lets a RAM macro be gated
@@ -181,13 +181,13 @@ Rules that apply this law (home elsewhere):
   — PHY off without VBUS; C4.02.05 ADC power —
   SARADC power around conversions; C4.01.06 Quiesce path: what the kernel stops before a domain, a bank or the PLL changes under live masters
   — drains masters before a gate closes; C3.04.01 The idle sequence and its proof: CPSID; check; DSB; WFI; CPSIE; ISB
-  — WFI without a lost wake-up; A2.03.03 Sub-block (32 KiB) clock gating — the 30
+  — WFI without a lost wake-up; [A2.03.03 Sub-block (32 KiB) clock gating](../../chip/03-sram-and-boot-rom/03-sub-block-gating.md) — the 30
   gate bits and the SYSRAM0 map conflict; C2.01.07 Aligning rarely live regions to 32 KiB sub-blocks
   — placing data so whole 32 KiB banks can be gated.
 - **Sideways:** [A1.01.05 Power gating and retention: domain switch-off, state loss, in-rush; SRAM retention gated vs powered off](05-power-gating-and-retention.md) — cutting the supply instead, and what it
-  costs; A2.04.05 Clock death and the other dangerous CRU fields — clock ids whose gating hangs or blinds the system;
+  costs; [A2.04.05 Clock death and the other dangerous CRU fields](../../chip/04-cru/05-clock-death-ids.md) — clock ids whose gating hangs or blinds the system;
   [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../03-clocks-and-oscillators/03-clock-trees-and-dividers.md) — the tree the gates sit in;
-  A2.13.02 SARADC reference: what the converter measures against — home of the GRF_VREF_CON reset conflict.
+  [A2.13.02 SARADC reference: what the converter measures against](../../chip/13-saradc/02-reference.md) — home of the GRF_VREF_CON reset conflict.
 
 ## 10. Sources
 

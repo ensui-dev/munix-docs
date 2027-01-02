@@ -100,8 +100,8 @@ None at this level: the board's corruption modes as a circuit are in A3.00.05 (p
 | IO domain voltage | T.03.004-B | every SoC IO domain at 3.3 V | a domain at 1.8 V | D1, A3.00.08 |
 
 ## 9. Cross-links
-- A2.00.01 SoC overview: the RKNanoD-G in the AP30 — the SoC this board is built around, block by block.
-- A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins) — the 56 bonded pins and who owns each.
+- [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../../chip/00-overview/01-soc-overview.md) — the SoC this board is built around, block by block.
+- [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](../../chip/06-grf/03-pin-ownership-56-pins.md) — the 56 bonded pins and who owns each.
 - A0.00.02 SoC and board at a glance: one line per chip and per block — a one-line description of every chip.
 - Chip subdirectories, one per part:
   [A3.01.01 CS43198 DAC: identity and role on the board](../01-cs43198-dac/01-identity-and-role.md) — the DAC, volume and mute in the chip;

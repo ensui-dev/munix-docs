@@ -77,7 +77,7 @@ reset pulse is one rising edge) but TMS = 0 during panel resets happens in norma
 | Does the GPIO output still reach the pad while force_jtag = 1 (today the bit is cleared before the first panel reset, so this matters only for a build that keeps the debug port) | none yet (proposed for R2: scope GPIO2_15 with the bit set and cleared) | yes (POWERHOLD already works as an output with the bit set) | no | R.030704-2 wording |
 
 ## 9. Cross-links
-- A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select — the force_jtag bit.
+- [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — the force_jtag bit.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — GPIO2_4 / 5 / 6 / 14 / 15 and their JTAG roles.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — which chips keep power across which resets.
 - B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB — where force_jtag is cleared at start.

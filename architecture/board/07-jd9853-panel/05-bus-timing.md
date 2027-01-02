@@ -85,7 +85,7 @@ T.03.004-B measures it.
 
 ## 9. Cross-links
 - [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](../../physics/04-buses-and-signals/07-i8080-parallel-bus.md) — the bus in general.
-- A2.21.02 VOP timing register — the VOP's timing fields.
+- [A2.21.02 VOP timing register](../../chip/21-vop/02-timing-registers.md) — the VOP's timing fields.
 - [A3.00.09 Signal integrity](../00-board/09-signal-integrity.md) — edges, coupling, the strobe as an emitter.
 - [A3.14.01 Regulators and rails](../14-regulators-and-rails/01-ldo-and-rails.md) — which rail might feed the panel's IOVCC.
 - C8.01.03 Bus timing policy: ≥ 66 ns by default, faster only as a per-unit proven option — the default chosen from these limits.

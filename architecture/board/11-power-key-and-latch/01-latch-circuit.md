@@ -103,8 +103,8 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 ## 9. Cross-links
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — where the latch sits in the supply.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — pin levels across resets.
-- A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction — GPIO2's registers.
-- A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it — the wake path from the low-power mode.
+- [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../../chip/07-gpio/01-banks.md) — GPIO2's registers.
+- [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the wake path from the low-power mode.
 - [A3.11.02 The eight-second power cut](02-eight-second-cut.md) — the external cut.
 - [A3.11.03 PLAYON rising by itself after VBUS](03-playon-after-vbus.md) — the ghost press on plug-in.
 - [A3.09.03 ALPS wheel: pressing while turning](../09-alps-wheel/03-push-switch-interaction.md) — the press and the wheel.

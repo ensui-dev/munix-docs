@@ -145,9 +145,9 @@ comes only from power gating (intended) or supply collapse (A1.08.04 regulators)
 
 ## 9. Cross-links
 
-- **Up:** A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH — which blocks sit in PD_PMU, PD_LOGIC and PD_HIGH
-  and which can be cut; A2.03.01 The five RAMs and their ports — RAM sizes, 32
-  macros and 30 gate bits; A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes — the register sequence that
+- **Up:** [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../../chip/00-overview/04-power-domains.md) — which blocks sit in PD_PMU, PD_LOGIC and PD_HIGH
+  and which can be cut; [A2.03.01 The five RAMs and their ports](../../chip/03-sram-and-boot-rom/01-five-rams-and-ports.md) — RAM sizes, 32
+  macros and 30 gate bits; [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../../chip/05-pmu/02-pd-high-switching.md) — the register sequence that
   cuts and restores PD_HIGH.
 - **Down:** C4.02.08 PD_HIGH policy — decides
   when PD_HIGH goes off; C4.03.03 Paused and standby

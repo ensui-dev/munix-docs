@@ -33,7 +33,7 @@ on-time fraction is 6.7 / 266.7 ≈ 2.5 %, reachable only at 3.75 kHz, and every
 
 The PWM block's own behaviour (counts pclk after a prescaler; PERIOD and DUTY shadow-buffered, applied at the end of the current period or
 on disable; "disable, gate, change the clock, re-enable" recommended for a frequency change, TRM § 21.6.4) is described in
-A2.12.01 PWM block (PWM0 / PWM1); this page uses it in § 3.5 and E.030801-2.
+[A2.12.01 PWM block (PWM0 / PWM1)](../../chip/12-pwm/01-block.md); this page uses it in § 3.5 and E.030801-2.
 
 ## 3. Derivation
 **3.1 Two limits of the driver.** Claim: the driver needs a pulse t_on > t_d with 3.3 µs < t_d < 6.7 µs (F.030801-4), and shuts down after an idle
@@ -111,8 +111,8 @@ mixed period inside the bounds (C-24).
 
 ## 9. Cross-links
 - [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — the flicker law and the general driver behaviour behind § 3.
-- A2.12.02 PWM0 channel 0: the backlight channel — the channel's registers, shadowing and clock.
-- A2.12.01 PWM block (PWM0 / PWM1) — the block facts used in § 3.5.
+- [A2.12.02 PWM0 channel 0: the backlight channel](../../chip/12-pwm/02-backlight-channel.md) — the channel's registers, shadowing and clock.
+- [A2.12.01 PWM block (PWM0 / PWM1)](../../chip/12-pwm/01-block.md) — the block facts used in § 3.5.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — ball, domain and pull of GPIO2_4.
 - [A3.08.02 Backlight driver: from PWM setting to LED current and light](02-pwm-to-current.md) — the transfer function and the level table.
 - [A3.08.03 Backlight: energy](03-energy.md) — what each level costs.

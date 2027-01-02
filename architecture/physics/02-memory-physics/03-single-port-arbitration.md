@@ -139,13 +139,13 @@ behaviour; M]. Hold time of one burst = MSIZE × cost per item on that master [D
 | Burst | Per item | Hold at 48/48 MHz | Hold at 200/100 MHz (APB/8) | Hold at T-144 (PV-36) |
 |---|---|---|---|---|
 | M2M within PD_LOGIC, MSIZE 4 | 2-3 cycles | 8-12 cycles = 0.2 µs | < 0.1 µs | < 0.1 µs |
-| M2M crossing the bridge, MSIZE 16 | ≈ 10.5 cycles at 48/48; ≈ 62.5 ns at 200/100 | 168 cycles = **3.5 µs** | **1.0 µs** | ≈ 1.2 µs if the 48/48 cycle count holds at 144/144 [D, U] |
-| I2S feed from HIGHRAM1: crossing + APB write, MSIZE 16 | crossing + ≈ 2 pclk | ≈ 14 × 16 = 224 cycles = 4.7 µs | (62.5 + 78 ns) × 16 ≈ **2.3 µs** | (73 + 56 ns) × 16 ≈ 2.1 µs [D, U] |
+| M2M crossing the bridge, MSIZE 16 | ≈ 10.5 cycles at 48/48; ≈ 78 ns at 200/100 (62.5 ns core crossing × 1.25) | 168 cycles = **3.5 µs** | 16 × 78 ns ≈ **1.25 µs** | ≈ 1.2 µs if the 48/48 cycle count holds at 144/144 [D, U] |
+| I2S feed from HIGHRAM1: crossing + APB write, MSIZE 16 | crossing + ≈ 2 pclk | ≈ 14 × 16 = 224 cycles = 4.7 µs | (72.5 ns HIGHRAM1 crossing + 80 ns APB) × 16 ≈ **2.44 µs** | (73 + 56 ns) × 16 ≈ 2.1 µs [D, U] |
 | VOP from SYSRAM0, MSIZE 16, paced by the FIFO request | ≈ 2-3 cycles | ≈ 1 µs | 0.2 µs | 0.3 µs |
 
 **Bound for the I2S channel [D].** With channel 5 highest on its master, its wait is at most one burst of any other channel on that master:
 ≤ 3.5 µs at 48 MHz, against 8 frames of FIFO slack (F.010203-17): margin ≥ 3× even at 768 kHz. Putting the I2S channel's memory side on the
-master no bulk channel uses removes even that wait. **DMAC1 master share in scenario W at 200/100 MHz:** I2S 384 k × (62.5 + 78) ns ≈ 5.4 %;
+master no bulk channel uses removes even that wait. **DMAC1 master share in scenario W at 200/100 MHz:** I2S 384 k × (72.5 + 80) ns ≈ 5.9 %;
 card 4.95 M × ≈ 20 ns ≈ 10 %; display during a flush 7.64 M × ≈ 15 ns ≈ 11 % → ≈ 27 % of one master [D]. At 48 MHz the I2S feed alone takes
 11 % (14 cycles per word).
 
@@ -223,10 +223,10 @@ On core A: a buffered APB store draining + an APB load in flight ≈ 2 × 2 pclk
   - [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../04-buses-and-signals/01-ahb-lite.md) — multi-layer interconnect, per-slave arbiters, no timeout.
   - [A1.01.07 Metastability and synchronisers: asynchronous inputs, MTBF, why a 2-pclk GPIO debounce is useless](../01-cmos-and-logic/07-metastability-and-synchronisers.md) — why a crossing between clock domains costs synchroniser cycles.
 - **Down:**
-  - A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time — the matrix and bridge as block facts and the undocumented policy.
+  - [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](../../chip/02-bus-matrix-and-bridges/03-arbitration-and-contention.md) — the matrix and bridge as block facts and the undocumented policy.
   - C2.00.02 Bank roles (BM-1) — chooses the code and data RAM of each core.
   - C2.00.03 Code and data separation on core A (C-4) — the C-4 placement and its fix direction.
-  - A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA — the per-port demand table as a block fact.
+  - [A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](../../chip/02-bus-matrix-and-bridges/08-bandwidth-per-port.md) — the per-port demand table as a block fact.
   - C2.05.02 DMA interference on code, data and stack ports — burst sizes and masters chosen against deadlines.
   - C12.03.03 Bus interference: the bound per bank and per victim clock, and when there is none — applies (3.3) in WCET bounds.
   - C7.02.02 DMAC1 priority, hold times and master choice for the audio channel — the I2S channel's priority and master.

@@ -69,7 +69,7 @@ or B, against ~80 % of core B at 100 MHz for the PCM conversion [E F.030108-5] [
 
 ## 9. Cross-links
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — the clock split and the 176.4 kHz question.
-- A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK) — what the SoC's I2S can carry.
+- [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](../../chip/23-i2s/02-framing-and-formats.md) — what the SoC's I2S can carry.
 - C7.11.09 DSD: DSF, DSDIFF and DoP — the DSD decoder on core B.
 - C7.10.10 DSD to PCM: the byte-table method, its proofs and its cost — PCM conversion or DoP.
 - [A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-internal-iir-filter.md) — off on the DoP path.

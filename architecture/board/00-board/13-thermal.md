@@ -81,7 +81,7 @@ None specific to heat beyond the margin loss of A3.00.09 (CRC-detected on SD; vi
 
 ## 9. Cross-links
 - [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../../physics/08-energy-storage-and-heat/05-heat.md) — the physics behind D1.
-- A2.05.06 PVTM: the on-chip ring-oscillator monitor — the ring oscillator of D2.
+- [A2.05.06 PVTM: the on-chip ring-oscillator monitor](../../chip/05-pmu/06-pvtm.md) — the ring oscillator of D2.
 - C4.06.03 Energy edge cases (E1-E33) — the power handlers' edge cases.
 - C10.06.02 Heat: no sensor, indirect signs, margins — what the kernel does with a heat signal.
 - C4.04.05 Charge indication — how "full" is decided.

@@ -47,7 +47,7 @@ tempo +0.68 % (a 60-min album ends 24 s early) [D from F.030007-7]. The usable a
 sister player explains it (564 and 737 MHz sit above, 141 MHz below) [S]. The rule lives in
 C7.01.02 PLL chain and exact rates (which
 rates are reachable exactly); the PLL itself in
-A2.24.02 The ACODEC audio PLL: I2S1's master clock.
+[A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md).
 
 **D4 — timing accuracies from Y1** (±30 ppm assumed):
 
@@ -87,7 +87,7 @@ help the radio. Effect size [U]: T.03.019-W [D].
 | R.030007-1 | Display pacing must follow the panel's measured frame period, never an assumed 60 Hz (panel RC ±5 % ⇒ 57-63 Hz) (home: C8.01.10 Pacing and rectangles: one flush per panel period, matched timing for animation, band padding, a flash limit) | D4; F.030007-10 | ~8 B (the measured period) · ~50 B · one timer read per frame · 0 | drift into tearing / uneven frame times | SETTLED (forced by F.030007-10) |
 | R.030007-2 | Wall-clock time can be corrected only by setting it (host time from the install / USB tool); time is invalid when VL = 1. Turning CLKOUT off is a saving, not a correctness rule (O.030007-3) (homes: [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../15-at85163s-rtc/02-vl-flag-and-trust.md), C3.03.06 Wall clock: RTC chip anchor plus TIMER interval; nothing ordered or secured by time) | D5; F.030007-5 | 0 · ~30 B (the VL check) · one I2C read per time read · 0 | wrong time shown or used | SETTLED (forced by F.030007-5, D5) |
 | R.030007-3 | A running clock or bus is an in-band emitter for Bluetooth (D6): software that leaves the SD card clock running when idle or drives MCLK on GPIO1_0 adds emitters; gating them is a choice priced in C4 (homes: C4.02.02 SD clock gating, C4.02.03 MCLK and I2S pins) | D6 | 0 · a few register writes per idle period · 0 · saves mA of IO power | Bluetooth channel noise; mA of IO power | WORKING |
-| R.030007-4 | No bus-master activity across an APLL or divider switch except the I2S stream, whose clock is independent (stock suspends DMA channels around APLL changes; the T14 image pauses its SD DMA channel around each switch) (home: A2.04.06 Frequency-change procedure) | stock V1.7.8 behaviour; REC:T14 | 0 · ~20 B · a DMA pause per switch · 0 | a corrupted transaction | WORKING |
+| R.030007-4 | No bus-master activity across an APLL or divider switch except the I2S stream, whose clock is independent (stock suspends DMA channels around APLL changes; the T14 image pauses its SD DMA channel around each switch) (home: [A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md)) | stock V1.7.8 behaviour; REC:T14 | 0 · ~20 B · a DMA pause per switch · 0 | a corrupted transaction | WORKING |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -121,8 +121,8 @@ help the radio. Effect size [U]: T.03.019-W [D].
 ## 9. Cross-links
 - [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) — the physics of Y1-Y5.
 - [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../../physics/03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — why the panel drifts by percent.
-- A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power — the SoC PLL fed by Y1.
-- A2.24.02 The ACODEC audio PLL: I2S1's master clock — the audio PLL and its VCO window.
+- [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) — the SoC PLL fed by Y1.
+- [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) — the audio PLL and its VCO window.
 - C7.00.02 Clock domains in the sound path — the audio clock domains and the LRCK-tracking question.
 - [A3.01.05 CS43198: clocking and sample rates](../01-cs43198-dac/05-clocking-and-rates.md) — the DAC's crystal requirements and bias.
 - [A3.07.06 JD9853 panel: refresh and scan](../07-jd9853-panel/06-refresh-and-scan.md) — the panel's oscillator and scan.

@@ -144,8 +144,8 @@ clock regime; SETTLED).
 
 - **Up:** [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](06-timing-limits-of-synchronous-logic.md) — the timing constraint and the
   6.7 ns read path; [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](02-leakage-and-temperature.md) — how V_T and leakage move with temperature;
-  A2.03.02 SRAM response-cycle control — the bits whose threshold
-  needs the margin; A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power — VCO ranges, lock bit and the VDDHV figure.
+  [A2.03.02 SRAM response-cycle control](../../chip/03-sram-and-boot-rom/02-response-cycle-control.md) — the bits whose threshold
+  needs the margin; [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) — VCO ranges, lock bit and the VDDHV figure.
 - **Down:** C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back — the
   clock table chosen below the limit; C4.04.01 Battery cut-off and the write fence — the
   loaded cut-off that keeps the supply out of the corner; C10.02.01 PLL loss of lock

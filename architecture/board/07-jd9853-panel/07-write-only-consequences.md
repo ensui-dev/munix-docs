@@ -76,7 +76,7 @@ reset) is cured by a full re-init within ≤ 250 ms; only image retention is las
 
 ## 9. Cross-links
 - [A3.07.01 JD9853 panel: identity and glass](01-identity-and-glass.md) — the controller and its default orientation.
-- A2.21.01 VOP in MCU mode: the i8080 display controller — the VOP has no read strobe.
+- [A2.21.01 VOP in MCU mode: the i8080 display controller](../../chip/21-vop/01-mcu-mode.md) — the VOP has no read strobe.
 - C10.05.03 Configuration scrubbing — periodic re-writes of chip configuration.
 - C8.01.01 Panel shadows: the shadow is the only truth — the shadow and its re-assert period.
 - C8.08.01 Corruption and scrub across display and input: one owner per register, shadow and scrub every second and on wake — display corruption and its repair.

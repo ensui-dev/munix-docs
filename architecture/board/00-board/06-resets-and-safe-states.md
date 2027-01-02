@@ -153,10 +153,10 @@ stage does first on every boot.
 | GPIO2_14's net | T.03.264-C | a part's enable or nothing | — | C-19 |
 
 ## 9. Cross-links
-- A2.00.12 Reset survival matrix — what every reset keeps inside the SoC.
-- A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select — force_jtag and noc_remap.
-- A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it — the VD_LOGIC power-down of D5.
-- A2.10.03 Watchdog: what its reset resets and keeps — the watchdog's reach (C-21).
+- [A2.00.12 Reset survival matrix](../../chip/00-overview/12-reset-survival-matrix.md) — what every reset keeps inside the SoC.
+- [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — force_jtag and noc_remap.
+- [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the VD_LOGIC power-down of D5.
+- [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) — the watchdog's reach (C-21).
 - B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — the first steps of every boot.
 - B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB — clearing force_jtag and the debug units.
 - B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted — how the boot classifies the reset.

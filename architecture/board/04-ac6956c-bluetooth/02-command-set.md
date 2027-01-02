@@ -109,11 +109,11 @@ dropped by a full receive ring. Presses the speaker swallows (about 0.26 s apart
 - [A3.04.06 Bluetooth module: the measured lag and why play/pause inverts](06-lag-and-inverted-play-pause.md) — how the two gates explain the inverted play / pause.
 - [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](07-power-and-back-powering.md) — power order and the connection the module makes by itself.
 - [A1.04.05 UART electrical: oversampling tolerance, idle level, and framing by silence](../../physics/04-buses-and-signals/05-uart-electrical.md) — framing by silence and the idle-high line.
-- A2.14.02 UART1 route A: the link to the Bluetooth module — the SoC's UART block for this link.
+- [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md) — the SoC's UART block for this link.
 - C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check — the protocol rules built on these facts.
 - C9.05.03 The player's state is the source of truth; the stream is counted, module key words are presses with hold-off windows — who holds the play / pause truth.
 - C9.05.05 UART1 carries only protocol frames while the module is powered; no UART1 console in production — UART1 belongs to the Bluetooth link alone.
-- C9.05.06 The Bluetooth parser is the trust boundary: what a compromised module can reach, and the parser's invariants — the parser as the trust boundary.
+- C9.05.06 The Bluetooth parser: the trust boundary and its invariants — the parser as the trust boundary.
 - C9.05.08 What to change in today's Bluetooth service and driver, and what is already right — the steps from today's driver to the design.
 - F1.00.14 Bluetooth playback — the whole journey from pairing to the speaker's sound.
 

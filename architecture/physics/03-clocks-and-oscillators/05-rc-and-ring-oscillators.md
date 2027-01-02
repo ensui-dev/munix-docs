@@ -131,7 +131,7 @@ oscillator is read-only. The related hazard of a mis-set PMU low clock (counters
 
 ## 9. Cross-links
 
-- **Up:** A2.05.06 PVTM: the on-chip ring-oscillator monitor — the PVTM registers and start sequence; [A3.07.06 JD9853 panel: refresh and scan](../../board/07-jd9853-panel/06-refresh-and-scan.md)
+- **Up:** [A2.05.06 PVTM: the on-chip ring-oscillator monitor](../../chip/05-pmu/06-pvtm.md) — the PVTM registers and start sequence; [A3.07.06 JD9853 panel: refresh and scan](../../board/07-jd9853-panel/06-refresh-and-scan.md)
   — the panel's scan direction, period and frame-rate register; [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) —
   how process, voltage and temperature move gate delays.
 - **Down:** C8.01.09 The tear-free theorem: F = 1 − (N − 1)\|T_r − T_w\| / T_f —

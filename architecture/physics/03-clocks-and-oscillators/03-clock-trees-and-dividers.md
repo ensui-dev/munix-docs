@@ -175,17 +175,17 @@ Rules that apply this law (home elsewhere):
 
 ## 9. Cross-links
 
-- **Up:** A2.04.03 Clock tree, selects and dividers: which clock follows which source — every select and divider of the
-  tree; A2.04.01 CRU registers and write-mask semantics — masked and unmasked registers; [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](02-plls.md)
+- **Up:** [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../../chip/04-cru/03-clock-tree-and-selects.md) — every select and divider of the
+  tree; [A2.04.01 CRU registers and write-mask semantics](../../chip/04-cru/01-registers.md) — masked and unmasked registers; [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](02-plls.md)
   — the PLL feeding the mode mux and its lock time; [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the 24 MHz source
   of the slow branch.
-- **Down:** A2.04.06 Frequency-change procedure — slow mode, dividers and
+- **Down:** [A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md) — slow mode, dividers and
   consumers in order; C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen
   — re-derivation of every counter before interrupts reopen; C3.03.03 SysTick's role: wheel sampler while the wheel moves, profiling counter otherwise
-  — the open question of what SysTick may be used for; A2.10.02 Watchdog: clocking —
+  — the open question of what SysTick may be used for; [A2.10.02 Watchdog: clocking](../../chip/10-watchdog/02-clocking.md) —
   TORR per pclk and the raise-before-rise order; C8.01.05 Clock-change rule: TIMING legal for the higher clock before hclk rises; VOP and DMA idle
-  — VOP timing after a change; A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write — refused CRU writes;
-  A2.04.05 Clock death and the other dangerous CRU fields — clock ids whose change kills the system;
+  — VOP timing after a change; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../../chip/04-cru/08-guard-facts.md) — refused CRU writes;
+  [A2.04.05 Clock death and the other dangerous CRU fields](../../chip/04-cru/05-clock-death-ids.md) — clock ids whose change kills the system;
   B5.01.02 Core divider switch within the table (door operation 2) — the door operation that changes
   core and APB dividers.
 - **Sideways:** [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](../01-cmos-and-logic/06-timing-limits-of-synchronous-logic.md) —

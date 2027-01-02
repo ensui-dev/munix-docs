@@ -106,7 +106,7 @@ series (0.38-0.66 ms) and a far jump (0.38 ms every second jump) [M REC:T22 2027
 ## 9. Cross-links
 - [A1.02.06 NAND cells: charge storage, program and erase](../../physics/02-memory-physics/06-nand-cells.md) — TLC / QLC cells and their paired pages.
 - A1.02.07 NAND wear, retention and read disturb — wear, retention and read disturb.
-- A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller — the SoC's SD 2.0 host that bounds every card.
+- [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../../chip/18-mshc/07-sdmmc-host.md) — the SoC's SD 2.0 host that bounds every card.
 - C6.00.02 SD protocol facts the kernel stands on — the protocol facts the kernel relies on.
 - C7.03.02 Sizing the input ring (the home of C-5) — input buffers sized against card pauses.
 - C6.01.07 The stall budget and the pacing of work that can wait — pacing from the slowest busy seen.

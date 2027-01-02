@@ -252,20 +252,20 @@ Rules that apply this law (home elsewhere):
 
 ## 9. Cross-links
 
-- **Up:** [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the 24 MHz reference and its start-up; A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power
-  — APLL registers, lock bit, VDDHV figure; A2.24.02 The ACODEC audio PLL: I2S1's master clock — the ACODEC PLL registers
+- **Up:** [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the 24 MHz reference and its start-up; [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md)
+  — APLL registers, lock bit, VDDHV figure; [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) — the ACODEC PLL registers
   and order; [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](../01-cmos-and-logic/06-timing-limits-of-synchronous-logic.md) — why
   setup margins, not jitter, limit the system clock.
 - **Down:** C4.01.04 System PLL VCO — the chosen VCO
   (432 MHz in T-144); C4.01.05 PLL-off playback: the crystal as a deeper state, steady or between decode batches —
-  when the crystal-only state is eligible; A2.04.06 Frequency-change procedure
+  when the crystal-only state is eligible; [A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md)
   — slow mode, relock and dividers in order; C10.02.01 PLL loss of lock
   — the degraded crystal mode and the report; C7.01.02 PLL chain and exact rates
   — exact audio rates by construction; C7.01.03 The rate table —
   the entries per rate; C7.01.05 Measuring the rate actually played
   — checking the rate actually played; C7.06.02 Rate switching: the sequence and its floor —
   the open-loop wait and re-program only on family change; C13.06.02 Tables: build at load when it is cheap, ship standard tables, the CRC table out of the code bank
-  — build-time range checks; A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach — every
+  — build-time range checks; [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../../chip/04-cru/09-reachable-operating-points.md) — every
   reachable PLL/divider table with its lock bound and power.
 - **Sideways:** [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](03-clock-trees-and-dividers.md) — the muxes and dividers after the PLL;
   [A1.03.04 Jitter and phase noise: jitter → SNR, which clock converts, what the kernel can and cannot affect](04-jitter-and-phase-noise.md) — what jitter does to the audio path; [A1.01.03 fixed VDD, no

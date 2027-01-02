@@ -175,7 +175,7 @@ front of K4 [D]; software cannot help.
 ## 9. Cross-links
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — the cell physics behind F.030005-11.
 - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../../physics/08-energy-storage-and-heat/04-regulators.md) — the laws behind D4, D6, D7.
-- A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3 — what the 8 s cut clears.
+- [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../../chip/05-pmu/04-sys-reg-boot-markers.md) — what the 8 s cut clears.
 - [A3.11.01 Power key and the power latch](../11-power-key-and-latch/01-latch-circuit.md) — the latch circuit in detail.
 - [A3.11.02 The eight-second power cut](../11-power-key-and-latch/02-eight-second-cut.md) — the cut's measurements.
 - [A3.12.01 Charger: identity and behaviour](../12-charger/01-identity-and-behaviour.md) — the charger candidate's figures.

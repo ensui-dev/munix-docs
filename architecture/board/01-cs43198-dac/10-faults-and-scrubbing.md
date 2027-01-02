@@ -30,7 +30,7 @@ Every re-init starts muted and ramps. The DAC fails towards silence, except for 
 | F.030110-10 | One DAC register read costs 201-216 µs with the controller at pclk 25 MHz (core 200 MHz), a write 163-165 µs; about 0.1 ms of a read is wire time at 400 kHz | [M REC:T22 2027-01-01 page 9; D wire time] | `REC:T22` |
 | F.030110-11 | A NAK leaves the SoC I2C controller unusable until the block is reset | [M REC:M7a 2026-11-30] | `REC:M7a` |
 
-A SoC fact with consequences here, homed in A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them: a store to a block whose clock is gated is lost
+A SoC fact with consequences here, homed in [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../../chip/04-cru/04-gates-and-soft-resets.md): a store to a block whose clock is gated is lost
 silently and a read returns the old value [M REC:T22 2027-01-01 page 10]. A set-up that "succeeded" with the I2C controller's clock gated
 would look done; only a read-back that differs from the reset value proves it (R.A30110-1).
 
@@ -94,8 +94,8 @@ from "never written". A register the set-up changes (PDN 0xFE → 0xF6, or the c
 - [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../../physics/05-esd-latchup-emc/01-esd.md) — where the upsets come from.
 - [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](../../physics/05-esd-latchup-emc/02-latch-up.md) — the worst case of back-powering.
 - [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../../physics/04-buses-and-signals/09-back-powering.md) — why the lines go low first.
-- A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them — the lost store to a gated block.
-- A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer — the SoC side of a stuck bus.
+- [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../../chip/04-cru/04-gates-and-soft-resets.md) — the lost store to a gated block.
+- [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../../chip/15-i2c/03-bus-recovery.md) — the SoC side of a stuck bus.
 - C10.05.03 Configuration scrubbing — the kernel mechanism.
 - C10.05.02 Faults of the other chips, each on its own — all board-chip faults.
 - C10.05.04 A stuck I2C bus — the stuck-bus handler.

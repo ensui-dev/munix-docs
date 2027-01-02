@@ -82,8 +82,8 @@ programming commands are undocumented. The stock table is known to be harmless (
 
 ## 9. Cross-links
 - [A3.07.01 JD9853 panel: identity and glass](01-identity-and-glass.md) — the controller and its geometry.
-- A2.21.01 VOP in MCU mode: the i8080 display controller — the VOP's split modes and byte mode.
-- A2.21.03 VOP write queue, drain and DMA target — the FIFO behind R.030702-4.
+- [A2.21.01 VOP in MCU mode: the i8080 display controller](../../chip/21-vop/01-mcu-mode.md) — the VOP's split modes and byte mode.
+- [A2.21.03 VOP write queue, drain and DMA target](../../chip/21-vop/03-queue-and-dma.md) — the FIFO behind R.030702-4.
 - C8.01.06 Command lists and CPU stores: byte-mode commands, single stores to VOP registers only — how commands are queued.
 - C8.01.04 VOP queue discipline: no reads while drawing, CON/TIMING only after a provable drain — the queue rules.
 - C8.01.01 Panel shadows: the shadow is the only truth — the shadow of each register sent.

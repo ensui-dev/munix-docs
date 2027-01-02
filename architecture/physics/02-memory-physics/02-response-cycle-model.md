@@ -241,11 +241,11 @@ setting, so no bit changes at run time; the law binds on the way back (T-200) an
   - [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../04-buses-and-signals/01-ahb-lite.md) — NONSEQ and SEQ transfers and wait states.
   - [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../03-clocks-and-oscillators/03-clock-trees-and-dividers.md) — why a post-divider change can glitch and how to switch cleanly.
 - **Down:**
-  - A2.03.02 SRAM response-cycle control — the GRF bits, their names and reset state.
+  - [A2.03.02 SRAM response-cycle control](../../chip/03-sram-and-boot-rom/02-response-cycle-control.md) — the GRF bits, their names and reset state.
   - C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back — owns the bits and the switch order at run time.
   - C4.01.03 Core B's clock: the shares of the work placed on it, rounded up the T-144 ladder, chosen by the clock handler — picks core B's point from {144, 72, 36} MHz by workload.
-  - A2.01.02 Pipeline, buses and the timing model — the core's fetch queue and timing rules this model plugs into.
-  - A2.01.03 Measured cycle table (T10) and the per-instruction constants — the full REC:T10 table per row and clock.
+  - [A2.01.02 Pipeline, buses and the timing model](../../chip/01-cortex-m3-cores/02-pipeline-and-timing-model.md) — the core's fetch queue and timing rules this model plugs into.
+  - [A2.01.03 Measured cycle table (T10) and the per-instruction constants](../../chip/01-cortex-m3-cores/03-measured-cycle-table.md) — the full REC:T10 table per row and clock.
   - C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device — WCET parameters per regime built from § 3.6.
   - C10.02.03 SRAM timing violation (missing response cycle) — what the kernel does when a late read is suspected.
   - R4.02.01 Findings register: overview and index — records the old 180 MHz threshold and its fix to 150 MHz.

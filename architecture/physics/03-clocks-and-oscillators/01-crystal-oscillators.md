@@ -178,7 +178,7 @@ sequences); RTC trust and host time (A3.15.02 vl flag and trust, C3.03.06 wall c
 ## 9. Cross-links
 
 - **Up:** [A3.00.07 Clocks and crystals](../../board/00-board/07-clocks-and-crystals.md) — the five crystals and
-  their nets; A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it — the PMU's oscillator and lock counters and their clock.
+  their nets; [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the PMU's oscillator and lock counters and their clock.
 - **Down:** [A3.01.05 CS43198: clocking and sample rates](../../board/01-cs43198-dac/05-clocking-and-rates.md) — the DAC's source
   order, MCLK_INT and bias; [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md) — where the
   XTAL_READY wait sits in the power-up; [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../../board/15-at85163s-rtc/02-vl-flag-and-trust.md)

@@ -98,7 +98,7 @@ the TRM's divider table holds [D]. The DAC side needs only code 5.
 ## 9. Cross-links
 - [A3.00.07 Clocks and crystals](../00-board/07-clocks-and-crystals.md) — Y2 and the board's other clocks.
 - [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) — the physics behind the bias setting.
-- A2.24.02 The ACODEC audio PLL: I2S1's master clock — the SoC clock that drives SCLK/LRCK.
+- [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) — the SoC clock that drives SCLK/LRCK.
 - C7.01.02 PLL chain and exact rates — which rates the SoC makes exactly.
 - C7.01.03 The rate table — the PLL rows per rate.
 - C7.01.04 Rates the DAC cannot take — what happens to a rate with no code.

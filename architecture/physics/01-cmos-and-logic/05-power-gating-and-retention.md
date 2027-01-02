@@ -163,17 +163,17 @@ Rules that apply this law (home elsewhere):
 
 ## 9. Cross-links
 
-- **Up:** A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH — the three domains and what each holds;
-  A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes — the PWRDN request, status poll and clock order;
-  A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it — the PMU low-power stages and their counters;
+- **Up:** [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../../chip/00-overview/04-power-domains.md) — the three domains and what each holds;
+  [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../../chip/05-pmu/02-pd-high-switching.md) — the PWRDN request, status poll and clock order;
+  [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the PMU low-power stages and their counters;
   [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — the 6T cell and its retention voltage.
 - **Down:** C4.02.08 PD_HIGH policy — when
   PD_HIGH goes off, with the break-even of § 3.3; C4.01.06 Quiesce path: what the kernel stops before a domain, a bank or the PLL changes under live masters
   — the one function that drains masters before a switch-off; B5.01.04 Core-B start, stop and hold (door operation 4)
   — door operation 4 performs the PD_HIGH register writes; C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable
   — the deepest idle without a VD_LOGIC cut; C4.05.01 State machine
-  — the power states; A2.03.03 Sub-block (32 KiB) clock gating — the SYSRAM0 gate-map
-  contradiction; A2.03.05 PMU-SRAM: the RAM that survives resets — the RAM that survives VD_LOGIC off;
+  — the power states; [A2.03.03 Sub-block (32 KiB) clock gating](../../chip/03-sram-and-boot-rom/03-sub-block-gating.md) — the SYSRAM0 gate-map
+  contradiction; [A2.03.05 PMU-SRAM: the RAM that survives resets](../../chip/03-sram-and-boot-rom/05-pmu-sram.md) — the RAM that survives VD_LOGIC off;
   C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM — the checked
   crash record in PMU-SRAM.
 - **Sideways:** [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](02-leakage-and-temperature.md) — what PD_HIGH off saves (20-100 µW);

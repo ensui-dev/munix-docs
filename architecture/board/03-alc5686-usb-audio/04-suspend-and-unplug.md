@@ -78,7 +78,7 @@ None: no stored data is involved in suspend or unplug.
 - [A3.02.03 RT6863: pops, and its order with the DAC and the mute](../02-rt6863-amplifier/03-pops-and-sequencing.md) — the audibility threshold and the amplifier's order.
 - [A3.02.02 RT6863: the enable line and the disputed mute line](../02-rt6863-amplifier/02-enable-and-mute-lines.md) — GPIO1_4 and GPIO2_1 and the C-2 dispute.
 - [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](../../physics/04-buses-and-signals/06-usb-hs-fs-signalling.md) — the USB timing obligations behind suspend.
-- A2.20.06 VBUS sensing — how the SoC senses VBUS and with what latency.
+- [A2.20.06 VBUS sensing](../../chip/20-usb-otg/06-vbus-sensing.md) — how the SoC senses VBUS and with what latency.
 - [A3.00.12 Hot-plug events](../00-board/12-hot-plug.md) — every plug and unplug event on the board.
 - C9.04.05 USB DAC mode: unplug, a sleeping computer, resets, power-off and a draining cell — the kernel's sample period, debounce and exit.
 - C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce — VBUS handling in the kernel.

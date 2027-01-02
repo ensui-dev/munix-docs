@@ -146,7 +146,7 @@ per commit, ≈ 0.1 ms at 144 MHz. Where it applies: C6.04.05 end to end.
   - [A1.09.04 Error-detection codes: CRC algebra, Hamming distance, and why a CRC is no integrity check](../09-mathematics/04-error-detection-codes.md) — CRC algebra, Hamming distances and the 2⁻³² residual.
 - **Down:**
   - C10.03.02 Soft errors in SRAM — the kernel's scan, checks and reaction.
-  - A2.03.06 No ECC, no parity: silent corruption and what detects it — the absence as a block fact.
+  - [A2.03.06 No ECC, no parity: silent corruption and what detects it](../../chip/03-sram-and-boot-rom/06-no-ecc-no-parity.md) — the absence as a block fact.
   - C2.07.03 Guard, monitor and seals: detecting damage to kernel memory — the integrity monitor, seals and canaries as kernel mechanisms.
   - C6.04.05 End to end: a value's CRC from the moment it is decided — the CRC kept from decision to commit.
   - C6.04.06 The undetected-error budget, per store and per year — the undetected-error budget over a life.

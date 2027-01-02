@@ -84,7 +84,7 @@ reads follow (C6.01.06 Read cost and large reads).
 | E.030502-2 | Alternating two write places (two rings, log + target) | expected average ≤ 3× single place; if every write ≈ 95 ms the chip keeps one open block only: fill one part after the other | T.03.200-W |
 | E.030502-3 | Rest of 20 ms before a write | expected no change (no "good time" command; sleep after 5 ms) | T.03.200-W |
 | E.030502-4 | Read issued while the chip still programs (after a timeout) | wait for DAT0 / CMD13 `tran` first | none |
-| E.030502-5 | Bad CRC status in the middle of a CMD25 | the host keeps sending all blocks: stop at once, FIFO reset, CMD12, rewrite (A2.18.09 Known DesignWare MSHC faults and their covers) | none |
+| E.030502-5 | Bad CRC status in the middle of a CMD25 | the host keeps sending all blocks: stop at once, FIFO reset, CMD12, rewrite ([A2.18.09 Known DesignWare MSHC faults and their covers](../../chip/18-mshc/09-known-dw-faults.md)) | none |
 | E.030502-6 | Clock change requested while busy | refuse, retry after the busy | none |
 
 ## 6. Optimisations
@@ -112,8 +112,8 @@ reads follow (C6.01.06 Read cost and large reads).
 ## 9. Cross-links
 - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](../../physics/02-memory-physics/08-nand-pages-blocks.md) — why a page write can cost a block copy.
 - [A1.02.09 Flash translation layers: mapping, merges, write amplification](../../physics/02-memory-physics/09-ftl-theory.md) — log-block merges and write amplification in general.
-- A2.18.03 MSHC data path (FIFO, DMA interface, block sizes, bus width) — the host's side of t_sec.
-- A2.18.09 Known DesignWare MSHC faults and their covers — the host keeps sending after a CRC-status error.
+- [A2.18.03 MSHC data path (FIFO, DMA interface, block sizes, bus width)](../../chip/18-mshc/03-data-path.md) — the host's side of t_sec.
+- [A2.18.09 Known DesignWare MSHC faults and their covers](../../chip/18-mshc/09-known-dw-faults.md) — the host keeps sending after a CRC-status error.
 - [A3.05.01 TM3F04GUAI: identity and geometry](01-identity-and-geometry.md) — erase unit, CSD limits, rated speeds.
 - C6.01.07 The stall budget and the pacing of work that can wait — how the 95 / 250 ms become the pacing rule.
 - C6.01.06 Read cost and large reads — read sizes chosen from t(n).

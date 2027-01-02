@@ -86,7 +86,7 @@ risk is indirect (a stopped clock during a busy, E.030504-1), which causes a tim
 ## 9. Cross-links
 - [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../../physics/01-cmos-and-logic/01-switching-energy.md) — the C V² f law behind the pin figures.
 - [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md) — IO power of toggling lines.
-- A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit) — the host's low-power clock bit.
+- [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../../chip/18-mshc/04-clocking-and-low-power.md) — the host's low-power clock bit.
 - C4.00.06 Storage bursts — bursts chosen from § 3.1.
 - C4.02.02 SD clock gating — the clock-gating lever.
 - A4.01.02 Per-chip power: what each part draws in each state — the measured power of each consumer.
