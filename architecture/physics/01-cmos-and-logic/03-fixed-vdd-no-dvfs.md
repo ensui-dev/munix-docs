@@ -77,7 +77,7 @@ busy → 37 M busy + 63 M idle cycles/s → 1.3-2.2 mW + 0.2-0.6 mW ≈ **1.5-2.
 + 144 M idle → 1.3-2.2 + 0.3-0.6 + 0.4-1.4 ≈ **2.0-4.2 mW**. +0.5-1.4 mW at the rail: small for the battery (≤ 0.4 % on a buck,
 ≤ 1.1 % on an LDO core), but strictly worse. Cycle counts change across the threshold, so figures are never converted between
 144 MHz and 200 MHz by ratio. The speed side of the same threshold (200 MHz with the response cycle runs 0.67-1.27× as fast as
-150 MHz without it; break-even clock ≈ 239 MHz on the control-code mix) is derived in A1.01.06 timing limits of synchronous logic
+150 MHz without it; break-even clock ≈ 241 MHz on the control-code mix, with the measured not-taken branch costs) is derived in A1.01.06 timing limits of synchronous logic
 § 3.4.
 *Breaks if* the single-cycle cycle counts at 144-150 MHz are not those at 48 MHz (T.01.104-W) or the margin at the worst corner is
 absent (T.01.106-W, A1.01.08 pvt corners).

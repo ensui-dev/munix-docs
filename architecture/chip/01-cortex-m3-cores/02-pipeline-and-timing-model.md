@@ -34,7 +34,7 @@ delivers ~18 % less throughput than 150 MHz zero-wait (≈ 15 % less than 144 MH
 | F.020102-14 | APB peripherals sit behind an AHB-to-APB bridge; pclk = hclk / 2^CLKSEL1[9:8] (÷1, 2, 4, 8; reset ÷2); home [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md) | [V] | TRM-RKNanoD-1.0 ch3 CRU_CLKSEL1_CON |
 | F.020102-15 | The SRAM arrays are "SMIC55 single port SRAM" instances of 8192 × 32 bits: 32 data bits per word, **no parity or ECC bits**; the TRM mentions parity only for the UARTs | [V]; home [A2.03.06 No ECC, no parity: silent corruption and what detects it](../03-sram-and-boot-rom/06-no-ecc-no-parity.md) | TRM-RKNanoD-1.0 §12.1 · full-text search |
 | F.020102-16 | **Determinism:** no cache, no branch predictor beyond the fixed "fetch the target in decode" rule, no out-of-order issue, no TLB, no MPU. An instruction's time depends only on (a) its encoding and alignment, (b) operand values for `UMULL/SMULL/UMLAL/SMLAL` (3-7) and `SDIV/UDIV` (2-12), (c) the memory it touches and the response-cycle setting, (d) other bus masters on the same RAM. (a)-(c) are static; (d) is bounded by arbitration | [V] [M] | ARM-DDI0337H §1, §2.2, Table 3-1 notes a, b · REC:T0 |
-| F.020102-17 | Measured anchor rows (full table in [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md)): `ADD.W` 1.00 / 1.99 cycles at 48 / 200 MHz + resp; SYSRAM0 load 1.24 / 2.27; store 1.11 / 1.25; SYSRAM1 (code RAM) load 1.87 / 3.48; `PUSH`+`POP` r4-r11 19.99 / 20.99; taken aligned branch 1.99 / 4.01; APB load (row A) 4.12 / 15.51 cycles and store (row H8) 3.62 / 15.50 with APB = hclk/2 at 48 and hclk/8 at 200 (pclk 24 / 25 MHz); core B APB load (G3) 12.4 cycles at 48 MHz, 12.1 at 100; core B own-RAM load 1.25 (48, 100 MHz), 2.25 at 200 + resp | [M] | REC:T10 |
+| F.020102-17 | Measured anchor rows (full table in [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md)): `ADD.W` 1.00 / 1.99 cycles at 48 / 200 MHz + resp; SYSRAM0 load 1.24 / 2.27; store 1.11 / 1.25; SYSRAM1 (code RAM) load 1.87 / 3.48; `PUSH`+`POP` r4-r11 19.99 / 20.99; taken aligned branch 1.99 / 4.01; APB load (row A) 4.12 / 15.51 cycles and store (row H8) 3.62 / 15.50 with APB = hclk/2 at 48 and hclk/8 at 200 (pclk 24 / 25 MHz); core B APB load (G3) 12.4 cycles at 48 MHz, 12.1 at 100; core B own-RAM load 1.25 (48, 100 MHz), 2.25 at 200 + resp; compare + not-taken 16-bit branch 2 / 4, compare + not-taken 32-bit branch 2.5 / 3; `TBB`/`TBH` 8-8.5 / 10-11; a call with `PUSH`/`POP` of two 13 / 17 (REC:T49) | [M] | REC:T10 · REC:T49 |
 
 
 
@@ -86,12 +86,16 @@ Sustained rates at 200 MHz + resp [D from L2]:
 | Stream | Zero-wait (≤ 150 MHz) | One response cycle |
 |---|---|---|
 | instruction fetch | 1 word / cycle | 1 word / 2 cycles |
-| 16-bit instructions | 1 / cycle (execute-bound) | 1 / cycle (two per fetched word) [U, T.02.067] |
+| 16-bit instructions | 1 / cycle (execute-bound) | 1 / cycle (two per fetched word) [U, T.02.067; a NOP loop run from PMU-SRAM points to 1: [A2.03.05 PMU-SRAM: the RAM that survives resets](../03-sram-and-boot-rom/05-pmu-sram.md) D6, REC:T49] |
 | 32-bit instructions | 1 / cycle | 1 / 2 cycles (fetch-bound) |
 | independent single loads | ~1 / cycle when paired | ~1 / 2.3 cycles |
 | LDM/POP burst of N words | 1 + N | ~2 + N |
 | stores (buffered) | 1 / cycle | ~1 / 1.25 cycles |
 | taken branch | 2 (aligned) - 3 (unaligned) | 4 - 6 |
+| not-taken conditional branch | 1 (16-bit) - 2 (32-bit after another branch) | ≤ 3 (16-bit), 2 (32-bit) |
+| table jump `TBB`/`TBH` | 8 - 8.5 | 10 - 11 |
+
+The last two rows are REC:T49 (2027-01-02); how they are read from the measured pieces: [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md) § 3.3, § 3.7.
 
 **3.3 The cost function** (straight-line code on core A, code in SYSRAM1, data in SYSRAM0, no other master on those RAMs):
 ```
@@ -99,9 +103,12 @@ Sustained rates at 200 MHz + resp [D from L2]:
   zero-wait (f ≤ ~150 MHz):  fetch_i = size_i/4 (0.5 for 16-bit, 1 for 32-bit)
                              stall = 0 if paired with a neighbouring load/store, else 1
                              P = 1 aligned / 2 unaligned (measured E3, E4: 1.99, 2.87)
+                             not-taken conditional: 1 (16-bit), 1.5 (32-bit), 2 (32-bit after another branch)
+                             TBB/TBH: 8-8.5 in all (T49)
   one response cycle:        fetch_i = 2 × size_i/4 (1 for 16-bit, 2 for 32-bit)
                              stall ≈ 1.3 per non-sequential load (B1: 2.27 − 1)
                              P = 3 aligned / 5 unaligned (E3, E4: 4.01, 5.98)
+                             not-taken conditional: ≤ 3 (16-bit), 2 (32-bit); TBB/TBH: 10-11 in all (T49)
   t_slow: APB ≈ 2 pclk (+ ≤ 1 hclk) = 2k cycles for APB = hclk/k; other core's RAM by the T10 row for the clock pair
           (A2.02.04; 7.8-9.4 cycles at 48, 11.8-14.5 at 200 + resp, core A → HIGHRAM);
           code-bank data load +0.6 (zero-wait) / +1.2 (resp) cycles
@@ -148,9 +155,9 @@ The 144 MHz column is the 48 MHz cycle count divided by 144 MHz [D, same assumpt
 
 **3.6 Claim: 150 MHz zero-wait beats 200 MHz + response cycle on ordinary code.** Assumptions: A1; mix M ([S] Hennessy &
 Patterson, integer benchmarks: loads ~20-25 %, stores ~10 %, branches ~15-20 %): ALU 50 % (65 % of them 16-bit [U: typical
-Thumb-2 -O2; T.02.077]), loads 22 %, stores 10 %, branches 18 %, all charged at the taken cost (one reading took T10 row E1 as a not-taken
-branch costing the same as a taken one; the test procedure defines E1 as a taken B.N, so the not-taken cost is unmeasured and
-charging the taken cost is the safe side: T.02.084, [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md)).
+Thumb-2 -O2; T.02.077]), loads 22 %, stores 10 %, branches 18 %, all charged at the taken cost. A not-taken branch is measured cheaper
+(1-2 cycles zero-wait, ≤ 3 with the response cycle, REC:T49; [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md) § 3.3),
+so charging the taken cost is the safe side; the sensitivity to the not-taken share is the last block below.
 ```
   CPI_0 (zero-wait) = 0.50×1 + 0.22×1.24 + 0.10×1.11 + 0.18×1.99                      = 1.243
   CPI_1 (response)  = 0.50×(0.65×1 + 0.35×1.99) + 0.22×2.27 + 0.10×1.25 + 0.18×4.01  = 2.019
@@ -161,6 +168,10 @@ charging the taken cost is the safe side: T.02.084, [A2.01.03 Measured cycle tab
   16-bit ALU at 2 cycles with resp (R.020102-2, the WCET assumption, until T.02.067):
     CPI_1' = 0.50×(0.65×2 + 0.35×1.99) + 0.22×2.27 + 0.10×1.25 + 0.18×4.01 = 2.344
     break-even 150 × 2.344/1.243 = 283 MHz; 200 + resp = 11.72 ns/instruction, ≈ 29 % less throughput than 150
+  half of the branches not taken, at the measured costs (1.5 zero-wait as a 16/32-bit mean, 3 with resp; REC:T49):
+    CPI_0'' = 1.243 − 0.09×(1.99 − 1.5) = 1.199      CPI_1'' = 2.019 − 0.09×(4.01 − 3) = 1.928
+    break-even 150 × 1.928/1.199 = 241 MHz; 150 MHz 7.99 ns against 200 + resp 9.64 ns/instruction, ≈ 17 % less throughput
+    with the 2-cycle 16-bit row: CPI_1''' = 2.344 − 0.091 = 2.253, break-even 282 MHz
 ```
 [D]. So 200 MHz + resp delivers ~18 % **less throughput** than 150 MHz zero-wait on mix M (≈ 29 % if a 16-bit ALU instruction costs 2
 cycles with the response cycle; the 244 MHz break-even rests on the [U] 1-cycle assumption of the 3.2 table, T.02.067) and
@@ -217,7 +228,7 @@ core-B clock → C4.01.03 Core B's clock: the shares of the work placed on it, r
 | E.020102-4 | Code and data of one hot path in the same RAM (today's UI app code in SYSRAM0) | +0.63 cycles per data access at 48 MHz, +1.22 at 200 (slot model); fix in C2.00.03 Code and data separation on core A (C-4) (C-4) | T10 B3 [M] |
 | E.020102-5 | A 32-bit instruction straddling a word boundary at a branch target | two fetches before decode: +0.9 cycles zero-wait, +2 with resp (E4 − E3) | T10 E4 [M] |
 | E.020102-6 | The core clock changes while a cycle-counted budget is in flight | cycle budgets are invalid across the change; all budgets are in ns (R.020102-1) | — |
-| E.020102-8 | Branches in mix M are not-taken more often than assumed and a not-taken branch costs Arm's 1 cycle | CPI_0 and CPI_1 of 3.6 fall; the relative result (150 vs 200) moves little because both regimes gain | T.02.084-W |
+| E.020102-8 | Branches in mix M are not taken more often than assumed; a not-taken branch costs 1-2 cycles zero-wait and ≤ 3 with the response cycle (measured) | CPI_0 and CPI_1 of 3.6 fall; with half the branches not taken the break-even moves from 244 to 241 MHz (283 → 282 with the 2-cycle 16-bit row): the relative result (150 vs 200) stands | REC:T49 [M] (answered 2027-01-02) |
 | E.020102-7 | PLL relock window (core on the 24 MHz crystal) | everything runs 3-6× slower in time (24 MHz against 72-144 MHz); an APB access costs 2·k cycles (4 at the reset ÷2); interrupt latency up to ~1 µs (see [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md)) | — |
 
 
@@ -265,4 +276,4 @@ non-kernel code from forming the address ([A2.06.04 GRF_INTER_CON0: force_jtag, 
 
 ## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337G, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T31, REC:T32, REC:T0, REC:T10, munix@8e4d7b4, stock-V1.7.8.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337G, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T31, REC:T32, REC:T0, REC:T10, munix@8e4d7b4, stock-V1.7.8, REC:T49.

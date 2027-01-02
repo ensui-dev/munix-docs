@@ -72,7 +72,7 @@ Status: **WORKING** (register of open items).
 | T.02.081-W | `UDIV` cost by quotient length (T22 D0-D32) and load-with-writeback pairing (T22 B13-B15) | [A2.01.04 Multiply, divide and the arithmetic the core has](../01-cortex-m3-cores/04-multiply-divide.md) | — |
 | T.02.082-W | Is core A's TXEV wired to core B's RXEV? Core B in a `WFE` loop counting wakes, core A executes 1,000 `SEV`, no interrupts enabled | [A2.01.08 Sleep hardware of the core: WFI, WFE, SLEEPDEEP, sleep-on-exit](../01-cortex-m3-cores/08-sleep-hardware.md) | — |
 | T.02.083-W | Core B's IRQ entry cost (T10 extension row) | [A2.01.05 Exception entry, return, tail-chaining and late arrival](../01-cortex-m3-cores/05-exception-entry-exit.md) | [A2.01.14 Core B: how the second core differs](../01-cortex-m3-cores/14-core-b-differences.md) |
-| T.02.084-W | Extension rows: not-taken conditional branch, `CBZ/CBNZ`, `TBB/TBH`, `LDR PC`, `POP {..,PC}`, `LDM` of three | [A2.01.03 Measured cycle table (T10) and the per-instruction constants](../01-cortex-m3-cores/03-measured-cycle-table.md) | — |
+| T.02.084-W | Extension rows: `CBZ/CBNZ`, `POP {..,PC}` alone, `LDM` of three (not-taken conditional branch, `TBB/TBH` and `LDR PC` answered by REC:T49: 1-2 / ≤ 3, 8-8.5 / 10-11, ≈ 7 / ≈ 9 cycles at 48 / 200 MHz) | [A2.01.03 Measured cycle table (T10) and the per-instruction constants](../01-cortex-m3-cores/03-measured-cycle-table.md) | — |
 | T.02.085-W | T34 result record: answered; the run of 2026-12-31 is public (munix docs/t34.md, REC:T34) and the facts keyed REC:T34 rest on it | [A2.01.01 Identity and build options of the two cores](../01-cortex-m3-cores/01-identity-and-options.md) | [A2.01.12 Privilege, CONTROL and the configuration register CCR](../01-cortex-m3-cores/12-privilege-and-control.md) |
 | T.02.100-W | F1-T1: core A times 100,000 loads from SYSRAM0 (code in SYSRAM1) alone; while DMAC1 copies SYSRAM0 → SYSRAM0 (MSI… | [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](../02-bus-matrix-and-bridges/03-arbitration-and-contention.md) | [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md), [A2.08.04 Channel priority, bus hold and the worst wait of the I2S channel](../08-dmac/04-priority-and-hold.md) |
 | T.02.101-W (also T.01.403-D) | F1-T2: core A loads from HIGHRAM0 at A 100 / B 100 and A 144 / B 72 | [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md) | — |
@@ -359,4 +359,4 @@ This whole document is the list; no further question.
 
 ## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T35, REC:T22, REC:T34, REC:M3, REC:T40.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T35, REC:T22, REC:T34, REC:M3, REC:T40, REC:T49.

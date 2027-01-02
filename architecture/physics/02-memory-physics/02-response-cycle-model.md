@@ -10,7 +10,7 @@
 cycle on, **every non-sequential read (NONSEQ) costs one more cycle; sequential burst beats and all writes cost none**: one rule fits
 all 20 measured rows. Every instruction fetch is NONSEQ, so a 32-bit instruction costs 2 cycles and a taken branch 4-6. 200 MHz with
 the cycle runs at 0.69-1.32× the speed of 144 MHz without it (T-144); on a typical integer mix 144 MHz zero-wait is ≈ 13-14 %
-faster and uses ≈ 1.6× fewer cycles; break-even ≈ 239 MHz. A missing response cycle above the limit gives silent wrong reads.
+faster and uses ≈ 1.6× fewer cycles; break-even ≈ 241 MHz (239-243 for any taken fraction, with the measured not-taken costs). A missing response cycle above the limit gives silent wrong reads.
 **Status:** law WORKING (primary + measured; zero-wait at 144 MHz PENDING T.01.104-W); the clock choice is SETTLED in C4.01.01.
 
 ## 2. Facts
@@ -72,14 +72,15 @@ D reading]; stores go through a one-entry write buffer that hides a waited data 
 * *Instruction fetch:* every fetched word costs 2 cycles. A 32-bit instruction needs one word → 2 cycles (H1 1.99; H5, H5M, H6
   1.99-2.01). Two 16-bit instructions share a word → 1 cycle each (H6C 3.13 for a pair with its loop share). A taken branch refetches
   two words → +2 (E1-E3 3.97-4.24 against 1.99); three when the target is a halfword-aligned 32-bit instruction → +3 (E4 5.97 against
-  2.87). A not-taken branch was not measured [U].
+  2.87). A not-taken branch (measured since, REC:T49) costs less: compare + 16-bit branch 4 cycles (2 at 48 MHz), compare + 32-bit
+  branch 3 (2.5), each further 32-bit one 2 (2), so ≤ 3 for a 16-bit and 2 for a 32-bit not-taken branch with the response cycle [M, D].
 * *POP of 8 words* (H9 +1.0): only the first beat is NONSEQ → +1 for 8 loads.
 * *Exceptions:* vector fetch (+1), unstacking burst (+1), return refetch (+1 to +3) → C1 +3, C2 +5. ✓
 One rule explains all 20 rows. **Physical reading:** the AHB2SRAM can start the next sequential read before the current one is
 accepted (it knows the next address of an INCR burst), so only the first beat pays the latency: a pipelined read path with one cycle
 of latency and one word per cycle for sequential beats [D]. ∎
-**Not yet checked directly:** LDM of 8 versus 8 LDR at 200 MHz (T.02.068-W); a 16-bit ALU row and a not-taken branch row at 200 MHz
-(T.02.067-W).
+**Not yet checked directly:** LDM of 8 versus 8 LDR at 200 MHz (T.02.068-W); a 16-bit ALU row at 200 MHz (T.02.067-W; the not-taken
+branch rows are measured, REC:T49).
 **What would break it.** LDM paying every beat (then H9 needs another explanation and O.010202-2 shrinks).
 
 ### 3.3 Work per microsecond: 200 MHz with the cycle vs 144 / 150 MHz without
@@ -107,31 +108,33 @@ taken branch aligned 13.8 vs 19.9 ns, unaligned 19.9 vs 29.9 ns; PUSH+POP 8 139 
 10.0 ns; IRQ entry+exit 146 vs 130 ns; SVC 181 vs 145 ns; an APB access ≈ 2 pclk: 56 ns at pclk 36 MHz (PV-36) vs 78 ns at 200 MHz
 with APB = hclk/8 (pclk 25 MHz).
 
-### 3.4 Typical integer mix: 144 MHz zero-wait is ≈ 13-14 % faster; break-even ≈ 239 MHz
+### 3.4 Typical integer mix: 144 MHz zero-wait is ≈ 13-14 % faster; break-even ≈ 241 MHz
 
 **Statement.** On a typical integer mix, core A at 144 MHz zero-wait runs faster than at 200 MHz with the response cycle and uses ≈ 1.6×
 fewer cycles (hence less dynamic energy at fixed VDD, A1.01.03) per unit of work.
 **Assumptions.** A1 of § 3.3; mix M [S Hennessy & Patterson, integer benchmarks]: ALU 50 % (65 % of them 16-bit encodings [U, typical
 Thumb-2 -O2; T.02.067-W]), loads 22 %, stores 10 %, branches 18 % with a taken fraction t; a taken branch costs E1 (1.99 / 3.97); a
-not-taken branch costs one cycle in both regimes [U: not measured, T.02.067-W].
+not-taken branch costs 1.5 single-cycle (the mean of a 16-bit one, 1, and a 32-bit one, 1.5-2) and 3 with the response cycle (the
+16-bit bound; a 32-bit one costs 2) [M REC:T49; means D].
 **Derivation [D].**
 ```
-CPI_0(t) = 0.50 × 1 + 0.22 × 1.24 + 0.10 × 1.11 + 0.18 × (t × 1.99 + (1 − t) × 1)
-         = 0.8838 + 0.18 × (1 + 0.99 t)
-CPI_1(t) = 0.50 × (0.65 × 1 + 0.35 × 1.99) + 0.22 × 2.27 + 0.10 × 1.25 + 0.18 × (t × 3.97 + (1 − t) × 1)
-         = 1.2977 + 0.18 × (1 + 2.97 t)
+CPI_0(t) = 0.50 × 1 + 0.22 × 1.24 + 0.10 × 1.11 + 0.18 × (t × 1.99 + (1 − t) × 1.5)
+         = 0.8838 + 0.18 × (1.5 + 0.49 t)
+CPI_1(t) = 0.50 × (0.65 × 1 + 0.35 × 1.99) + 0.22 × 2.27 + 0.10 × 1.25 + 0.18 × (t × 3.97 + (1 − t) × 3)
+         = 1.2977 + 0.18 × (3 + 0.97 t)
 break-even clock of the response regime = f_0 × CPI_1 / CPI_0
 
   t      CPI_0   CPI_1   ratio   break-even vs 150 MHz   vs 144 MHz   time/instr 144 / 200 MHz
-  1.00   1.242   2.012   1.62    243 MHz                 233 MHz      8.63 / 10.06 ns
-  0.85   1.215   1.932   1.59    239 MHz                 229 MHz      8.44 /  9.66 ns
-  0.50   1.153   1.745   1.51    227 MHz                 218 MHz      8.01 /  8.72 ns
-  0.00   1.064   1.478   1.39    208 MHz                 200 MHz      7.39 /  7.39 ns
+  1.00   1.242   2.012   1.62    243 MHz                 233 MHz      8.62 / 10.06 ns
+  0.85   1.229   1.986   1.62    242 MHz                 233 MHz      8.53 /  9.93 ns
+  0.50   1.198   1.925   1.61    241 MHz                 231 MHz      8.32 /  9.62 ns
+  0.00   1.154   1.838   1.59    239 MHz                 229 MHz      8.01 /  9.19 ns
 ```
-At t = 0.85 the 144 MHz zero-wait point takes ≈ 13 % less time per instruction than 200 MHz + response (14 % at t = 1) and ≈ 1.6× fewer
-cycles; the break-even is ≈ 239 MHz against 150 MHz (≈ 229 against 144). The conclusion (200 MHz + response is no faster on this mix)
-holds for every t ∈ [0, 1] if a not-taken branch costs one cycle in both regimes; the earlier "break-even 244 MHz" used a branch
-figure that mixed taken and not-taken cases. ∎
+At t = 0.5 the 144 MHz zero-wait point takes ≈ 14 % less time per instruction than 200 MHz + response (13-14 % for every t) and ≈ 1.6×
+fewer cycles; the break-even is ≈ 241 MHz against 150 MHz (≈ 231 against 144) and stays within 239-243 MHz for every t ∈ [0, 1],
+because with the measured costs a not-taken branch is about as much dearer with the response cycle (3 against 1.5) as a taken one
+(3.97 against 1.99). The earlier table assumed a one-cycle not-taken branch in both regimes and gave 208-243 MHz (≈ 239 at t = 0.85);
+the conclusion (200 MHz + response is no faster on this mix) holds either way. ∎
 **What would break it.** (1) Hidden wait states at 144-150 MHz (A1 false): T.01.104-W. (2) No margin at 1.08 V and high temperature:
 silent errors: T.01.106-W. (3) A mix far richer in 16-bit ALU work (inner DSP loops): measure per workload (T.01.105-W; multiply-bound
 code may hide the fetch: speed-up up to ≈ 1.7 derived, 1.14 measured in ap30emu).
@@ -150,9 +153,10 @@ For a straight-line sequence on core A, code in SYSRAM1, data in SYSRAM0, no oth
 ```
 cycles = Σ_i max(exec_i, fetch_i) + Σ_loads stall_i + Σ_branches P_i + Σ_slow c_slow
 zero-wait (f ≤ ~150 MHz): fetch_i = size_i/4 (0.5 for 16-bit, 1 for 32-bit); stall = 0 if paired with a neighbouring
-                          load/store, else 1; P = 1 aligned / 2 unaligned (taken; E3, E4: 1.99, 2.87); not taken [U]
+                          load/store, else 1; P = 1 aligned / 2 unaligned (taken; E3, E4: 1.99, 2.87); not taken 1 (16-bit),
+                          1.5 (32-bit), 2 (32-bit after another branch) [M REC:T49]
 one response cycle:       fetch_i = 2 × size_i/4 (1 for 16-bit, 2 for 32-bit); stall ≈ 1.3 per NONSEQ load (B1: 2.27 − 1);
-                          P = 3 aligned / 5 unaligned (taken; E3, E4: 4.01, 5.97); not taken [U]
+                          P = 3 aligned / 5 unaligned (taken; E3, E4: 4.01, 5.97); not taken ≤ 3 (16-bit), 2 (32-bit) [M REC:T49]
 c_slow: APB access ≈ 2 pclk (+ ≤ 1 hclk) = 2·k hclk cycles for APB = hclk/k
           (measured 4.12 cycles at 48 MHz, k = 2; 15.5 at 200 MHz, k = 8; ≈ 8 at 144 MHz with pclk 36 MHz, k = 4 [D])
         other core's RAM: 6-15 cycles by clock pair (home: A2.02.04 crossing cost)
@@ -239,7 +243,7 @@ trust to bypass. Persistence: none; the bits reset with the chip.
 | Is zero-wait operation at 144/150 MHz error-free at the worst corner (SYSRAM and HIGHRAM)? | T.01.106-W — 30-minute pattern test (walking ones/zeros, address-in-address, checkerboard over all free SYSRAM0/1 and HIGHRAM; core B rows G0 at 133/150 MHz) at 144 MHz, battery near cut-off, device warmed, plus a CRC of the running image every second | zero mismatches; G0 = 1.24 cycles | any mismatch, fault or reset → the zero-wait limit is lower; repeat at 120 MHz / keep core B at 100 MHz | R.010202-3; T-148/150 |
 | Does core B at 200 MHz run correctly with HIGHRAM bits 14/15 clear (stock V1.7.8's setting)? | T.16.001-W — FLAC decode loop on core B at 200 MHz with bits off, then on; compare output CRC and cycles | off: wrong output or faults (TRM limit holds), or correct with 48 MHz-regime cycles; on: ~1.3× the cycles | — (both outcomes decide) | E.010202-5; stock defect candidate |
 | Do SEQ beats skip the cycle for DMA too? | T.02.107-W — DMAC1 4 KiB copies SYSRAM0 → SYSRAM0 and PMU-SRAM → SYSRAM0 at MSIZE 1/4/8/16, masters 1/2, at 48 and 200 MHz | MSIZE 16 ≈ 2.3 cycles/word; 200 MHz ≈ same cycles per word | ≥ 3 cycles at MSIZE 16 → per-burst overhead is not the cost; keep MSIZE 4 | § 3.2 for DMA; A1.02.03 O.010203-2 |
-| Does a 16-bit ALU instruction cost 1 cycle at 200 MHz + response, and what does a not-taken branch cost in each regime? | T.02.067-W — REC:T10 rows: 8 × `ADDS r0, #1` per pass; 8 not-taken conditional branches per pass, at 48 and 200 MHz | ADDS ≈ 1.0; not-taken ≈ 1 in both regimes | ADDS ≈ 2.0: the fetch unit does not use both halfwords per fetch; not-taken ≥ 2 → § 3.4 table moves | § 3.3 16-bit row; § 3.4 break-even; O.010202-3 |
+| Does a 16-bit ALU instruction cost 1 cycle at 200 MHz + response? (The not-taken part is answered 2027-01-02 by REC:T49: 1-2 single-cycle, ≤ 3 / 2 with the response cycle; § 3.4 recomputed.) | T.02.067-W — REC:T10 rows: 8 × `ADDS r0, #1` per pass; 8 not-taken conditional branches per pass, at 48 and 200 MHz | ADDS ≈ 1.0; not-taken ≈ 1 in both regimes | ADDS ≈ 2.0: the fetch unit does not use both halfwords per fetch; not-taken ≥ 2 → § 3.4 table moves | § 3.3 16-bit row; § 3.4 break-even; O.010202-3 |
 
 ## 10. Cross-links
 
@@ -270,4 +274,4 @@ trust to bypass. Persistence: none; the bits reset with the chip.
 - Arm DDI 0337G §§ 1.4, 1.6, 12.3, 12.11, 12.13; DDI 0337H §§ 2.2.1, 3.3.1-3.3.2, Table 3-1; Arm 100165 § 1.6.3.
 - munix@8e4d7b4: soc/rknanod/clk/clk.c, soc/rknanod/coreb/coreb.c, soc/rknanod/include/rknanod/pmu.h.
 - echo-mini-newfw ETUDE.md § 18.2. Hennessy & Patterson, *Computer Architecture* 6th ed. (mix M).
-- Device records: REC:T10 R1-R3 (2026-12-21/22/26).
+- Device records: REC:T10 R1-R3 (2026-12-21/22/26); REC:T49 (2027-01-02, not-taken branches).

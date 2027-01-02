@@ -12,7 +12,7 @@ discharge → sense → mux → back → input setup), a **write** ends at a reg
 TRM's pair "about 150 MHz by default / set one more response cycle when SRAM works at about 300 MHz" is the ratio 1/t_path :
 2/t_path, implying t_path ≈ 6.7 ns at an unstated sign-off corner. A late read is **never signalled** (no parity or ECC): crossing
 the limit without the response cycle gives silent wrong values. Because every non-sequential read pays the extra cycle, 200 MHz
-with it runs **0.67-1.27×** as fast as 150 MHz without it, ~18 % slower on a typical integer mix (break-even ≈ 239-244 MHz).
+with it runs **0.67-1.27×** as fast as 150 MHz without it, ~18 % slower on a typical integer mix (break-even ≈ 241-244 MHz).
 **Status:** physics SETTLED (forced by F.010106-2, -4, -6, -7); corner margin [U] (T.01.106-W); the clock table that follows is
 SETTLED (T-144; home C4.01.02).
 
@@ -82,7 +82,8 @@ response-cycle setting the most dangerous single register write on the chip.
 cycle, and uses fewer cycles (hence less dynamic energy at fixed VDD, A1.01.03 fixed vdd no dvfs Corollary 1a) per unit of work.
 *Assumptions.* A1: cycle counts measured at 48 MHz hold unchanged at 144-150 MHz without the response cycle (synchronous SRAM, one
 cycle per access at any f below the limit) [D; T.01.104-W]. Mix M: ALU 50 % (65 % 16-bit [U]), loads 22 %, stores 10 %, branches
-18 % costed as taken (rows E1-E4 measure taken branches only; the not-taken cost is [U]) (F.010106-12).
+18 % costed as taken (rows E1-E4 measure taken branches only; the not-taken cost, measured since, is lower: 1-2 cycles single-cycle,
+≤ 3 with the response cycle [M REC:T49]) (F.010106-12).
 *Derivation* [D]:
 ```
 CPI_0 (single-cycle) = 0.50 × 1 + 0.22 × 1.24 + 0.10 × 1.11 + 0.18 × 1.99                         = 1.243
@@ -90,10 +91,14 @@ CPI_1 (response)     = 0.50 × (0.65 × 1 + 0.35 × 1.99) + 0.22 × 2.27 + 0.10 
 time per instruction: 150 MHz: 1.243 / 150e6 = 8.29 ns      200 MHz: 2.019 / 200e6 = 10.10 ns
 break-even clock for the response-cycle regime: 150 MHz × 2.019 / 1.243 = 244 MHz (all branches taken)
 cycles per unit of work, 200 vs 150: 2.019 / 1.243 = 1.62
+half of the branches not taken, at the measured not-taken costs (1.5 single-cycle as a 16/32-bit mean, 3 with resp; REC:T49):
+  CPI_0'' = 1.243 − 0.09 × (1.99 − 1.5) = 1.199      CPI_1'' = 2.019 − 0.09 × (4.01 − 3) = 1.928
+  break-even 150 MHz × 1.928 / 1.199 = 241 MHz; 150 MHz 7.99 ns against 200 MHz + resp 9.64 ns per instruction (≈ 17 % less throughput)
 ```
-So 200 MHz + resp is ~18 % **slower** on mix M (150 MHz is 1.22× as fast) and spends ~1.6× the clock cycles. With part of the branch
-share not taken (cost [U]), a recomputation gives a break-even near **239 MHz**; the conclusion holds for any not-taken cost between
-the taken figures and zero [D]. Per kind of work (work/µs = f / cycles, 200 + resp relative to 150 single-cycle): independent loads
+So 200 MHz + resp is ~18 % **slower** on mix M (150 MHz is 1.22× as fast) and spends ~1.6× the clock cycles. With half of the branch
+share not taken at the measured costs, the break-even is **≈ 241 MHz** (last block; REC:T49: a 16-bit not-taken branch costs 1 cycle
+single-cycle, a 32-bit one 1.5 alone and 2 after another, ≤ 3 / 2 with the response cycle); it stays between 239 and 243 MHz for any
+taken fraction (A1.02.02 response-cycle model § 3.4), so the conclusion holds [D]. Per kind of work (work/µs = f / cycles, 200 + resp relative to 150 single-cycle): independent loads
 0.73×, 32-bit ALU 0.67×, taken branches 0.67×, dependent loads 1.00×, load-add-store loop 1.14×, stores 1.18×, PUSH/POP 8 1.27×:
 slower on exactly what a decoder or a kernel fast path is made of. Measured on a real decoder kernel (F.010106-15): one JPEG block's transform
 takes 5,671 cycles at 48 and 100 MHz and 8,027 at 200 MHz + resp, 1.42× the cycles; at 150 MHz with the 48 MHz count that is 37.8 µs against
@@ -134,7 +139,7 @@ cycle figures are never converted between clock pairs by ratio.
 | R.010106-1 | A RAM's response-cycle bit must be set **before** any clock rise above its single-cycle limit and cleared only **after** the clock has fallen below it; the bit of a bank follows the clock of *its* bus (SYSRAM/PMU-SRAM: core A; HIGHRAM: core B), and a PLL change moves both cores. The procedure: B5.01.01 clock regime and operating points, B5.01.02 core dividers (door operations 1-2). | § 3.3; F.010106-2, -4 | RAM 1 B (bit state) [D] · code ≈ 30-60 B [D] · cycles per switch: one GRF write (≈ 2 pclk) + DSB + read-back ≈ 20-40 core cycles [D] · battery 0 | silent corruption of code, data and DMA buffers | SETTLED (forced by F.010106-2, -4) |
 | R.010106-2 | The single-cycle limit is the TRM's "about 150 MHz", never a higher empirical value; "about" leaves no margin either way, so the comparison at exactly 150 MHz (`>=` vs `>`) decides whether 150 runs single-cycle. The check against a clock table: A2.04.08 guard facts (build time) and C4.01.02 core clock regime. | § 3.3, § 3.5 | RAM 0 · code 0 on the device (a build-time check in the builder) · cycles 0 · battery 0 | running on undocumented margin | SETTLED (forced by F.010106-2) |
 | R.010106-3 | No clock edge shorter than nominal may reach the SRAMs or cores: PLL factors change only in slow mode, no BYPASS switching, glitch-free muxes only (A1.03.03 clock trees and dividers). | § 3.1 (2); F.010106-9 | RAM 0 · code 0 · cycles: the system runs at 24 MHz for the relock (≤ 62.5 µs at REFDIV 1) per PLL change; divider-only changes cost nothing extra · battery 0 | setup failure at a nominally safe clock | SETTLED (forced by F.010106-9) |
-| R.010106-4 | Above ~150 MHz the response cycle costs ≈ 1.6× the cycles on ordinary code, so no clock up to ≈ 239-244 MHz with it beats 150 MHz without it (per-workload exceptions: stores and block moves). The default chosen from this: C4.01.02 core clock regime (T-144, SETTLED; 200 MHz + response cycle is the documented way back). | § 3.4, § 3.5 | RAM 0 · code 0 · cycles 0 · battery 0 | ~18 % slower and 1.6× cycles on ordinary code | SETTLED (forced by F.010106-10) for the law; break-even WORKING |
+| R.010106-4 | Above ~150 MHz the response cycle costs ≈ 1.6× the cycles on ordinary code, so no clock up to ≈ 241-244 MHz with it beats 150 MHz without it (per-workload exceptions: stores and block moves). The default chosen from this: C4.01.02 core clock regime (T-144, SETTLED; 200 MHz + response cycle is the documented way back). | § 3.4, § 3.5 | RAM 0 · code 0 · cycles 0 · battery 0 | ~18 % slower and 1.6× cycles on ordinary code | SETTLED (forced by F.010106-10) for the law; break-even WORKING |
 | R.010106-5 | APB accesses cost ≈ 2 pclk (+ ≤ 1 hclk) and cross-core accesses cost the measured value for the clock pair; neither is a fixed time nor a fixed cycle count. The cost model: C12.03.02 cost model. | § 3.6 | RAM 0 · code 0 · cycles 0 · battery 0 (a budgeting rule) | budgets that break when a clock or divider changes | SETTLED (forced by F.010106-14) |
 
 Rules that apply this law (home elsewhere):
@@ -193,7 +198,7 @@ Rules that apply this law (home elsewhere):
 | Is single-cycle at 144/150 MHz error-free at the worst corner? | **T.01.106-W** (related T.08.022-W for HIGHRAM at 133/150 MHz): 30-min SRAM pattern test (walking ones/zeros, address-in-address, checkerboard over all free SYSRAM0/1 and HIGHRAM) at 144 MHz, battery near cut-off, device warmed in a pocket, plus a CRC of the running image every second | zero mismatches | any mismatch: single-cycle limit lower; repeat at 120 MHz | margin; R.010106-4; T-148/T-150 |
 | Real workload 144 vs 200 + resp | **T.01.105-W** | 144 equal or faster | 200 + resp clearly faster | the way back from the choice |
 | Kernel's real instruction mix | **T.02.077-H** (static count + sampled hot paths, C13.04.01 pipeline) | 16-bit share 55-70 % | far outside: recompute § 3.4 | mix M |
-| Cost of a not-taken branch | optional extra row in the REC:T10 image (no id yet; C12.03.02 cost model asks for it) | 1 cycle single-cycle | ≥ 2 cycles | the 239-244 MHz break-even |
+| Cost of a not-taken branch: answered 2027-01-02 [M REC:T49]: 1 cycle (16-bit) to 2 (32-bit after another branch) single-cycle, ≤ 3 (16-bit) / 2 (32-bit) with the response cycle; break-even ≈ 241 MHz with half the branches not taken | REC:T49 (T.02.084-W, A2.01.03 measured cycle table) | 1 cycle single-cycle | ≥ 2 cycles | the 241-244 MHz break-even |
 
 ## 10. Cross-links
 
@@ -228,4 +233,5 @@ Rules that apply this law (home elsewhere):
   ch. 12; Hennessy & Patterson, *Computer Architecture: A Quantitative Approach*.
 - Device record REC:T10 (R1 2026-12-21, R2 2026-12-22, R3 2026-12-26).
 - Device record REC:T44 (munix docs/t44.md @e578cf4).
+- Device record REC:T49 (2027-01-02; not-taken branch costs).
 - munix@8e4d7b4: soc/rknanod/clk/clk.c:28, :77-169; soc/rknanod/coreb/coreb.c:209-233.

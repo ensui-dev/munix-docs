@@ -9,8 +9,10 @@ per load at 48 / 200 MHz) and is core A's third RAM port. Its contents **survive
 off**, and are lost only when the chip loses power (battery removal, the external ~8 s Power cut). With VD_LOGIC off (sleep flow) the cells are kept
 but unreachable until VD_LOGIC returns, since every master is in PD_LOGIC or PD_HIGH. So PMU-SRAM is where everything that must outlive a reset lives —
 crash record, boot counter, step marks — each with magic, version, CRC and two slots, because a reset can tear a write and nothing else protects it.
-It is also the best home for DMA buffers (a port neither core-A code nor data uses) but was 98 % full in an older memory overview. Status: survival **SETTLED** [M REC:M2, REC:M5b, REC:M13a;
-V TRM table 5-1, 12-1]; 0xFDB9 survival **[D]** (T.02.153-W); sleep-flow survival **[D]** (T.02.138-W).
+It is also the best home for DMA buffers (a port neither core-A code nor data uses) but was 98 % full in an older memory overview. **Code runs from it**
+(measured 2027-01-02): a loop of NOPs there takes 1.38 cycles per NOP at 48 MHz and 1.75 at 200 MHz, the loop's count and branch included, the rates of a
+zero-wait RAM and of one with the response cycle. Status: survival **SETTLED** [M REC:M2, REC:M5b, REC:M13a; V TRM table 5-1, 12-1]; code fetch **SETTLED**
+[M REC:T49]; 0xFDB9 survival **[D]** (T.02.153-W); sleep-flow survival **[D]** (T.02.138-W).
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
@@ -28,6 +30,7 @@ V TRM table 5-1, 12-1]; 0xFDB9 survival **[D]** (T.02.153-W); sleep-flow surviva
 | F.020305-11 | PMU_SYS_REG0-3 are "always on no matter what power mode"; SYS_REG0-2 are measured to survive the watchdog reset, the global soft reset and the reset request (REC:T40); SYS_REG3 across the watchdog is not read; SYS_REG3 is the loader's marker word | [V] [M REC:T40] [U] | TRM-RKNanoD-1.0 ch5.6.2 · REC:T40 |
 | F.020305-12 | Echo Mini prior art keeps a log ring in PMU-SRAM across a soft reset | [S] | EXT-echo-mini-newfw-ETUDE |
 | F.020305-13 | No reset-cause register exists on the chip | [V] | TRM-RKNanoD-1.0 ch3.7 absence |
+| F.020305-14 | **Core A executes code from PMU-SRAM.** A loop of eight `NOP.N`, a `SUBS` and a `BNE.W` back, copied into PMU-SRAM and run with interrupts masked, took 1.38 cycles per NOP at 48 MHz and 1.75 at 200 MHz with the response cycle (the loop's count and branch included, nothing taken off); no fault; ap30emu gives the same. The address lies in the Code region of the default map (0x0000_0000-0x1FFF_FFFF, executable), and stock already runs overlay code there (F.020305-6) | [M] [V] | REC:T49 · ARM-DDI0403E B3.1 table B3-1 (default map) · stock-V1.7.8 |
 
 
 
@@ -55,6 +58,15 @@ and records.
 **D5. Why "never PMU_SYS_REG alone".** SYS_REG0-3 are four words in the PMU (only 12 bytes usable: SYS_REG0-2, measured to survive the watchdog, F.020305-11), and SYS_REG3
 steers the boot ROM/loader (markers 0x18af / 0x18cf / 0x18ef / 0x18BF, [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md)): a crash record there could change the next boot path. PMU-SRAM
 holds the records; SYS_REG0-2 may carry a short secondary copy (their survival is measured), never SYS_REG3.
+
+**D6. Code in PMU-SRAM: what the NOP loop says (F.020305-14)** [D]. One pass = 8 `NOP.N` + `SUBS` (16-bit) + `BNE.W` taken = 10 instructions,
+22 bytes. Zero-wait: 8 + 1 + a taken aligned branch (2, A2.01.03 row E3) = 11 cycles = 8 × **1.38** measured (1.375): the fetch keeps up with one
+16-bit instruction per cycle, as from SYSRAM1. With the response cycle: 14 cycles per pass = 8 × 1.75. If every 16-bit instruction took 2 cycles
+there, the pass would take 9 × 2 + 4 = 22 cycles (2.75 per NOP); 14 means the 16-bit instructions ran at about one per cycle, two per fetched word,
+and the taken branch paid its 4 [D; assumes PMU-SRAM's response bit was on as in T10, which the T49 log does not list]. So PMU-SRAM serves the fetch
+like a zero-wait RAM at 48 MHz and like SYSRAM with its response cycle at 200 MHz, and it is a usable third code bank for core A: code there
+collides with neither SYSRAM1 (code) nor SYSRAM0 (data). Its limits are room (F.020305-7) and persistence: code placed there by the running image
+is as trusted as the image, while anything found there after a reset is untrusted input and never run (R.020305-6).
 
 ## 4. Hardware constraints
 Forced by the facts above; no design choices. Each row names the document that applies it (column "applied in").
@@ -87,6 +99,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|---|
 | O.020305-1 | DMA buffers (the 16 KiB sector buffer first) in PMU-SRAM | cycles: removes all DMA collisions with core A's code and data ports (2.5-10 % of SYSRAM1's slots during card bursts at munix@8e4d7b4's layout) | RAM 16 KiB of PMU-SRAM (98 % full in an older overview: competes with folder tables and records) · code 0 · battery 0 | [M REC:T10 R3]; [D] | room (planner, C2.01.04 PMU-SRAM: one allocation) | pending in C2.01.04 PMU-SRAM: one allocation |
 | O.020305-2 | Constant tables read in inner loops copied at boot into PMU-SRAM | cycles: avoids +0.6-1.2 per read from SYSRAM1 | RAM: the table size · code ≈ 16 B · cycles once at boot · battery 0 | [D] | — | pending in C2.01.06 Literal pools and read-only data (same as O.020301-2) |
+| O.020305-3 | A hot routine whose data or tables must stay in SYSRAM1, or that runs while a DMA stream loads SYSRAM1, placed in PMU-SRAM as a third code bank (F.020305-14, D6) | cycles: removes the +0.63 / +1.22 per data access of code and data in one RAM (A2.03.01 R.020301-1) for that routine | RAM: the routine's bytes out of PMU-SRAM (98 % full in an older overview) · code 0 · cycles 0 · battery 0 | [M REC:T49] fetch works; gain [D] | room (the one allocation, C2.01.04 PMU-SRAM: one allocation) | not yet taken up; the placement belongs to C2.01.04 PMU-SRAM: one allocation |
 
 
 
@@ -110,6 +123,7 @@ passes validation. PMU-SRAM also keeps data across warm resets, so secrets (if a
 | PMU-SRAM across the sleep flow (VD_LOGIC off, GPIO2 wake; may need the 8 s hold if wake fails): write a pattern with CRC, enter the flow, wake by GPIO2, check | T.02.138-W | pattern intact | changed → PMU-SRAM not retained in sleep: no sleep-resume design on it | E.020305-4; MM-4 |
 | Answered 2027-01-01 (REC:T40): PM1 / WD3, SYS_REG0-2 across the watchdog: kept | home [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md) | kept (the result) | — | R.020305-2 scope |
 | PMU-SRAM over a power-on reset with battery present | answered: lost at power-off [M REC:M5b] (the 8 s cut removes power) | — | — | F.020305-4 |
+| Can PMU-SRAM hold code? | answered 2027-01-02: yes [M REC:T49], 1.38 / 1.75 cycles per NOP in a loop at 48 / 200 MHz, no fault | — | a fault (it would have meant no fetch from PMU-SRAM) | F.020305-14, O.020305-3 |
 
 
 
@@ -120,4 +134,4 @@ passes validation. PMU-SRAM also keeps data across warm resets, so secrets (if a
 
 ## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, stock-V1.7.8, munix@8e4d7b4, REC:M2, REC:T40, EXT-echo-mini-newfw-ETUDE, REC:M5b, REC:M13a, REC:T35, REC:T22, REC:M3.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, stock-V1.7.8, munix@8e4d7b4, REC:M2, REC:T40, EXT-echo-mini-newfw-ETUDE, REC:M5b, REC:M13a, REC:T35, REC:T22, REC:M3, REC:T49, ARM-DDI0403E, AP30EMU.
