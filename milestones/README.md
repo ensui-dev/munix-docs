@@ -112,6 +112,9 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t35](t35.md) | T35: core B's side with its power off |
 | [t38](t38.md) | T38: what ap30emu still guesses |
 | [t42](t42.md) | T42: how long a card takes for one sector |
+| [t43](t43.md) | T43: the I2C controller's times, and a timer started at 0 |
+| [t44](t44.md) | T44: what single instructions cost |
+| [t45](t45.md) | T45: writes after the APB divider goes to 1, and what core B's accesses cost |
 | [testlog](testlog.md) | The test images' shared log |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
 | [t27](t27.md) | T27: the talk with the Bluetooth module |
