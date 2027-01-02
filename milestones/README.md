@@ -56,6 +56,9 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t31](t31.md) | T31: a store to the boot ROM |
 | [t32](t32.md) | T32: can the core watch for null pointers? |
 | [t34](t34.md) | T34: what can an app reach without privilege? |
+| [autorun](autorun.md) | Tests that need nobody |
+| [t39](t39.md) | T39: clock changes, restarts and the watchdog |
+| [t41](t41.md) | T41: does a test that hangs still end in the boot loader, with its log? |
 
 ## Audio
 
@@ -108,6 +111,7 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t22](t22.md) | T22: emulator calibration probes (built 2026-12-24: parts 1-3 and 5-8; part 4 in M13a's place, W gated) |
 | [t35](t35.md) | T35: core B's side with its power off |
 | [t38](t38.md) | T38: what ap30emu still guesses |
+| [t42](t42.md) | T42: how long a card takes for one sector |
 | [testlog](testlog.md) | The test images' shared log |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
 | [t27](t27.md) | T27: the talk with the Bluetooth module |
