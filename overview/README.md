@@ -14,7 +14,7 @@ Written from scratch and released as free software:
 
 The goal of MUNIX: anyone can build a firmware of their own from its parts.
 
-**namix**, the AP30 player, is a firmware built with it, a separate project with goals and version numbers of its own; the
+**[namix](https://namix.ensui.dev)**, the AP30 player, is a firmware built with it, a separate project with goals and version numbers of its own; the
 firmware itself is called **namixOS**. It is to be a gapless music player that is pleasant to use every day, with third-party apps and games loaded
 from the microSD card, and an update path that keeps a way back. The goals of both are in
 [Releases](../milestones/releases.md).
