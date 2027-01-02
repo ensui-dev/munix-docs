@@ -1,7 +1,7 @@
 # Architecture
 
 How the AP30's hardware works and what follows from it for software, from the physics up. These pages are long and technical. For a
-short view start with [the design in one page](../overview/README.md) or [where the architecture is going](../specs/direction.md).
+short view start with [the kernel in short](kernel/README.md), [the design in one page](../overview/README.md) or [where the architecture is going](../specs/direction.md).
 
 | Part | What is in it |
 |---|---|
@@ -9,8 +9,9 @@ short view start with [the design in one page](../overview/README.md) or [where 
 | [The board](board/README.md) | every chip and circuit on the AP30's board: what it is, how it is wired, its limits and what it asks of software |
 | [The main chip](chip/README.md) | the RKNanoD block by block: cores, buses, memory, clocks, power, pins and every controller |
 | [Start-up](startup/README.md) | from power-on to the kernel: boot ROM, stock boot loader, start stage, firmware slots and recovery; partly a plan |
+| [The kernel in short](kernel/README.md) | three short pages: what belongs to the kernel, how it shares the hardware, and what happens when |
 
-The kernel follows later. Where a page names a part of it, there is no link yet.
+The kernel's long pages follow later, once its parts are built. Where a page names a part of it, there is no link yet.
 
 ## How to read a page
 
