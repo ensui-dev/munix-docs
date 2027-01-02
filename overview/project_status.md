@@ -56,7 +56,7 @@ Known faults are in the [bug list](../milestones/bugs.md); more about this versi
 
 These come before the player's first test release ("alpha"):
 
-* the library's full test on a player, favourites included, and a screen for its search, which is written but can't be reached yet;
+* the library's full test on a player, favourites and the new search included. Left at home opens the search; so far it has run only in the emulator;
 * copying music over USB (today the card goes into a card reader);
 * AAC files (`.m4a`);
 * the rest of Bluetooth's tests on a player (headphones, next and previous with a speaker's keys, range, battery life), and use as a USB sound card;

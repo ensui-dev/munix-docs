@@ -1,7 +1,7 @@
 # Music library, favourites and playlists (MUNIX)
 
 **Status, 2027-01-01: on in the player** (munix 8e4d7b4). Artists, albums, genres, all songs, favourites, playlists from
-the card and the search work in ap30emu; the search has no screen yet. The host tests go to 100,000 songs. **There are no
+the card and the search work in ap30emu; the search has a screen since 2027-01-02 (Left at home). The host tests go to 100,000 songs. **There are no
 measurements from a device yet.** The index is one file in the hidden folder `.munix` on the card, written only while no
 music plays. Nothing is written on the internal volume: the fallback described below is built but switched off until its
 writes have passed their device test (D-017). The favourites are not in the index: they are in MUNIX's own area of the
@@ -343,7 +343,7 @@ Read-only, a part of their own that a firmware can leave out.
   write (D-017).
 
 ## Search
-A part of its own too; it has no screen yet.
+A part of its own too. Left at home opens its screen ([B-20](../milestones/ui_backlog.md)); it has run in ap30emu, not on a player.
 * It finds songs by title, and artists and albums, with the typed letters **anywhere** in their name, not genres and not the made-up "Various artists". Case, accents, spaces and
   signs don't count, and kana are alike with and without their marks.
 * It needs no table of its own: a request reads through a part of the library and says where the next one goes on. So
@@ -445,7 +445,7 @@ They need no index and belong to the browser's service, whose task reads the sto
 | 4. Index file on the card or the internal volume | on the card: on in the player since 2027-01-01; on the internal volume: on main, switched off. Both in ap30emu. **Next: device tests of its writes** |
 | 5. Player source, `LIB_*`, favourites' list, songs that can't be played | on main; gapless in ap30emu |
 | 6. Screens | the UI's; first ones on main |
-| 7. Playlists, read-only; search | on in the player since 2027-01-01; the search without a screen |
+| 7. Playlists, read-only; search | on in the player since 2027-01-01; the search's screen since 2027-01-02 |
 
 ## Open
 1. Should "The" at the start of a name be ignored in sorting? Proposed: no, a setting later if asked for.
