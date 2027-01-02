@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Bug or idea in MUNIX itself
+    url: https://github.com/ensui-dev/munix/issues/new/choose
+    about: The kernel, the apps and the builder have their own repository.
+  - name: Security problem (private)
+    url: https://github.com/ensui-dev/munix-docs/security/advisories/new
+    about: Report a security problem in this repository or the website privately. See SECURITY.md.

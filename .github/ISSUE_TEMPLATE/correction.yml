@@ -1,0 +1,24 @@
+name: Correction
+description: Something in the docs or on the website is wrong, outdated or unclear.
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Path or link (e.g. specs/storage.md)
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      description: Quote the sentence or table row.
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: What it should say, and how you know
+      description: Measurement, firmware version, data sheet section or a link to a public source. If you only noticed that it's unclear, say so.
+    validations:
+      required: true
