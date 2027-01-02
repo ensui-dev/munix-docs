@@ -38,6 +38,8 @@ lists; the Back key does.
   interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. On 2 January a game for the
   interpreter ran from the card on a player, and a native version of it, which had not been checked, was refused.
   New: Left on an app shows what it uses, where it is stored, its version and its size. That has been tried in the emulator only.
+  Such apps now run about twice as fast as before: a step of Snake with its drawing takes about a quarter of a millisecond at 200 MHz, measured on an AP30
+  ([T47](../milestones/t47.md)). The player's image with the faster version has run in the emulator only.
 * **Start and power-off screen:** it shows the name namix. Checked in the emulator; on a player nobody has reported on it separately.
 * **Volume:** no start is louder than level 81 of 100, and after a crash or a loss of power the player waits for Play.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The

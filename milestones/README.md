@@ -116,6 +116,8 @@ working recovery path (https://ap30.ensui.dev/guides/recovery).
 | [t44](t44.md) | T44: what single instructions cost |
 | [t45](t45.md) | T45: writes after the APB divider goes to 1, and what core B's accesses cost |
 | [t46](t46.md) | T46: what single instructions cost, second set |
+| [t47](t47.md) | T47: how fast apps run |
+| [t49](t49.md) | T49: what single instructions cost, third set |
 | [testlog](testlog.md) | The test images' shared log |
 | [t20](t20.md) | T20: the Bluetooth module, listen only |
 | [t27](t27.md) | T27: the talk with the Bluetooth module |
