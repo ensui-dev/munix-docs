@@ -16,7 +16,7 @@ program made it. Attach a file only if you may share it, never commercial music.
 
 Then, if you like:
 * write [a small app](first_app.md);
-* write [a firmware of your own](../milestones/new-firmware.md); the smallest example is a stopwatch;
+* write [a firmware of your own](../milestones/new-firmware.md), in a repository of its own; four commands make a first one that runs;
 * fix a fault from [the list of known bugs](../milestones/bugs.md), with a test that fails without the fix.
 
 ## You have an AP30
