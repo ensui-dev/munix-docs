@@ -4,7 +4,7 @@
 import { loadPyodide } from "./engine/pyodide.mjs";
 
 // How much of the tools has arrived, counted as they come in. ALL is filled in when the site is made.
-const ALL = 13103412, load = self.fetch.bind(self);
+const ALL = 13118765, load = self.fetch.bind(self);
 let got = 0, told = -1;
 const say = (step, part) => postMessage({ step, part });
 self.fetch = async (...ask) => {
