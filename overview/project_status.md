@@ -1,6 +1,6 @@
 # Where MUNIX stands
 
-In plain words, for AP30 owners who found this site. State of 1 January 2027.
+In plain words, for AP30 owners who found this site. State of 2 January 2027.
 
 **namix, the AP30 player built with MUNIX, is not ready to install.** You can make a firmware file of it [in your browser](https://munix.ensui.dev/builder)
 and [try it in an emulator](https://munix.ensui.dev/try) on your computer. Please don't put that file on a player yet: there is no
@@ -11,7 +11,7 @@ that most people need every day, and a mistake while installing it can leave a p
 
 ## What works today
 
-Earlier versions have been in daily use on one AP30 since 26 December 2026. **The version of 1 January has not run on a player yet.**
+Earlier versions have been in daily use on one AP30 since 26 December 2026. **The version of 2 January has not run on a player yet.**
 What the player does:
 
 * plays WAV, FLAC, MP3, DSD and Opus from the microSD card and the internal storage, without gaps between tracks (the formal test runs are still to be done; rare exceptions are in the
@@ -28,8 +28,8 @@ lists; the Back key does.
 **New since 1 January 2027:**
 
 * **The music library is on:** artists, albums, songs, genres, the playlists (`.m3u`, `.m3u8`) on the card and your favourites. Its list is one file in
-  the hidden folder `.munix` on the card; your music is only read. Music on the internal storage plays from Folders. Earlier
-  versions with the library have run on one player with one card. The version of 1 January has been tried in the emulator only. Other cards have
+  the hidden folder `.munix` on the card; your music is only read. It is now built with few songs by many different artists too; before, that failed. Music on the internal storage plays from Folders. Earlier
+  versions with the library have run on one player with one card. The version of 2 January has been tried in the emulator only. Other cards have
   not been tried on a player.
 * **Apps from the card:** a page lists the apps that lie as files on the card or the internal storage. Only apps for the built-in
   interpreter can start from there. Native apps have to be checked by the kernel first, and that check is still switched off. This
@@ -37,18 +37,17 @@ lists; the Back key does.
 * **Start and power-off screen:** it shows the name namix. Tried in the emulator only.
 * **Volume:** no start is louder than level 81 of 100, and after a crash or a loss of power the player waits for Play.
 * **FLAC and the equaliser:** FLAC is decoded faster, and the bass bands of the equaliser add much less noise of their own. The
-  equaliser is off for DSD, and has one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
+  equaliser has up to two bands for DSD64, none for DSD128, and one band for stereo FLAC with more than 16 bits above 96 kHz. FLAC now uses a filter built into the chip. The filter
   passed its own test on a player; the player's firmware with it has run in the emulator only.
 * **Bluetooth:** music on wireless headphones or a speaker, with its own screen in the settings and a volume of its own, never above level 81. The device's keys
   for play, pause, next and previous work. Tried in the emulator only, not yet on a player.
 * **Music at 176.4 kHz** plays at its right speed again; by calculation, an earlier version of 1 January played it about twice as fast. The right speed was measured on a player with a
   [test program](../milestones/m7b.md).
+* **DSD128** plays without dropouts. This was measured on a player with a [test program](../milestones/m12a.md).
+* **After a hang** the player restarts by itself, and it now switches the headphone amplifier off first, so that the restart should not
+  be heard. Tried in the emulator only.
 
-**Known fault of this version:**
-
-* DSD128 drops out, because decoding it takes longer than playing it. DSD64 plays.
-
-Everything else is in the [bug list](../milestones/bugs.md) and on [the player's page](../milestones/ap30-player.md).
+Known faults are in the [bug list](../milestones/bugs.md); more about this version is on [the player's page](../milestones/ap30-player.md).
 
 ## What is missing
 
