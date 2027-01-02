@@ -31,7 +31,7 @@ M4D); the regime choice is T-144 (C-3 closed).
 | F.020402-14 | Power-on: the PLL reset `pllrstn` is held high > 1 µs; the PLL locks (≤ 1500 PLL REFCLK cycles); the system then waits ~138 µs and releases `chiprstn`; then 512 cycles (21.3 µs) until `rstn_pre` (IP reset). Fig. 3-5 says the IP reset counter waits 256 cycles | [V] both | TRM-RKNanoD-1.0 fig. 3-7 / ch3.8 vs fig. 3-5 |
 | F.020402-15 | **Measured lock: 82 µs** (device print `LOCK 0082US`) = 328 Fref cycles at Fref 4 MHz (REFDIV 6) | [M] | REC:M4D |
 | F.020402-16 | An earlier note gave "≈ 14 µs at 24 MHz" for the same 328 cycles (the right count at the wrong reference: 328 cycles at Fref 24 MHz is the estimate for REFDIV 1, not a measurement) and "≈ 73 µs at refdiv 1" as the TRM worst case (the datasheet gives 62.5 µs); corrected in R1.05.01 | [D] | NOTES:hardware (correction) · DS-RKNanoD-1.8 table 3-5 |
-| F.020402-17 | Stock 200 MHz: REFDIV 6, FBDIV 100, POSTDIV1 1, POSTDIV2 2, DSMPD 1 → Fref 4 MHz, VCO **400 MHz** (the floor), 200 MHz out | [V] | stock-V1.7.8 |
+| F.020402-17 | Stock 200 MHz: REFDIV 6, FBDIV 100, POSTDIV1 1, POSTDIV2 2, DSMPD 1 → Fref 4 MHz, VCO **400 MHz** (the floor), 200 MHz out; written as APLL_CON0 = 0xFFFF_1064, APLL_CON1 = 0x11FF_1086 | [V] | stock-V1.7.8 |
 | F.020402-18 | MUNIX uses the same factors (`first.c`, `system.c`: refdiv 6, fbdiv 100, postdiv 1 × 2) | [V] | munix@8e4d7b4 (code) |
 | F.020402-19 | At image entry core A runs at 48 MHz from the PLL | [M] | REC:T0 |
 | F.020402-20 | APLL_CON1 bit 15 `rstmode` (TRM: PLL reset select, 0 internal, 1 software reset; on the sibling Linux PLL a power-down source select): stock and MUNIX set it before PD and never clear it; its effect is unknown | [V] [U] effect | — |

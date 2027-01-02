@@ -16,7 +16,7 @@ measured: T.03.130-D); a USB audio class on the RKNanoD itself is an open decisi
 ## 2. Facts
 | F-id | statement | mark | source key |
 |---|---|---|---|
-| F.030301-1 | U5 is marked `ALC5686` (lot lines not published), QFN-48, with its own 24.000 MHz crystal Y3 beside it | [M photo] | `BOARD:recon` · `NOTES:hardware` |
+| F.030301-1 | U5 is marked `ALC5686 / KCEQ8G1 / GL03`, QFN-48, with its own 24.000 MHz crystal Y3 beside it | [M photo] | `BOARD:recon` · `NOTES:hardware` |
 | F.030301-2 | Package per datasheet: QFN48 6.5 × 5 mm, pitch 0.4 mm, 14 + 10 + 14 + 10 leads (the board notes say 6 × 6 mm: a correction for their owner, listed in A3.03.07) | [V prelim DS:ALC5686-R0.10 § 3 (p. 5), Fig. 5 (p. 10), Fig. 8 (p. 21); M lead count on a board photo agrees] | `DS:ALC5686-R0.10` · `BOARD:recon` |
 | F.030301-3 | The Realtek ALC5686-CG/-CGT datasheet Rev 0.10 (25 Feb 2019, "Preliminary version release", 26 PDF pages of which 21 numbered content pages) holds block diagrams, pinout and electrical tables; **no register map, firmware description, start-up time or suspend current** | [V prelim DS:ALC5686-R0.10 revision history (p. ii), contents] | `DS:ALC5686-R0.10` |
 | F.030301-4 | It enumerates as `0bda:4a35`, high speed, bcdDevice 0.02, Manufacturer "Realtek", Product "AP30", a serial string; interfaces: audio (interface 2 has a descriptor quirk "no altsetting 3/6"), HID (interface 3, HID 1.11), two microphone terminals, one headphone terminal | [M device enumeration 2026-11-18 (kernel log, lsusb)] | `NOTES:hardware` · `NOTES:research` |

@@ -10,7 +10,7 @@ every mode, and is unpowered without one; only removing VBUS resets it. GPIO0_12
 source select). Start-up time and supply current are not in the data sheet. The 4.5 s of silence when USB power arrives (REC:T24) is not
 explained by this chip on present evidence.
 **Status:** the pin facts SETTLED (forced by F.030302-1, F.030302-2); pin 44's net WORKING (VBUS) until T.03.039-C; GPIO1_0 in the mode
-waits on an open decision (the DAC-mode exception).
+waits on an open decision (the DAC-mode exception, open).
 
 
 ## 2. Facts
@@ -50,7 +50,7 @@ reaction time.
 | R.030302-1 | Software that selects the Realtek source (GPIO0_12 = 1) must do it only with VBUS present and the output silenced (amplifier off, or muted) | F.030302-11 | 0 · 0 · ordering only · 0 | a DC step at the switch; silence | WORKING |
 | R.030302-2 | No software on the RKNanoD may wait on the ALC5686 or try to restart it: a hung chip recovers only by VBUS removal, so the mode must always be leavable from the RKNanoD side (how the exit is offered: C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back) | D1 | 0 · 0 · 0 · 0 | a player stuck in a mode it cannot end | WORKING |
 | R.030302-3 | The wired output is silent for ≈ 4.5 s after USB power arrives, whatever the source: audio played in that window is lost until T.03.020-B explains it (what the player does about it: C9.01.07 The 4.5 s silence after USB power arrives) | F.030302-8 | ≈ 40 B RAM [E] · ≈ 0.5 KB code [E] · one VBUS read per loop · 0 | 4.5 s of silence mid-song that looks like a fault | WORKING |
-| R.030302-4 | GPIO1_0 keeps stock's level (0 in DAC mode, 1 with VBUS otherwise) until its role is measured (T.03.250-B); changing it needs the board file's never-touch exception (an open decision) | F.030302-13 | 0 · 0 · 0 · 0 | unknown effect on charging | an open decision |
+| R.030302-4 | GPIO1_0 keeps stock's level (0 in DAC mode, 1 with VBUS otherwise) until its role is measured (T.03.250-B); changing it needs the board file's never-touch exception (open decision) | F.030302-13 | 0 · 0 · 0 · 0 | unknown effect on charging | an open decision |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -71,7 +71,7 @@ None on our side: its flash and state are unreachable from the RKNanoD.
 |---|---|---|---|---|
 | Pin 44 on VBUS or on the battery rail | T.03.039-C | VBUS | the battery rail (then it drains the cell without VBUS: check for a switch) | F.030302-3, energy |
 | Cause of the 4.5 s silence | T.03.020-B | a line held ≈ 4.5 s by the ALC5686 or its supply | a supply dip and ramp (b) | R.030302-3 |
-| GPIO1_0's role | T.03.250-B | cell ≈ 3.7 V, charger on, GPIO1_0 1 then 0 for 30 s each with a USB meter: a clean current change → a charge line | no change → not a charge line | R.030302-4 (needs the DAC-mode exception, an open decision) |
+| GPIO1_0's role | T.03.250-B | cell ≈ 3.7 V, charger on, GPIO1_0 1 then 0 for 30 s each with a USB meter: a clean current change → a charge line | no change → not a charge line | R.030302-4 (needs the DAC-mode exception, open decision) |
 | Start-up time from VBUS to enumeration; supply current while playing | T.03.131-D (timestamps of the enumeration) and T.03.039-C (current once pin 44 is known) | enumeration within ~2 s of the switch; current unknown | — | F.030302-5, F.030302-6 |
 
 ## 9. Cross-links

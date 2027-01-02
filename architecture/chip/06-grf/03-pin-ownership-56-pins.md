@@ -10,7 +10,7 @@ recovery, A audio / ear, S storage, D display, X feeds an external chip that may
 "input + built-in pull" the safe state of every control line, so any reset that leaves pins as inputs is **silent and power-safe**; a hang
 that leaves pins *driven* keeps whatever was last driven, which is the case the kernel designs for. Boot sets pins in the class order
 P → A (mute first) → S → D → X → I. Pin roles are **[M]/[V]** except where marked **[U]**; the safe states are **WORKING**; the mute line is
-**OPEN C-2**; DAC-mode use of two never-touch pins is open (the DAC-mode exception).
+**OPEN C-2**; DAC-mode use of two never-touch pins is **an open decision** (the DAC-mode exception, open).
 
 
 
@@ -51,7 +51,7 @@ external chip that may be unpowered, **I** input only.
 | GPIO0_15 | 01 lcd_csn | panel chip select | display | 01 | D |
 | GPIO0_16-0_23 | 01 lcd_d0-d7 | panel data bus | display | 01 | D |
 | GPIO0_24, 0_25 | 01 lcd_wrn, lcd_rs | panel write strobe, register select | display | 01 | D |
-| GPIO1_0 | 01 i2s1a_clk; GPIO out 1 in the stock charge start, 0 in DAC mode | I2S1 master-clock pin / charge control [U]; the CS43198 plays on with it high [M T24] | audio (never touched as GPIO by MUNIX; the DAC-mode exception is open) | 01 (stock boot state) | A |
+| GPIO1_0 | 01 i2s1a_clk; GPIO out 1 in the stock charge start, 0 in DAC mode | I2S1 master-clock pin / charge control [U]; the CS43198 plays on with it high [M T24] | audio (board.toml: never touched as GPIO by MUNIX; the DAC-mode exception is open) | 01 (stock boot state) | A |
 | GPIO1_1-1_3 | 01 i2s1a_lrck, sclk, sdo | I2S to the CS43198 | audio | 01 | A |
 | GPIO1_4 | GPIO out 0 (1 while playing / DAC mode) | amplifier enable, low = silent [M M7b R1]; **the measured silencer (C-2)** | audio | **out 0** | **A** |
 | GPIO1_5-1_10 | 01 sdmmc cmd, clk, d0-d3 | microSD | card driver | 01 | **S** |

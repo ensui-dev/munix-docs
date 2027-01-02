@@ -4,7 +4,7 @@
 
 ## 1. Summary
 **Question:** what is the amplifier between the DAC and the jacks, what does it drive, and how loud can it get?
-**Answer:** U6, marked `6863D`, a 10-lead DFN: Richtek RT6863, **a dual audio operational amplifier with bipolar inputs and an
+**Answer:** U6, marked `6863D / 2616C`, a 10-lead DFN: Richtek RT6863, **a dual audio operational amplifier with bipolar inputs and an
 enable pin**, not a headphone driver with pop suppression (from a second-source relative's sheet; Richtek's own sheet was not obtained). It
 has no gain pin (external resistors set the gain), no stated turn-on time, shutdown current or pop suppression. Both jacks (3.5 mm SE and
 4.4 mm balanced) play at once, in parallel. Vendor output figures: **SE 61 + 61 mW at 32 Ω (headphones of 8-100 Ω supported), balanced 137 + 137 mW at
@@ -17,7 +17,7 @@ amplifier's own limit is the only level bound that doesn't depend on software.
 ## 2. Facts
 | F-id | statement | mark | source key |
 |---|---|---|---|
-| F.030201-1 | U6 marked `6863D` (lot line not published), 10 leads (5 per side, two opposite sides), side B, 2-3 mm clear of the small jack J3, fully exposed; no inductor nearby (a linear stage) | [M board photo] | `BOARD:recon` |
+| F.030201-1 | U6 marked `6863D / 2616C`, 10 leads (5 per side, two opposite sides), side B, 2-3 mm clear of the small jack J3, fully exposed; no inductor nearby (a linear stage) | [M board photo] | `BOARD:recon` |
 | F.030201-2 | RT6863 = dual audio op amp with bipolar inputs; "6863D" = the 10-pin DFN version | [S (the maker's product listing)] | `NOTES:hardware` |
 | F.030201-3 | From the Semiteh SRT6863 sheet (pp. 1-3, a relative): supply ±2.5 to ±17 V; 4.2 mA per amplifier = 8.4 mA per chip without load; enable on at ≥ 1.6 V, off at ≤ 0.6 V; no turn-on time, no shutdown current, no pop suppression, no gain pin given | [S rel] | `DS:SRT6863(rel)` |
 | F.030201-4 | The maker's own data sheet was not obtained (a document site shows part of it; the maker's address gave 404; no distributor or mirror copy) | [U] | `NOTES:research` |

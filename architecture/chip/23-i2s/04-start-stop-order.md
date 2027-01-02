@@ -11,7 +11,7 @@ cleared FIFO. The DAC needs LRCK until it reports its power-down done, which too
 I2S clock at twice the rate, the 176.4 kHz divider error of munix@8e4d7b4, fixed in munix@f475d31; corrected 86.9 ms). A core-only reset (SYSRESETREQ) may
 leave I2S and DMAC1 running into the next image, so every image's first instructions silence and stop them. **GPIO1_0 need not carry
 MCLK**: the DAC clocks from its own crystal [M], the pin has a board role, and driving it costs 1.2-4 mW. Status: TRM flow SETTLED;
-orders WORKING; reset behaviour of I2S/DMAC1 under SYSRESETREQ and CRU state after a watchdog reset unknown; mute line C-2; GPIO1_0's role is open (T.10.005-W).
+orders WORKING; reset behaviour of I2S/DMAC1 under SYSRESETREQ and CRU state after a watchdog reset unknown; mute line C-2; GPIO1_0's role is open (T.10.005-W; the DAC-mode exception).
 
 
 ## 2. Facts

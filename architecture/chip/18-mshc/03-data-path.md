@@ -54,7 +54,7 @@ figures depend on the card clock only, not on the core clock.
   ideal). From the model: **one sector ≈ 0.32 ms, eight ≈ 0.50 ms** [D, extrapolated]: the record never measured 1-sector reads, and its
   internal 8/32-sector cells are quantised by the 200 µs sleeps of the measuring loop, so `a` is approximate (± 0.2 ms). A read of eight
   sectors can never cost less than a read of one.
-- microSD (one card): a ≈ 0.82 ms, b ≈ 22.2 µs/sector (23.1 MB/s; ~0.5 µs gap per block: 22.2 − 21.7).
+- microSD (a 512 GB exFAT card): a ≈ 0.82 ms, b ≈ 22.2 µs/sector (23.1 MB/s; ~0.5 µs gap per block: 22.2 − 21.7).
 - Consequence: per-command cost, not bandwidth, decides small reads → reading ≥ 64 KiB per command where buffers allow gives +55 % on
   the card, +14 % internal [M REC:T11]. The read-size policy is C6.01.06 Read cost and large reads.
 

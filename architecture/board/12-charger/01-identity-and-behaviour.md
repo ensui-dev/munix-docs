@@ -17,7 +17,7 @@ voltage rises, and a full charge takes 1.75-2.5 h, not "about 1 h".
 ## 2. Facts
 | F-id | statement | mark | source key |
 |---|---|---|---|
-| F.031201-1 | U11 marking read as `705628` / `70562B` / `70562A` (last glyph unsure) (second line not published); 8 gull-wing leads, 4 + 4 (MSOP-8 / SOP-8 / TSOT-23-8 class), pin-1 dot; top-left corner of side A, right behind the battery pads J6 | [M photo] | `BOARD:recon` |
+| F.031201-1 | U11 marking read as `705628` / `70562B` / `70562A` (last glyph unsure) over `B1KUR` (first and last glyphs cut by glare on later photos); 8 gull-wing leads, 4 + 4 (MSOP-8 / SOP-8 / TSOT-23-8 class), pin-1 dot; top-left corner of side A, right behind the battery pads J6 | [M photo] | `BOARD:recon` |
 | F.031201-2 | Candidate **SC70562B** (the 4.35 V version): for = the number, B = 4.35 V (what the cell needs, A3.13.01), an NTC input (the board has an NTC pad), the STAT behaviour (A3.12.02); against = the sheet lists only DFN2×2-8 (2 × 2 × 0.75 mm) for all four versions A/B/C/D and no leaded package, and no marking table was found | [V DS:SC70562x § 2 p. 1, § 4 p. 2 for the candidate; U identity] | `DS:SC70562x` · `BOARD:recon` |
 | F.031201-3 | If SC70562B: I_CC = 1000 / R_ISET (R_ISET 1.25-20 kΩ → 800-50 mA; 1 A with 1 kΩ "if the PCB thermal performance is good enough"; ± 9 % at 800 mA: 728-872 mA); trickle at I_CC / 10 while V_BAT is below the TC→CC threshold (2.8 / 2.9 / 3.0 V min / typ / max rising, 130 mV hysteresis; § 9.3.1 says "lower than 2.8 V"); termination at I_CC / 10 (0.085-0.115) after a 1 s deglitch; auto-restart 120 mV below the float after a 0.5 s deglitch; input-voltage loop (VINDPM) holds 4.45 V, drawing less from a weak port; thermal regulation at 120 °C die, shutdown at 150 °C (back at 130 °C); NTC window 45 % (hot) to 80 % (cold) of VIN, disabled below 5 %; EN internal 600 kΩ pull-up (charging runs without the SoC), EN low ≤ 0.4 V / high ≥ 1.3 V; battery drain 250 nA typ / 350 nA max without input; no charge timer in the sheet | [V DS:SC70562x § 6 p. 3, § 7.5 pp. 5-6, § 9.1 p. 7, § 9.3 p. 8, § 9.7-9.8 p. 9 for the candidate; U identity] | `DS:SC70562x` |
 | F.031201-4 | If SC70562B: float 4.35 V, 4.306-4.393 V (± 1 %; § 9.1 says ± 0.8 %); the charge ends at 1/10 of the set current | [V DS:SC70562x § 7.5 p. 5, § 9.1 p. 7, § 9.3.3-9.3.5 p. 7-8 for the candidate] | `DS:SC70562x` |
@@ -55,7 +55,7 @@ for a 3.8 V cell).
 **3.3 The USB current limit cannot be kept.** (a) The charge current is set by a resistor and the charger's own loops (F.031201-3);
 (b) software has no line that sets or stops it (GPIO1_0 unknown and never touched; EN pulled up, F.031201-5); (c) the charger runs
 before software starts (F.031201-10). Then the draw before SET_CONFIGURATION exceeds 100 mA whenever the cell is below termination,
-whatever software does [D]. Breaks if GPIO1_0 is a charge-enable or current-select line (T.03.250-B).
+whatever software does [D]. Breaks if GPIO1_0 is a charge-enable or current-select line (T.03.250-B, which needs the DAC-mode exception).
 **3.4 Software levers, all indirect.** Heat: the player's own ~0.5 W in the same case raises the charger's ambient; lowering it raises
 I_max (§ 3.1). Weak port: with load sharing, I_charge ≈ I_port,max − I_system [D]. Hence a minimal charge path: lowest clock, screen off
 after its timeout, core B off (the charge screen's home: D3.00.03).

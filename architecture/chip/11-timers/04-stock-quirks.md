@@ -17,7 +17,7 @@ in V1.7.8 (only ch0 is ever started). Status: **SETTLED** [V stock].
 | F.021104-3 | The stock key set-up registers its tick handler on IRQ 19, clear pending, enable, starts ch0 with a 200 µs period | [V] | stock-V1.7.8 |
 | F.021104-4 | The stock tick handler clears the interrupt and calls the stock wheel poll — the wheel is polled every 200 µs = 5 kHz (24 MHz × 200 µs = 4800 counts); it only clears INTSTATUS and never re-enables, yet the wheel works: mode 0 reloads | [V] [D] [M] | stock-V1.7.8 · wheel works under stock |
 | F.021104-5 | Stock's system tick is SysTick 10 ms (the stock SysTick period routine), re-applied after every clock change by the stock clock policy | [V] | stock-V1.7.8 |
-| F.021104-6 | Stock boot state: the stock clock and interrupt set-up gates both counter clocks and holds both channels in reset until the stock timer start | [V] | stock-V1.7.8 (boot-time gate table) |
+| F.021104-6 | Stock boot state: the stock clock and interrupt set-up gates both counter clocks (CLKGATE0 = 0x7FFF1FA4) and holds both in reset (SOFTRST1 = 0xFFFFFE32) until the stock timer start | [V] | stock-V1.7.8 (boot-time gate table) |
 
 
 

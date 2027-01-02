@@ -113,7 +113,7 @@ in suspend is described in C9.01.04 USB suspend: keep the session, stop servicin
 |---|---|---|---|---|
 | Q.022006-1 | T.A2.637-W: pull the cable during a transfer, log GRF bit 1, `GOTGINT.SesEndDet` and GPIO2_3 with timestamps (the mass-storage test's PULL row) | SesEndDet within ~1 ms of VBUS falling; GRF bit 1 low within µs-ms | SesEndDet absent (loss only by polling); GRF low only after seconds (decay held by load sharing) | D2, O.022006-2, E.022006-4 |
 | Q.022006-2 | T.A2.638-W: read `GOTGCTL.BSesVld` and GRF bit 1 every 1 ms across plug/unplug in a mass-storage test image | identical edges | they differ: decide which is the VBUS truth | R.022006-1, D5 |
-| Q.022006-3 | T.10.005-W: GPIO1_0's role with a current meter | no effect on charge current | a charge-enable / current-select line | E.022006-7; C9.01.03 The USB current contract: the kernel cannot keep it; what to declare (bMaxPower) |
+| Q.022006-3 | T.10.005-W: GPIO1_0's role with a current meter (needs the DAC-mode exception) | no effect on charge current | a charge-enable / current-select line | E.022006-7; C9.01.03 The USB current contract: the kernel cannot keep it; what to declare (bMaxPower) |
 | Q.022006-4 | T.11.044-B: a phone or tablet as host while charging (one iOS device, one Android phone) | session stays up | connect/disconnect loop (the phone cuts VBUS): VBUS edges counted by R.022006-2 | E.022006-2, C9.01.03 The USB current contract: the kernel cannot keep it; what to declare (bMaxPower) |
 
 ## 9. Cross-links

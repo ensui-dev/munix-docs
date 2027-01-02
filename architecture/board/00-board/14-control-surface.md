@@ -10,7 +10,7 @@ electrical "never" list. This is the electrical input for the board driver and t
 document named. The register-level danger of the same fields is the SoC's (A2.00.10, A2.06.07). On the Bluetooth path neither
 GPIO1_4 nor GPIO2_1 is a mute: silence there is the DAC level and the module's gates.
 **Status:** WORKING; the mute lever's scope OPEN C-2; the PLAYON write fence WORKING C-8; GPIO2_14 OPEN C-19; the USB DAC mode pin
-exception (an open decision).
+exception (open decision).
 
 
 ## 2. Facts

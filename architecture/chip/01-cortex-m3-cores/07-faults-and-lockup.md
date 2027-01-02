@@ -133,6 +133,7 @@ C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without 
 | E.020107-19 | an access crossing 0x3FFF/0x4000, core B's null, remap 1, DMA to address 0, a jump through a null pointer | not covered by REC:T31/REC:T32 | see C2.07.05 Null and low addresses on both cores | — |
 | E.020107-20 | core A tries to "repair" a locked core B by rewriting its memory | works architecturally, advised against | reset core B instead | — |
 | E.020107-21 | an access to a dead block (PD_HIGH off, a gated clock) | no fault: zeros or the old value, stores lost (REC:T35, REC:T22); with PD_HIGH on and `hclk_cal_core` gated a possible stall until the watchdog, open (REC:M3 run 2; not tested by T35) [U] | a set-up is proven by reading back a known non-zero or changed value, never by the absence of a fault; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) | — |
+| E.020107-22 | The research notes disagreed on whether MUNIX enables the configurable faults; the code writes SHCSR = 0 | — | the code decides: today disabled (F.020107-20); v1: R.020107-1 | — |
 
 
 

@@ -16,7 +16,7 @@ not Bluetooth (REC:T36). Nothing may rely on U7's MUTE as the only silencer.
 ## 2. Facts
 | F-id | statement | mark | source key |
 |---|---|---|---|
-| F.031701-2 | U7 is marked `A80Q` on the first line (the second line is not published); 16 leads, 4 per side, body ≈ 1.8 × 2.5 mm, pin-1 dot towards the transistor Q2 (`K2N`, SOT-23); side B, left of the RT6863, by the gold 3.5 mm jack and beside the electret capsule MK1. Candidate (package fits; marking unconfirmed, low-medium confidence): a WSP6580Q stereo SPDT audio switch; by position a mic-path part (switch or pre-amplifier) is as plausible as a jack switch | [M photo sets, several batches; U marking] | `BOARD:recon` · `COMM:distributor` |
+| F.031701-2 | U7 is marked `A80Q` on the first line and `QAMc` on the second (read as `GAMc` / `9AMc` in one photo set); 16 leads, 4 per side, body ≈ 1.8 × 2.5 mm, pin-1 dot towards the transistor Q2 (`K2N`, SOT-23); side B, left of the RT6863, by the gold 3.5 mm jack and beside the electret capsule MK1. Candidate (package fits; marking unconfirmed, low-medium confidence): a WSP6580Q stereo SPDT audio switch; by position a mic-path part (switch or pre-amplifier) is as plausible as a jack switch | [M photo sets, several batches; U marking] | `BOARD:recon` · `COMM:distributor` |
 | F.030015-4 (= F.030202-9) | Candidate: a WSP6580Q-class stereo SPDT audio switch with pop suppression, QFN1826-16L, supply 3.0-4.5 V. Its relative WSP6582C: select on 60 µs, break-before-make 50 µs, off 60 ns, MUTE active high with an internal pull-up, **mute-to-on 160 ms** with a 0.1 µF timing capacitor, on-to-mute 50 ns | [S distributor text for the candidate; S rel WSP6582C Rev 1.4] | `COMM:distributor` · `DS:WSP6582C-1.4(rel)` |
 | F.A31702-1 | Two leads on U7's board-edge side stub into vias at the body edge; the USB audio chip's HPO_L / HPO_R traces (its pins 14 / 15) run ~7 mm on side A to vias within ±1 mm of the same place (far end unproven) | [M photo; U continuity] | `BOARD:recon` |
 | F.A31702-2 | GPIO0_12 (the net `SRC_SEL`, single-ended) going 0 → 1 during playback silences the DAC's output while the DAC keeps answering on I2C; stock sets it 1 in USB DAC mode (ALC5686 side) | [M REC:M7b 2026-11-30 R1; V stock V1.7.8] | `REC:M7b` · `NOTES:spec-audio` · `STOCK:V1.7.8` |
@@ -72,7 +72,7 @@ part's timing is measured (R.A31702-3).
 ## 8. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
-| What is U7 (marking under magnification; pin count and which pins reach VBUS, GPIO0_12, GPIO2_1, HPO, the RT6863)? | T.03.032-C (= T.01.612-C) | a SPDT audio switch: two stereo inputs (HPO, DAC), select on GPIO0_12, outputs to the RT6863 | a mic-path part, or GPIO0_12 elsewhere | F.031701-2, C-2 |
+| What is U7 (second marking line under magnification; pin count and which pins reach VBUS, GPIO0_12, GPIO2_1, HPO, the RT6863)? | T.03.032-C (= T.01.612-C) | a SPDT audio switch: two stereo inputs (HPO, DAC), select on GPIO0_12, outputs to the RT6863 | a mic-path part, or GPIO0_12 elsewhere | F.031701-2, C-2 |
 | Is GPIO2_1 U7's MUTE, and where does the Bluetooth module listen? | T.03.032-C (= T.01.612-C) | GPIO2_1 reaches a mute after the amplifier, or the module taps ahead of U7 | GPIO2_1 = U7 MUTE and the tap behind the amplifier | C-2, R.A31702-1 |
 | How long is the real unmute ramp? | T.03.032-C, then a scope shot of the jack at GPIO2_1 1 → 0 | 0.1-0.2 s | instant (no timed mute) | R.A31702-3 |
 

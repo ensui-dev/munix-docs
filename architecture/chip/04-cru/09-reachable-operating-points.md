@@ -298,7 +298,7 @@ within 2 % on T-144 (−2.3 %; 1.5 MBd from the crystal is exact).
   — itemised switch costs and the handler's invariants I1-I11; F1.00.21 A clock need to an operating point
   — the journey from a stated need to a divider write.
 - Decisions: R1.01.03 (C-3, core clock; closed: design around T-144 until device tests, 200 MHz the way back);
-  R1.02.01 (the core-clock decisions with their consequences); R1.04.16 ADR-16 clock table T-144.
+  the core-clock decisions with their consequences; R1.04.16 ADR-16 clock table T-144.
 
 ## 10. Sources
 ### Public sources

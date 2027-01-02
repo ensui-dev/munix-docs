@@ -158,7 +158,7 @@ C2.01.05 Core A's vector table; generated direct vectors (C-11) → C3.01.07 Dir
 | E.020105-15 | two lines at the same group priority pending together | lower exception number first | no assumption beyond that | — |
 | E.020105-16 | a buffered APB store outstanding when an interrupt asserts | interrupt processing acts as a memory barrier [V DDI 0337H § 3.5], so the store completes before or during stacking; how much it delays stacking is [U] | bound B_inst with the measured answer | T.02.076-W |
 | E.020105-17 | PLL relock window: core on 24 MHz | the 24 MHz row of 3.3: ≤ ~1 µs | budgets cover it | — |
-| E.020105-18 | Where the live vector table lives | — | C-31 option (a): live vectors at 0x03004000 (C2.01.05 Core A's vector table) | T.02.064-W (placement cost) |
+| E.020105-18 | Where today's vector table lives: two readings disagreed (a const `rk_code_vectors` in .text in SYSRAM1, or the table at 0x03004000 in .data in SYSRAM0); munix@8e4d7b4:soc/rknanod/first/first.c sets VTOR = 0x03004000 (`MAIN_DATA`, line 101) on one path and the const `rk_code_vectors` (line 127; defined in `soc/rknanod/src/vectors.c:75`) on the other | — | C-31 option (a): live vectors at 0x03004000; settle in C2.01.05 Core A's vector table / R4.02.01 Findings register: overview and index | T.02.064-W (placement cost) |
 
 
 

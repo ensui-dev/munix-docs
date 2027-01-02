@@ -15,7 +15,7 @@ module hears. It carries no firmware: its whole state is registers, lost when GP
 ## 2. Facts
 | F-id | statement | mark | source key |
 |---|---|---|---|
-| F.030101-1 | U4 is marked `TWN / CIRRUS / CS43198` (lot line not published), QFN-40 5 × 5 mm, 0.4 mm pitch, 3.5 mm exposed pad (ground, GNDA for split grounds); pin 1 top-left | [V DS1156F2 § 10 p. 134 (package), § 8.4 p. 121 (thermal pad); M board photo (marking)] | `DS:CS43198` · `BOARD:recon` |
+| F.030101-1 | U4 is marked `TWN / CIRRUS / CS43198 / XE2614`, QFN-40 5 × 5 mm, 0.4 mm pitch, 3.5 mm exposed pad (ground, GNDA for split grounds); pin 1 top-left | [V DS1156F2 § 10 p. 134 (package), § 8.4 p. 121 (thermal pad); M board photo (marking)] | `DS:CS43198` · `BOARD:recon` |
 | F.030101-2 | On the device the chip answers with ID 43 19 80, revision A1, sub-revision 06, at 7-bit address 0x33 (8-bit 0x66) on I2C1 route C | [M REC:M7a 2026-11-30 runs R2/R3; REC:M7b 2026-11-30 (rev A1)] | `REC:M7a` · `REC:M7b` · `NOTES:spec-audio` |
 | F.030101-3 | Address 0x33 means the ADR pin is tied to VL through 0 Ω, giving the last two address bits 11; the address is latched at power-on reset or at RESET release and the chip ignores I2C until t_PUD later | [V DS1156F2 § 4.12, Table 4-12 p. 51-52] | `DS:CS43198` |
 | F.030101-4 | Datasheet revision used throughout: DS1156F2 (Dec 2022); revisions F1 → F2 changed one mask reset value and the temperature data only | [V DS1156F2 title page (revision); S for the F1 → F2 change list (the revision table is not in the text copy)] | `DS:CS43198` · `NOTES:research` |

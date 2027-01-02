@@ -12,7 +12,7 @@ the loader's hand-over). The never-touch list is GPIO0_14 and GPIO1_0 outside US
 power pins GPIO2_5 / 2_6 and the charger STAT GPIO2_3. This is the **electrical** view; the register-level ownership (IOMUX /
 PULL / DR / DDR fields, danger class) lives in A2.06.03.
 **Status:** WORKING; GPIO2_1's place OPEN C-2; GPIO2_14's level OPEN C-19; what a watchdog reset keeps OPEN C-21; the USB DAC
-mode exception (an open decision).
+mode exception (open decision).
 
 
 ## 2. Facts

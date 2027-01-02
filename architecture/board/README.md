@@ -2,7 +2,7 @@
 
 The AP30's circuit board part by part: what each chip is, how it is wired, what its maker's documents and our measurements say, and
 what software has to do because of it. The pages are working drafts. Most of the wiring was read from photos and from the firmware,
-not measured with a meter; such a fact is marked as derived or unknown. Lot and date codes printed on the chips are left out.
+not measured with a meter; such a fact is marked as derived or unknown. The Bluetooth chip's serial number is left out.
 
 ## The whole board
 

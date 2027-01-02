@@ -5,8 +5,8 @@
 ## 1. Summary
 **Question.** What does a card that lives in another player (typically an Android-based DAP) look like, and what does its hardware force on
 any firmware that touches it?
-**Answer.** Such a card arrives with its own exFAT layout (allocation units chosen by the other device or a computer,
-often large), other players' folders and databases, computer litter, and sometimes the "not cleanly removed" mark. File systems carry no
+**Answer.** Such a card arrives with its own exFAT layout (allocation units chosen by the other device or a computer; the measured card had
+256 KiB clusters), other players' folders and databases, computer litter, and sometimes the "not cleanly removed" mark. File systems carry no
 owner per sector: a torn write of a shared directory, FAT or bitmap sector can damage another file's entries, and on a TLC / QLC card a cut
 during any write can disturb neighbouring data. So a card can go back unharmed only if writes stay inside the firmware's own folder and files,
 nothing foreign is repaired or rewritten, and card writes are rare, large and off while music plays from that card unless allowed. The
@@ -17,7 +17,7 @@ rule itself is the decided one for cards from other players (decided 2026-12-28)
 | F-id | statement | mark | source key |
 |---|---|---|---|
 | F.030603-1 | The rule in force for cards from other players: a card from another DAP (for example an Android-based one) must work as it is and go back unharmed; writes only into the hidden folder | [S decided rule, 2026-12-28] | `NOTES:research` |
-| F.030603-2 | Example: a card used in another player arrived with large exFAT clusters and marked as not cleanly removed | [M REC:T25 2026-12-28 R1] | `REC:T25` |
+| F.030603-2 | Example: the measured SDXC card, exFAT with 256 KiB clusters, carrying its owner's files from another player, arrived marked as not cleanly removed | [M REC:T25 2026-12-28 R1] | `REC:T25` |
 | F.030603-3 | Cards from Android DAPs arrive with their own exFAT layout and, sometimes, VolumeDirty set | [S; M REC:T25 2026-12-28 R1 (one such card)] | `NOTES:research` · `REC:T25` |
 | F.030603-4 | exFAT order when creating: VolumeDirty on, FAT, bitmap, entry, VolumeDirty back; when deleting: VolumeDirty on, entry, FAT, bitmap, back. MUNIX's writer keeps the data order but never sets VolumeDirty (it never writes the boot sector) | [V Microsoft exFAT specification § 8.1; V munix@8e4d7b4:services/storage/fsw.c ("never the boot sector")] | `NOTES:research` · `CODE:munix@8e4d7b4` |
 | F.030603-5 | Accepted consequence: a cut can leave clusters marked used in the bitmap with no entry: a bounded leak, never a cross-link | [D from F.030603-4] | `NOTES:research` |
@@ -43,7 +43,7 @@ is telling a computer to check the card, but the worst result of ordered writes 
 it is the smaller risk for someone else's card [D].
 
 **3.3 Large clusters shrink the exposure.** With 256 KiB clusters one cluster is 512 sectors, a whole 8 MiB index is 32 clusters, and the bitmap
-holds one bit per cluster: one 512-byte sector per GiB of card (≈ 1,900 sectors for a 2 TB card) [D]. So the index touches only a handful of bitmap sectors and few FAT
+holds one bit per cluster: one 512-byte sector per GiB of card (≈ 466 sectors for the measured 512 GB card with about 1.9 M clusters, ≈ 1,900 for a 2 TB card) [D]. So the index touches only a handful of bitmap sectors and few FAT
 entries (exFAT contiguous files need no FAT chain when NoFatChain is set) [D, Microsoft exFAT specification].
 
 **3.4 A marked volume.** A volume marked "not cleanly removed" may show used clusters as free. Writing into space that only looks free can hit
@@ -84,7 +84,7 @@ write safe without repairing anything; the mark stays so a computer still offers
 ## 8. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
-| A card from another player comes back unharmed | T.03.218-W | hash list of every file and directory outside the hidden folder identical before and after a period of use (library build, favourites, playback) | any difference outside the hidden folder | R.030603-1/2 |
+| The measured card comes back unharmed | T.03.218-W | hash list of every file and directory outside the hidden folder identical before and after a week of use (library build, favourites, playback) | any difference outside the hidden folder | R.030603-1/2 |
 
 ## 9. Cross-links
 - [A3.06.01 microSD cards: variety and limits](01-variety-and-limits.md) — what any card may do.

@@ -38,7 +38,7 @@ mode is ~6.6 dB (or 5.3 dB) quieter at full scale [D]. Assumptions: equal gain t
 **D2. Why the wheel cannot act.** To change the level the RKNanoD would need to reach the ALC5686 (I2C master-only, no known UART:
 F.030303-8) or the host (the RKNanoD is off the bus while GPIO0_14 = 0: A3.03.05) [D]. The only lever left is the analog path after the
 ALC5686, and the amplifier's gain has no pin ([A3.02.01 RT6863: identity, outputs and the level it can deliver](../02-rt6863-amplifier/01-identity-and-outputs.md)).
-So no wheel volume without a USB audio class on the RKNanoD itself [D]. Condition: the inferred board (no I2C or GPIO wiring from U5 to the SoC; T.03.139-C).
+So no wheel volume without a USB audio class on the RKNanoD itself (the alternative) [D]. Condition: the inferred board (no I2C or GPIO wiring from U5 to the SoC; T.03.139-C).
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
