@@ -122,7 +122,7 @@ one GPIO write before power falls, far shorter than any long press.
 - [A3.04.09 Bluetooth module: energy by state](09-energy.md) — what the module costs when powered.
 - C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off — the kernel's power sequence for the module.
 - C9.05.05 UART1 carries only protocol frames while the module is powered; no UART1 console in production — UART1 belongs to the Bluetooth link alone.
-- B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — where the pins are made safe at every start.
+- [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — where the pins are made safe at every start.
 
 ## 10. Sources
 

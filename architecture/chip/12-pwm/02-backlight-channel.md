@@ -90,14 +90,14 @@ GRF mux word) = 4 APB loads ≈ 8 pclk; once per second that is ~3·10⁻⁵ % o
 | --- | --- | --- | --- |
 | E.021202-1 | GPIO2_A4 muxed to pwm0 while the channel is disabled | the pad shows inactive_pol (low = off): mux only after enable | — |
 | E.021202-2 | pclk changed while the backlight runs | R.021202-3 | T.09.014-W |
-| E.021202-3 | SYSRESETREQ with the backlight on | the PWM keeps running into the next image [U, A2.12.01 E.021201-9]; a planned reboot darkens the pad first | T.02.010-W |
+| E.021202-3 | SYSRESETREQ with the backlight on | the PWM keeps running into the loader and the next image [U, A2.12.01 E.021201-9]; a planned reboot darkens the pad first | T.02.010-W |
 | E.021202-4 | Watchdog reset | the PWM resets with the IP logic [D RK-TRM-1.0 fig. 3-5]; the pad reverts to its GPIO default pull-down → off [V F.021202-2]; dark until the next image lights it | T.02.010-W |
 | E.021202-5 | Brightness 0 % / 100 % | GPIO low / high; the PWM channel disabled (clock gating optional, O.021202-2) | — |
 | E.021202-6 | Frequency and duty changed together near the low end | both shadowed; with the safe order no invalid period; a truncated pulse (< the driver's turn-on delay) gives no light, harmless | T.A2.501-W |
 | E.021202-7 | Screen-off while a brightness fade runs | the fade is cancelled, off wins | — |
 | E.021202-8 | Fault during PWM set-up | the pin may be left as PWM with a wrong period; the fault path forces GPIO low | — |
 | E.021202-9 | Wrong pad in the board description | the PWM drives an unrelated signal (A2.12.03): build check R.021202-8 | — |
-| E.021202-10 | Boot | GPIO2_4 low until the first frame is shown (on last, off first; sequence in C8.02.03) | — |
+| E.021202-10 | Boot | GPIO2_4 low until the first frame is shown (on last, off first; sequence in C8.02.03); the loader leaves it low [V loader notes] | — |
 | E.021202-11 | Very low level in the cold | the LED driver's turn-on delay may grow [U]; the 2.5 % floor may go dark; margin or a raised floor below 0 °C | T.09.015-W |
 
 ## 6. Optimisations
@@ -133,7 +133,7 @@ GRF mux word) = 4 APB loads ≈ 8 pclk; once per second that is ~3·10⁻⁵ % o
 ## 9. Cross-links
 - Up: [A2.12.01 PWM block (PWM0 / PWM1)](01-block.md) — block facts, D2 pclk dependence, D3 write order; [A3.08.01 Backlight driver: identity and limits](../../board/08-backlight-driver/01-identity-and-limits.md) and [A3.08.02 Backlight driver: from PWM setting to LED current and light](../../board/08-backlight-driver/02-pwm-to-current.md) — the LED driver's minimum pulse and shut-off; [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) — the GPIO2_A4 mux field; [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../07-gpio/02-rmw-and-ownership.md) — the direction-register read-modify-write in stock's start routine; [A2.04.06 Frequency-change procedure](../04-cru/06-frequency-change-procedure.md) — a divider step that moves pclk must re-time the backlight.
 - Up (physics): [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — flicker perception and risk bands.
-- Down: C8.02.01 Perceptual curve: brightness in perceived lightness, effective on-time with the driver's delay — brightness in perceived lightness; C8.02.02 PWM frequency: ≥ 3.75 kHz, pulse ≥ 6.7 µs, outside the audio band while playing — frequency by brightness band; C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second — on last, off first, the rate limit; C8.02.04 Kernel-owned backlight policy: programs cannot override it; C1.01.11 PWM for the backlight — the driver contract; B5.01.12 PWM block start and stop for the backlight (door operation 12) — PWM block start/stop; [A3.08.03 Backlight: energy](../../board/08-backlight-driver/03-energy.md) — current by level.
+- Down: C8.02.01 Perceptual curve: brightness in perceived lightness, effective on-time with the driver's delay — brightness in perceived lightness; C8.02.02 PWM frequency: ≥ 3.75 kHz, pulse ≥ 6.7 µs, outside the audio band while playing — frequency by brightness band; C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second — on last, off first, the rate limit; C8.02.04 Kernel-owned backlight policy: programs cannot override it; C1.01.11 PWM for the backlight — the driver contract; [B5.01.12 PWM block start and stop for the backlight (door operation 12)](../../startup/07-door-operations/12-pwm-block.md) — PWM block start/stop; [A3.08.03 Backlight: energy](../../board/08-backlight-driver/03-energy.md) — current by level.
 - Sideways: [A2.12.03 Spare PWM channels (PWM0 ch1-3, PWM1): why they stay off](03-spare-channels.md) — the other outputs; C10.05.03 Configuration scrubbing — periodic read-back.
 
 ## 10. Sources

@@ -94,7 +94,7 @@ a visible artefact or retention (F.030703-7) [D].
 - C4.02.10 Screen — the screen as an energy lever.
 - C4.03.02 Screen on — the screen-on budget.
 - C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second — backlight last.
-- B5.01.08 Chip sequences as data: the sequence runner (door operation 8) — the panel wake as a data sequence with "wait N ms".
+- [B5.01.08 Chip sequences as data: the sequence runner (door operation 8)](../../startup/07-door-operations/08-chip-sequences-runner.md) — the panel wake as a data sequence with "wait N ms".
 - [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](04-reset.md) — reset timing.
 - [A3.07.08 JD9853 panel: energy](08-energy.md) — the panel's energy.
 - [A3.08.01 Backlight driver: identity and limits](../08-backlight-driver/01-identity-and-limits.md) — the backlight.

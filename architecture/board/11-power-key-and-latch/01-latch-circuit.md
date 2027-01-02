@@ -21,13 +21,13 @@ is expected to reboot the board on battery, not switch it off (board-level test 
 | F.031101-3 | PLAYON = GPIO2_5 (ball A2), muxed with GPIO2_A5 / I2C2C_SCL / JTG0_TDO; the datasheet notes that "POWERHOLD and PLAYON are defined by software"; used as an input, high = pressed | [V DS:RKNANOD-1.8 Table 2-2 p. 20 and its note 3; M REC:M5 2026-11-29 R1] | `DS:RKNANOD-1.8` · `REC:M5` |
 | F.031101-4 | GPIO2_5's pad pull is "down"; stock's setting is read two ways (disabled by one trace of its pin set-up, enabled by another); MUNIX disables it and reads the key clean, so an external pull-down exists | [V DS:RKNANOD-1.8 Table 2-2 p. 20; S stock reading disputed; V munix@8e4d7b4:boards/ap30/base/board.c board_early_init (GRF_PULL bit 5 = off); M REC:M5 2026-11-29] | `DS:RKNANOD-1.8` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` · `REC:M5` |
 | F.031101-5 | POWERHOLD = GPIO2_6 (ball A1), pad pull-down **42 kΩ typ, 33-68 kΩ** at 3.3 V (the pull-ups are 33 / 41 / 62 kΩ); every GPIO is an input after reset (direction register 0) | [V prelim DS:RKNANOD-1.8 Table 2-2 p. 20, Table 3-3 p. 36; V TRM:RKNANOD-1.0 § 19.3.4 GPIO_SWPORT_DDR p. 322] | `DS:RKNANOD-1.8` · `TRM:RKNANOD-1.0` |
-| F.031101-6 | POWERHOLD is already high when the firmware starts; stock's start code sets it again; MUNIX drives it high as the first pin write of its board start | [V loader behaviour, described in prose; V stock V1.7.8; V munix@8e4d7b4:boards/ap30/base/board.c board_early_init] | `NOTES:loader-recovery` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
+| F.031101-6 | The loader sets GPIO2_6 = 1 at the start of its main program; stock's start code sets it again; MUNIX drives it high as the first pin write of its board start | [V loader behaviour, described in prose; V stock V1.7.8; V munix@8e4d7b4:boards/ap30/base/board.c board_early_init] | `NOTES:loader-recovery` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
 | F.031101-7 | Power-off with USB present leaves the board on (stock shows the charge screen, as does MUNIX); without USB the board stays on while the wheel is still held and drops when it is released; unplugging on the charge screen powers off after 2 s | [M REC:M5b 2026-11-29 R1] | `REC:M5b` |
 | F.031101-8 | With force_jtag = 1 (its reset value) GPIO2_6 is JTAG0 TRST and GPIO2_5 JTAG0 **TDO**; POWERHOLD still works as a GPIO output (the loader drives it) | [V TRM:RKNANOD-1.0 GRF_INTER_CON0 bit 0 p. 98; V DS:RKNANOD-1.8 Table 2-2 p. 20; M every boot holds power] | `TRM:RKNANOD-1.0` · `DS:RKNANOD-1.8` |
 | F.031101-9 | GPIO2 is in the always-on PD_PMU domain; PLAYON can wake the chip from its low-power mode with an event of at least 200 µs | [V TRM:RKNANOD-1.0 § 5.2.1 p. 102, § 5.3.3 p. 103, § 5.5.2 p. 112] | `TRM:RKNANOD-1.0` |
 | F.031101-10 | Reset tree after NPOR: ~160 µs (1.3 + 138 + 21.3 µs); boot ROM + loader time to its main program unknown (ms at least) | [V TRM:RKNANOD-1.0 § 3.8 fig 3-7 p. 54; U ROM + loader time] (T.03.011-W) | `TRM:RKNANOD-1.0` |
 | F.031101-11 | A watchdog reset keeps GPIO2's levels and the GRF (measured; stock's behaviour had implied it); a system reset request (SYSRESETREQ) resets neither GPIO nor GRF ("a restart keeps the pins"; GRF and GPIO2 measured) | [M REC:T40 2027-01-01, one unit]; [V stock V1.7.8; D]; [S project notes; V munix@8e4d7b4:soc/rknanod/system/system.c comment at end (design statement)] | `REC:T40` · `STOCK:V1.7.8` · `NOTES:hardware` · `CODE:munix@8e4d7b4` |
-| F.031101-12 | If the cable is pulled in loader mode, the player stays on until Power is held for ~8 s (the external cut) | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
+| F.031101-12 | In loader mode, when VBUS goes, the loader spins with POWERHOLD high: the player stays on, unresponsive, until the 8 s cut | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
 | F.031101-13 | Driving POWERHOLD high against its pad pull-down costs 3.3 V / 42 kΩ ≈ 79 µA typ, 49-100 µA over 68-33 kΩ | [D from F.031101-5] | `DS:RKNANOD-1.8` |
 | F.031101-14 | MUNIX's power-off: backlight off, Bluetooth module off, POWERHOLD low, then a loop that sleeps 50 ms, checks in with the watchdog and restarts only when the key has been seen released and then pressed; a key held since power-on gives no press event and does not count towards the 2 s power-off hold until released | [V munix@8e4d7b4:soc/rknanod/system/system.c:118-133; services/input/input.c:500-502; services/power/pm.c:148-163, pm.h:74] | `CODE:munix@8e4d7b4` |
 
@@ -72,7 +72,7 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
 | --- | --- | --- | --- |
-| E.031101-1 | USB plugged with the board off | VBUS boots it: start the minimal charge path, never playback with the amplifier on (B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path) | none |
+| E.031101-1 | USB plugged with the board off | VBUS boots it: start the minimal charge path, never playback with the amplifier on ([B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path](../../startup/08-boot-choice/07-vbus-boot.md)) | none |
 | E.031101-2 | USB unplugged on the charge screen | POWERHOLD keeps the board on if driven high: the choice is explicit (D3.00.03) | none |
 | E.031101-3 | Power key held through a boot | PLAYON keeps EN high; the hold must not count towards a power-off and, for the write fence, counts as a hold of ≥ 4 s of unknown age (C8.04.03) | none |
 | E.031101-4 | USB arrives while POWERHOLD is high | diode-OR, no conflict | none |
@@ -82,7 +82,7 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
-| O.031101-1 | Drop POWERHOLD's pull while driven | 79 µA typ (49-100 µA) | 0 · 4 B · 1 GRF store · −79 µA; loses the safe default if GPIO resets but GRF does not | low | T.03.015-W | B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table |
+| O.031101-1 | Drop POWERHOLD's pull while driven | 79 µA typ (49-100 µA) | 0 · 4 B · 1 GRF store · −79 µA; loses the safe default if GPIO resets but GRF does not | low | T.03.015-W | [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../../startup/04-first-set-up/04-pins-and-board-lines.md) |
 | O.031101-2 | Edge interrupt on PLAYON instead of polling at rest (level trick: interrupt on "level ≠ last seen") | no periodic wake for the key | ~4 B · ~40 B [E] · one interrupt per edge · fewer wakes | medium | none | C8.04.04 The wake path: one wake per burst, the waking press consumed, Power pressed during power-off |
 
 ## 7. Corruption modes
@@ -111,7 +111,7 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 - C8.04.03 The eight-second wall: power-off at 2 s, the fence at 4 s, a boot inside a hold, a held or broken Power input — the one home of the held / stuck key rule.
 - C4.05.03 Power-off is a request — the kernel's power-off as a request.
 - C4.05.02 The power-off sequence — the order of the silence steps.
-- B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table — who raises POWERHOLD and clears force_jtag.
+- [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../../startup/04-first-set-up/04-pins-and-board-lines.md) — who raises POWERHOLD and clears force_jtag.
 - C1.01.32 Power key and power hold (PLAYON, POWERHOLD) — the driver contract.
 
 ## 10. Sources

@@ -150,7 +150,7 @@ per commit, ≈ 0.1 ms at 144 MHz. Where it applies: C6.04.05 end to end.
   - C2.07.03 Guard, monitor and seals: detecting damage to kernel memory — the integrity monitor, seals and canaries as kernel mechanisms.
   - C6.04.05 End to end: a value's CRC from the moment it is decided — the CRC kept from decision to commit.
   - C6.04.06 The undetected-error budget, per store and per year — the undetected-error budget over a life.
-  - B6.00.03 The boot-loop breaker — counts restarts and stops a loop on a permanent fault.
+  - [B6.00.03 The boot-loop breaker](../../startup/08-boot-choice/03-boot-loop-breaker.md) — counts restarts and stops a loop on a permanent fault.
   - C12.07.01 Why run-time checks stay where proofs exist: the five reasons — why run-time checks stay even where proofs exist.
 - **Sideways:**
   - [A1.02.02 The SRAM response-cycle model](02-response-cycle-model.md) — a late read gives the same silent symptom as an upset.

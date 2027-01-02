@@ -5,8 +5,8 @@
 ## 1. Summary
 What the SARADC converts against, and what not knowing it forces. The TRM says the ADC uses its supply as the reference; the same
 chapter documents a trimmable 2.4-2.6 V source (`GRF_VREF_CON`) with a power-down bit, and the datasheet has a reference-output and a
-reference-input ball. The TRM also disagrees with itself on that register's reset value (bit 0 = 0 in three places, 1 in one). Stock
-writes trim 3, band-gap select 5 and **bit 0 = 1** (which the TRM text calls "power down") while converting, the value found at image entry. The stock
+reference-input ball. The TRM also disagrees with itself on that register's reset value (bit 0 = 0 in three places, 1 in one). The
+loader and stock write trim 3, band-gap select 5 and **bit 0 = 1** (which the TRM text calls "power down") while converting. The stock
 battery formula fixes only the product divider × reference. Two readings fit: **R1** an internal ≈ 2.5 V reference (no trap), **R2**
 the 3.3 V rail with a different divider — under R2 the battery reading stops falling below ≈ 3.45 V (the ratiometric trap), so a
 low-battery cut-off can be blind. One read-only test settles it. Until then every battery constraint must hold under both readings.
@@ -20,12 +20,12 @@ Status: facts SETTLED; the reference identity OPEN (C-12).
 | F.021302-2 | `GRF_VREF_CON` (0x500100CC): bits 6:4 `adc_vbg_sel`, 3:1 `vref_trim` (000 = 2.4 V … 111 = 2.6 V), 0 `ref_pwd` ("when high the block is power down"); write mask 31:16 | [V] | RK-TRM-1.0 ch17 p. 314; ch4 GRF |
 | F.021302-3 | **TRM conflict (reset value):** the chapter-4 register summary (0x18), the chapter-17 summary (0x18) and the chapter-17 field table (`ref_pwd` reset 0) say bit 0 resets to **0** (reference on by the TRM's polarity); the chapter-4 field table gives 6:4 = 1, 3:1 = 4, **0 = 1** (→ 0x19). Reading used: 0x18 (three against one); the actual value is read once at image entry (Q.A21302-1) | [V] both | RK-TRM-1.0 ch4 summary and field table; ch17 summary and field table |
 | F.021302-4 | Datasheet: separate balls `ADC_REF_OUT` (G9, output) and `ADC_VREF` (H9, input); "positive reference" range 0.5-0.99 × AVDD33 (table 3-6; table 3-2 says 0.2-0.9 ×, A2.13.01 F.021301-9); input range "0.01-0.99 × SAR_AVDD33" | [V prelim] | RK-DS-1.8 tables 2-2, 3-2, 3-6 |
-| F.021302-5 | The stock firmware's ADC init writes `GRF_VREF_CON` = 0x57: vbg 5, trim 3, **ref_pwd = 1**; the same value is found at image entry | [V stock V1.7.8] + [S for the entry value] | STOCK-V1.7.8; B0.00.02 |
+| F.021302-5 | The stock loader's ADC init and the stock firmware's ADC init write `GRF_VREF_CON` = 0x57: vbg 5, trim 3, **ref_pwd = 1**, then wait 10 ms (loader) | [V stock V1.7.8] + [S loader notes] | STOCK-V1.7.8; B0.00.02 |
 | F.021302-6 | Stock keeps ref_pwd = 1 whenever it converts and sets it to 0 only together with gating the clocks at shutdown — the opposite of the TRM's polarity | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021302-7 | Stock battery formula: mV = raw × 5000 / 1024 (= 2.5 V full scale × 2); today's battery service uses the same formula | [V stock V1.7.8] + [V munix@8e4d7b4] | STOCK-V1.7.8; MUNIX@8e4d7b4 services/power/include/munix/battery.h |
 | F.021302-8 | A full cell reads 4.29-4.30 V with that formula on one unit | [M REC: charge/rundown log] | charge log |
 | F.021302-9 | The vendor's evaluation board divides the battery by 200 kΩ / 200 kΩ; the AP30's divider values are unknown | [S EVK] + [U] | EVK schematic; test T.01.615-C |
-| F.021302-10 | Today's ADC driver never writes `GRF_VREF_CON` (keeps the value found at image entry) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
+| F.021302-10 | Today's ADC driver never writes `GRF_VREF_CON` (inherits the loader's 0x57) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
 | F.021302-11 | `GRF_VREF_CON` survives SYSRESETREQ, the CRU global soft reset and the watchdog reset (the GRF is kept across all three, measured) and is reset by power-on | [M REC:T40, A2.06.01 F.020601-12, -13 GRF kept] + [V RK-TRM-1.0 ch3.4] | A2.06.01 F.020601-12, -13; RK-TRM-1.0 ch3.4; REC:T40 |
 | F.021302-12 | The wording "internal 2.5 V source" found in earlier project notes is not established; VREF_CON bit 0 is "reference power down" by the TRM text (correction FC-4) | [V RK-TRM-1.0 ch17] | R1.05.01 FC-4 |
 | F.A21302-1 | Today's battery service already has a rail-independent rule: power off when the mean has been below 3560 mV for 8 minutes "whatever the reading says by then", because "the reading would then stop at about 3450 mV" if the reference follows the 3.3 V supply; cut-off 3450 mV for 20 s, floor 3350 mV for 2 s, no flash write below 3400 mV | [V munix@8e4d7b4] | MUNIX@8e4d7b4 services/power/include/munix/battery.h |
@@ -61,11 +61,11 @@ run-down under R2 to 8 minutes below a mean of 3560 mV (≈ 15 mAh while playing
 [D]: battery ±170 mV at 4.2 V (state of charge off by tens of %); key codes move up to ±35 codes at 850 — **A (≈ 855) falls into B's
 range below 850 with only a −0.6 % change** if the ladder is not ratiometric (A2.13.03) [D].
 - Trim 3 at uniform steps = 2.4 + 3·0.2/7 = **2.486 V**: readings 0.57 % high = +24 mV at 4.2 V against the 2.5 V assumption [D].
-- After a start in which nothing has set the reference up, the register sits at its reset value
+- After a power-on path that bypasses the loader's ADC init (MaskROM, a future own loader), the register sits at its reset value
   (trim 4 = 2.514 V; ref_pwd 0 by three of the TRM's four statements): readings are **1.1 % lower** than today (2.486/2.514) at uniform
   steps [D], plus whatever ref_pwd = 0 means (D4).
 
-**D4. The ref_pwd polarity.** Stock sets 1 while converting (the value found at image entry) [F.021302-5/-6]. Either the TRM text is inverted (1 = on),
+**D4. The ref_pwd polarity.** The loader and stock set 1 while converting [F.021302-5/-6]. Either the TRM text is inverted (1 = on),
 or the 2.5 V block is not what feeds `ADC_VREF` (R2) [D]; T.A2.511-W (Q.021302-2) separates them.
 
 **D5. Calibration against the charger.** In its constant-voltage phase the charger holds BAT at V_float ± 1 % and ends at
@@ -79,7 +79,7 @@ reading at rest.
 ## 4. Hardware constraints
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.021302-1 | The reference depends on a GRF register whose value at image entry depends on the start path (set up, or its disputed reset value); a reading is only comparable across starts if the ADC's owner writes `GRF_VREF_CON` itself (0x57 until the tests decide) and waits 10 ms before trusting a reading | D3, F.021302-10 | 0 B · ~12 B · 1 GRF store + 10 ms once per start · 0 | −1.1 % (or undefined) after a start without that set-up | WORKING | B3.02 first set-up (ADC reference with the ADC clock); C1.01.12 saradc contract |
+| R.021302-1 | The reference depends on a GRF register that the loader sets and a non-loader start leaves at its (disputed) reset value; a reading is only comparable across starts if the ADC's owner writes `GRF_VREF_CON` itself (0x57 until the tests decide) and waits 10 ms before trusting a reading | D3, F.021302-10 | 0 B · ~12 B · 1 GRF store + 10 ms once per start · 0 | −1.1 % (or undefined) after a non-loader power-on path | WORKING | B3.02 first set-up (ADC reference with the ADC clock); C1.01.12 saradc contract |
 | R.021302-2 | A stray GRF store shifts every reading ±4 % or kills the reference, and nothing flags it; the fields must be re-asserted (or read back) before each battery decision | D3 | 4 B shadow · ~20 B · 1 GRF access per decision · 0 | a shifted cut-off, key misreads | WORKING | C4.04.01 battery cut-off and the write fence; C10.05.03 configuration scrubbing |
 | R.021302-3 | Until R1/R2 is settled the ADC alone cannot be trusted below ~3.5 V: under R2 the reading flattens at ≈ 3.45 V | D2 | 0 (a rule of use) | the cut-off fooled: a brown-out during a write | OPEN C-12 | C4.04.01 battery cut-off |
 | R.021302-4 | A rail-independent second guard is needed under R2 (time since a last trustworthy level, or storage errors near the cut-off) | D2 | ~8 B · ~60 B · one compare per sample · 0 | unbounded run-down under R2 | WORKING | C4.04.01 battery cut-off |
@@ -90,7 +90,7 @@ reading at rest.
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.021302-1 | Reference not settled after power-up | readings low/high for ms: 10 ms wait | — |
-| E.021302-2 | A start in which nothing has set the reference up | reset values (trim 4, ref_pwd disputed): R.021302-1 | Q.A21302-1 |
+| E.021302-2 | Power-on through MaskROM / an own loader (no loader ADC init) | reset values (trim 4, ref_pwd disputed): R.021302-1 | Q.A21302-1 |
 | E.021302-3 | Cell near empty under R2 | the reading is flat/high: R.021302-4 | T.03.024-W |
 | E.021302-4 | Supply droop during a heavy load | supply-referenced (R2): codes shift; R1: only if the reference droops | — |
 | E.021302-5 | Watchdog reset | `GRF_VREF_CON` kept as the last image left it (the GRF survives the watchdog, REC:T40): re-assert anyway | REC:T40 |
@@ -100,7 +100,7 @@ reading at rest.
 | O-id | Change | Gain | Cost (RAM · code · cycles · battery) | Confidence | Prerequisite | Disposition |
 |---|---|---|---|---|---|---|
 | O.021302-1 | End-of-charge self-calibration (D5) | removes the dominant reference-spread term (up to ±4 % untrimmed) | 4 B stored · ~80 B · once per charge · 0 | medium | charger identity (A3.12.01) | deferred: C4.04.03 self-measurement |
-| O.021302-2 | Power the reference down with the converter between bursts | part of the 55 µA reference current [V prelim RK-DS-1.8 table 3-6] | 0 · ~8 B · a settle time per burst (10 ms if that wait is needed) · −≤ 55 µA | low (likely not worth it for key polling) | T.A2.511-W, T.A2.508-W | deferred: C4.02.05 ADC power |
+| O.021302-2 | Power the reference down with the converter between bursts | part of the 55 µA reference current [V prelim RK-DS-1.8 table 3-6] | 0 · ~8 B · a settle time per burst (10 ms if the loader's wait is needed) · −≤ 55 µA | low (likely not worth it for key polling) | T.A2.511-W, T.A2.508-W | deferred: C4.02.05 ADC power |
 
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
@@ -117,12 +117,12 @@ reading at rest.
 | Q.021302-2 | T.A2.511-W (same set-up): ch0 with ref_pwd = 1, then 0 (10 ms settle each) | codes change drastically at 0 → 1 = on (TRM text inverted) | no change at either: the 2.5 V block is not in the path, or 0 is also on | D4 |
 | Q.021302-3 | T.01.615-C (board continuity): resistance from BAT+ and from ADC0's ball region; continuity G9-H9 | 200 k / 200 k and a G9-H9 link (R1) | a 1.5:1 divider, no link (R2) | D1 |
 | Q.021302-4 | T.A2.512-D (device logging): charge and rundown log with the STAT edge | a calibration point, gain within ±3 % | outside: the chain or the charger assumption is wrong | R.021302-5 |
-| Q.A21302-1 | T.A2.513-D (device, read-only row in the next test image): read `GRF_VREF_CON` at image entry after a normal start, and after a start without the reference set-up if one is available | 0x57 after a normal start; 0x18 (or 0x19) otherwise | another value | F.021302-3's conflict; E.021302-2 |
+| Q.A21302-1 | T.A2.513-D (device, read-only row in the next test image): read `GRF_VREF_CON` at image entry after a loader start, and after a start that skipped the loader's ADC init if one is available | 0x57 after the loader; 0x18 (or 0x19) otherwise | another value | F.021302-3's conflict; E.021302-2 |
 
 ## 9. Cross-links
 - Up: [A2.13.01 SARADC block, clock and conversion timing](01-block-and-timing.md) — converter, clock, timing; [A2.06.01 GRF: register map and write masks](../06-grf/01-registers.md) — the GRF block that holds `GRF_VREF_CON`; [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) — what survives which reset.
 - Up (physics): [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — reference and ratiometric behaviour.
-- Down: [A2.13.03 SARADC channels: battery, key ladder, spare inputs](03-channels.md) — battery divider and key ladder; C4.04.01 Battery cut-off and the write fence — the thresholds and the time guard; C4.04.03 The player cannot measure its own consumption — per-device calibration; C10.01.01 Brown-out — what a late cut-off risks; B0.00.02 The state at image entry: the start stage's input — the reference as found at image entry.
+- Down: [A2.13.03 SARADC channels: battery, key ladder, spare inputs](03-channels.md) — battery divider and key ladder; C4.04.01 Battery cut-off and the write fence — the thresholds and the time guard; C4.04.03 The player cannot measure its own consumption — per-device calibration; C10.01.01 Brown-out — what a late cut-off risks; [B0.00.02 The state the reset, the ROM and the stock loader leave: the start stage's input](../../startup/00-front/02-state-left-by-rom-and-loader.md) — the loader's 0x57 and 10 ms wait.
 - Sideways: [A3.12.01 Charger: identity and behaviour](../../board/12-charger/01-identity-and-behaviour.md) — V_float and STAT for the calibration point; R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — the conflict.
 
 ## 10. Sources

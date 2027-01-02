@@ -83,6 +83,8 @@ not measured with a meter; such a fact is marked as derived or unknown. Serial n
 | [TM3F04GUAI: write and read behaviour](05-tm3f04guai-sd-nand/02-write-behaviour.md) | How long does the internal chip take to read and to write, where do the long pauses come from, and which numbers must the storage and sound layers plan with? |
 | [TM3F04GUAI: power loss and resets during a write](05-tm3f04guai-sd-nand/03-power-loss-during-write.md) | What happens to the internal chip's data when power is cut, or the SoC resets, while a write or erase is in flight? |
 | [TM3F04GUAI: sleep and energy](05-tm3f04guai-sd-nand/04-sleep-and-energy.md) | What does the internal chip cost in energy, when does it sleep, and what can the kernel do about it? |
+| [TM3F04GUAI: lock and write-protect support](05-tm3f04guai-sd-nand/05-lock-and-write-protect-support.md) | Can the internal chip be locked by a password or frozen read-only, the two kinds of damage that outlive every reset and reflash? |
+| [TM3F04GUAI: the layout found on one unit](05-tm3f04guai-sd-nand/06-layout-on-this-unit.md) | What lies where on the internal chip of the one player that was measured, and how do those regions sit against its erase blocks? |
 
 ## microSD cards
 

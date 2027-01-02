@@ -83,7 +83,7 @@ input lock-out protects the charger from a bad adapter, not the other VBUS-fed c
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
-| O.031201-1 | Minimal charge path on a VBUS start (no core B, no storage mount, lowest clock) | cooler case → higher charge current (§ 3.1); less energy from the port | a start-path variant · ~0.2-0.5 KiB code [E] · 0 · saves ≈ 0.3 W in the case [E] | high | B6.00.07 | B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path |
+| O.031201-1 | Minimal charge path on a VBUS start (no core B, no storage mount, lowest clock) | cooler case → higher charge current (§ 3.1); less energy from the port | a start-path variant · ~0.2-0.5 KiB code [E] · 0 · saves ≈ 0.3 W in the case [E] | high | B6.00.07 | [B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path](../../startup/08-boot-choice/07-vbus-boot.md) |
 
 ## 7. Corruption modes
 None known: the charger holds no data; its only failure visible to software is a wrong reading of STAT
@@ -107,7 +107,7 @@ None known: the charger holds no data; its only failure visible to software is a
 - D3.00.03 The charge screen: what namix shows and does while the player only charges — the product's screen while charging and its power.
 - C4.03.05 On USB and charging — the energy budget on USB power.
 - C1.01.33 Charger status (one wire) — the driver entry that reads STAT.
-- B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path — the minimal start path of O.031201-1.
+- [B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path](../../startup/08-boot-choice/07-vbus-boot.md) — the minimal start path of O.031201-1.
 - [A3.12.02 Charger: the STAT pin (GPIO2_3)](02-stat-pin.md) — what STAT says and how to decode it.
 - [A3.12.03 Charger: charge safety lives outside software](03-safety-outside-software.md) — why no safety function moves into software.
 - [A3.13.01 Battery: the cell and its charge curve](../13-battery-and-protection/01-cell-and-percent-curve.md) — the cell, the charge lift and the CV tail.

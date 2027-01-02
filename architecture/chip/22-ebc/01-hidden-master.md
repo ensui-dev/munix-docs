@@ -96,8 +96,8 @@ writes is generated, and EBC codes are not representable in it (R.022201-3; [A2.
 **D2. Bandwidth if started by mistake** [D from the reset values]. Default timings, LUT mode 4 bpp, diff update reading both images:
 frame = 800 × 600 × 0.5 B × 2 images = 480,000 B. Frame time = HTOTAL × VTOTAL / SCLK = 315 × 619 / f_SCLK; with dclk = PLL / 16 and
 SCLK = dclk / (sclk_div + 1) = dclk / 4: at today's 200 MHz PLL, f_SCLK = 3.125 MHz → 62.4 ms per frame → 7.7 MB/s ≈ 1.9 M words/s = **share of
-one RAM port's access slots 4 % at 48 MHz, 1.3 % at 144 MHz, 1 % at 200 MHz** (if `WIN_MST` points into SRAM; at reset it points to
-address 0); at T-144's PLL of 144 MHz the frame takes 86.7 ms and the rate falls to 5.5 MB/s. Not catastrophic for audio, but uncontrolled.
+one RAM port's access slots 4 % at 48 MHz, 1.3 % at 144 MHz, 1 % at 200 MHz** (if `WIN_MST` points into SRAM; at reset it points to the
+boot-ROM area); at T-144's PLL of 144 MHz the frame takes 86.7 ms and the rate falls to 5.5 MB/s. Not catastrophic for audio, but uncontrolled.
 
 **D3. Clock power wasted while unused** [D]. Two clock branches toggle (`hclk` at the bus clock, `dclk` at PLL / 16 = 12.5 MHz at 200 MHz,
 9 MHz at 144 MHz). CMOS dynamic power P = α·C·V²·f per clocked node; the EBC's flop count and clock-tree capacitance are unknown [U], so the
@@ -114,10 +114,12 @@ datasheet's drive-strength table not read here].
 3. No GRF iomux of the pin table holds an EBC code (the normal pin set-up writes every one of those pads anyway).
 4. NVIC line 2 disabled, pending cleared.
 This belongs in the **start stage's first steps**, before DMAC1 and before any other master is enabled; today it happens in the first
-stage's DMAC1 set-up (its fourth step); until then the block is idle, its clocks running. Cost: 3 write-masked CRU stores + 1 NVIC store ≈ 4 APB stores (≈ 320 ns at pclk 25, ≈ 224 ns at pclk 36). The held state is
-confirmed by reading SOFTRST1 back (always clocked), not the EBC. No teardown at run time: it is never brought up. Before a planned restart, the rule of
-[A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](../20-usb-otg/04-interrupts-and-states.md) (a planned restart restores the CRU's power-on values) says release and
-ungate. Either is safe as long as the pins stay GPIO; today's planned reboot releases and ungates every block (B3.02.11 Teardown before every planned reboot: silence, masters stopped, core B parked, storage quiet, CRU/GRF restored, marker, reset).
+stage's DMAC1 set-up (its fourth step), so until then, and after a watchdog reset until that point, the master is armed but idle; the
+clocks stay on. Cost: 3 write-masked CRU stores + 1 NVIC store ≈ 4 APB stores (≈ 320 ns at pclk 25, ≈ 224 ns at pclk 36). The held state is
+confirmed by reading SOFTRST1 back (always clocked), not the EBC. No teardown at run time: it is never brought up. Before a SYSRESETREQ to
+the loader, returning these bits to TRM reset values (clock on, released) is not needed for the loader's known paths [U: loader use of the
+EBC unknown; nothing suggests it]; the USB rule of "power-on state before handing over" ([A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](../20-usb-otg/04-interrupts-and-states.md): CRU bits at their reset values, GRF controls at the values read after a power-on) would say release and
+ungate. Either is safe as long as the pins stay GPIO; today's planned reboot releases and ungates every block ([B3.02.11 Teardown before every planned reboot: silence, masters stopped, core B parked, storage quiet, CRU/GRF restored, marker, reset](../../startup/04-first-set-up/11-planned-reboot-teardown.md)).
 
 **D6. Owner.** The start stage holds it off; after that nobody owns it: reset held, both clocks gated, never muxed. Reason: no AP30 function
 needs it (D1), it is a bus master (F.022201-4), its pins collide with used signals (D1). The kernel only reads the hardware record and audits the CRU
@@ -126,9 +128,9 @@ bits (R.022201-4); a future board that uses the EBC would give it to a display d
 ## 4. Hardware constraints
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.022201-1 | The EBC is a bus master that power-on leaves clocked and released: `ebc_srst` must be asserted (clock running), then `hclk_ebc` and `dclk_ebc_src` gated, in the start stage's first steps before DMAC1 or any master; repeated after every reset type | D5, F.022201-18 | 0 B · ~16 B · ≈ 4 APB stores once per boot · removes idle clock power | master armed; clock-tree power wasted | WORKING | B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended, B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset |
-| R.022201-2 | Masks cleared plus a set status bit make a level storm on line 2: NVIC line 2 is never enabled and its pending bit is cleared at boot | F.022201-20 | 0 · ~8 B · 2 NVIC stores once · 0 | level storm once a status bit is set with masks cleared | WORKING | B3.02.07 First set-up of interrupts, vectors and debug units: NVIC, VTOR, SysTick, SHCSR, DWT and FPB at hand-over |
-| R.022201-3 | Every EBC pin code lands on a used pin, several against external drivers (D1): no GRF write may select an EBC code (11, or 10 for `gdrl`/`gdpwr2`) on any pad of the pin table; the pin table is generated and cannot represent EBC codes | D1 | 0 · 0 · 0 · 0 | LCD garbage, audio destroyed, amplifier pops, USB switch flapping, RTC writes, output-vs-external-driver contention | SETTLED (forced by F.022201-24..43) | C4.02.06 Pin table, B5.01.10 Pin function changes with an owner check (door operation 10) |
+| R.022201-1 | The EBC is a bus master that power-on leaves clocked and released: `ebc_srst` must be asserted (clock running), then `hclk_ebc` and `dclk_ebc_src` gated, in the start stage's first steps before DMAC1 or any master; repeated after every reset type | D5, F.022201-18 | 0 B · ~16 B · ≈ 4 APB stores once per boot · removes idle clock power | master armed; clock-tree power wasted | WORKING | [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md), [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) |
+| R.022201-2 | Masks cleared plus a set status bit make a level storm on line 2: NVIC line 2 is never enabled and its pending bit is cleared at boot | F.022201-20 | 0 · ~8 B · 2 NVIC stores once · 0 | level storm once a status bit is set with masks cleared | WORKING | [B3.02.07 First set-up of interrupts, vectors and debug units: NVIC, VTOR, SysTick, SHCSR, DWT and FPB at hand-over](../../startup/04-first-set-up/07-interrupts-vectors-debug.md) |
+| R.022201-3 | Every EBC pin code lands on a used pin, several against external drivers (D1): no GRF write may select an EBC code (11, or 10 for `gdrl`/`gdpwr2`) on any pad of the pin table; the pin table is generated and cannot represent EBC codes | D1 | 0 · 0 · 0 · 0 | LCD garbage, audio destroyed, amplifier pops, USB switch flapping, RTC writes, output-vs-external-driver contention | SETTLED (forced by F.022201-24..43) | C4.02.06 Pin table, [B5.01.10 Pin function changes with an owner check (door operation 10)](../../startup/07-door-operations/10-pin-function.md) |
 | R.022201-4 | The held state (SOFTRST1 bit 13, CLKGATE6 bit 13, CLKGATE1 bit 7) is read back at boot and periodically (3 loads); the DMA write check treats a released EBC as a writer | F.022201-4, F.022201-17 | 0 · ~16 B · 3 APB loads per audit (≈ 240 ns at pclk 25) · 0 | a live, unowned bus master | WORKING | [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md), C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked |
 | R.022201-5 | No MPU and an unknown gated-access behaviour: no code may form 0x6004_0000-0x6004_FFFF (a build-time scan) | F.022201-19 | 0 run time · build-time scan · 0 · 0 | a stall on a stray access, or an armed master | WORKING | C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width |
 
@@ -136,16 +138,16 @@ bits (R.022201-4); a future board that uses the EBC would give it to a display d
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.022201-1 | Power-on or watchdog reset, before the first CRU writes | EBC clocked, out of reset, idle (frm_st = 0, pins GPIO): harmless; D5 as early as possible (after a watchdog reset the CRU state is [U]: D5 regardless) | T.02.010-W |
-| E.022201-2 | State left by earlier code | unknown [U]: D5 regardless | — |
+| E.022201-2 | The loader leaves EBC state | unknown [U]: D5 regardless | — |
 | E.022201-3 | A bug accesses 0x6004xxxx while gated | stall → watchdog, or a completed access [U]; the build-time address scan prevents it | T.A2.646-W |
-| E.022201-4 | A bug releases the reset and starts a frame | the master reads from address 0 (WIN_MST = 0); bandwidth (D2); CRU audit | — |
+| E.022201-4 | A bug releases the reset and starts a frame | the master reads the ROM area (WIN_MST = 0); bandwidth (D2); CRU audit | — |
 | E.022201-5 | A GRF pin-table bug selects code 11 on GPIO0_B6 | USB switch flaps at GSP rate: pin table generated, never hand-written | — |
 | E.022201-6 | CRU global soft reset (0xFDB9) | CRU reset → EBC clocked/released, GRF kept (GRF/GPIO survive): pins stay GPIO; D5 again | — |
 
 ## 6. Optimisations
 | O-id | Change | Gain | Cost (RAM · code · cycles · battery) | Confidence | Prerequisite | Disposition |
 |---|---|---|---|---|---|---|
-| O.022201-1 | Gate `hclk_ebc` and `dclk_ebc_src` at boot | clock-tree power of an unused block [U amount] | 0 · ~8 B · 2 masked CRU stores once · small gain | high (do) | T.A2.647-B for the size | adopted as a start-stage step: B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended |
+| O.022201-1 | Gate `hclk_ebc` and `dclk_ebc_src` at boot | clock-tree power of an unused block [U amount] | 0 · ~8 B · 2 masked CRU stores once · small gain | high (do) | T.A2.647-B for the size | adopted as a start-stage step: [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) |
 | O.022201-2 | **8 KiB LUT RAM as extra scratch memory** | +8 KiB of RAM in PD_LOGIC (0.8 % of the chip's 1 MiB), e.g. for rarely used buffers | needs `hclk_ebc` on and the reset released (master idle); word access cost unknown; the LUT may be narrower than 32 bits or write-only [U]; a released EBC is a bus master to audit | low priority | T.A2.645-W first | deferred (test): C4.02.12 RAM bank gating: when given-back memory lets a RAM macro be gated |
 | O.022201-3 | Reuse as a pattern generator (8-bit parallel output from memory at SCLK rate) | none on the AP30: every pin is taken (D1) | — | — | — | rejected (no free pins) |
 
@@ -171,7 +173,7 @@ bits (R.022201-4); a future board that uses the EBC would give it to a display d
 
 ## 9. Cross-links
 - Up: C1.01.21 Unused blocks: the keep-off policy and the reasons; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — line 2; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE1/6, SOFTRST1; [A2.02.02 Masters and slaves: who can reach what](../02-bus-matrix-and-bridges/02-masters-and-slaves.md); [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md); [A3.00.04 Pin table (board view)](../../board/00-board/04-pin-table.md).
-- Down: B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset; B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended — EBC held from the start stage on; C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width; C4.02.07 Gate masks; C4.02.06 Pin table.
+- Down: [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md); [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) — EBC held from the start stage on; C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width; C4.02.07 Gate masks; C4.02.06 Pin table.
 - Sideways: [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) — the other hidden master; C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md); [A2.20.05 The 0x6009_0000 "DISPLAY2" window](../20-usb-otg/05-display2-window.md) — not the EBC;
   [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) — card detect on GPIO0_B3.
 

@@ -26,7 +26,7 @@ family table lists class 7); both write-protect bits are clear. The vendor rests
 | F.030501-8 | ACMD6 (4-bit) and the CMD6 switch to High Speed are accepted: 50 MHz | [M REC:M6a 2026-11-30] | `REC:M6a` · `NOTES:spec-storage` |
 | F.030501-9 | CSD = `007F0032 535A80EF EEBBFF9F 168000BF` | [M REC:M6a 2026-11-30] | `REC:M6a` · `NOTES:research` |
 | F.030501-10 | CSD decode: CSD_STRUCTURE 0 (v1.0); TAAC 0x7F = 8.0 × 10 ms = **80 ms**; NSAC 0; TRAN_SPEED 0x32 = **25 MHz**; CCC **0x535**; READ_BL_LEN 10 (1024 B); READ_BL_PARTIAL 1; WRITE/READ_BLK_MISALIGN 0; DSR_IMP 0; C_SIZE 959; C_SIZE_MULT 7; VDD_R_CURR_MIN/MAX codes 5/6; VDD_W_CURR_MIN/MAX codes 5/6; ERASE_BLK_EN 1; SECTOR_SIZE 127; WP_GRP_SIZE 31; WP_GRP_ENABLE 0; R2W_FACTOR 5 (×32); WRITE_BL_LEN 10 (1024 B); WRITE_BL_PARTIAL 0; FILE_FORMAT_GRP 0; COPY 0; **PERM_WRITE_PROTECT 0, TMP_WRITE_PROTECT 0**; FILE_FORMAT 0; CRC7 0x5F, end bit 1 | [D § 3.1 from F.030501-9; field layout V DS:TM3F-V1.5 § 9.3 p. 12 (same as S SPEC:SD-PL-3.01 § 5.3.2)] | `DS:TM3F-V1.5` · `SPEC:SD-PL-3.01` |
-| F.030501-11 | Capacity = (C_SIZE + 1) × 2^(C_SIZE_MULT+2) × 2^READ_BL_LEN = 960 × 512 × 1024 = 503,316,480 B = **983,040 sectors of 512 B = 480 MiB** | [D § 3.1] | `NOTES:spec-storage` |
+| F.030501-11 | Capacity = (C_SIZE + 1) × 2^(C_SIZE_MULT+2) × 2^READ_BL_LEN = 960 × 512 × 1024 = 503,316,480 B = **983,040 sectors of 512 B = 480 MiB**; equals the loader's own sector count | [D § 3.1; M loader flash-info count 983,040] | `NOTES:spec-storage` |
 | F.030501-12 | CCC 0x535 = classes **0, 2, 4, 5, 8, 10**: basic, block read, block write, erase, application-specific, switch. **No class 6 (write protect: CMD28-30), no class 7 (lock: CMD42)** | [D decode; class contents S SPEC:SD-PL-3.01 § 4.7.3] | `SPEC:SD-PL-3.01` · `NOTES:research` |
 | F.A30501-1 | The data sheet's generic CSD table gives CCC = `01x110110101b` (classes 0, 2, 4, 5, **7**, 8, 10, class 9 open) and TRAN_SPEED "32h or 5Ah"; this chip reports 0x535 (bit 7 = 0: no class 7) and 32h: the part reports less than its family table | [V DS:TM3F-V1.5 § 9.3 p. 12; M REC:M6a 2026-11-30; D comparison] | `DS:TM3F-V1.5` · `REC:M6a` |
 | F.030501-13 | A 512-byte block length is legal although WRITE_BL_LEN = 1024 and WRITE_BL_PARTIAL = 0: "Block Length set by CMD16 shall be 512 bytes regardless of WRITE_BL_LEN"; start address n × 512; the data sheet also states 512-byte sectors for the family | [S SPEC:SD-PL-3.01 § 4.3.4, Table 4-4; V DS:TM3F-V1.5 § 8 p. 9] | `SPEC:SD-PL-3.01` · `DS:TM3F-V1.5` |
@@ -37,8 +37,10 @@ family table lists class 7); both write-protect bits are clear. The vendor rests
 | F.030501-18 | Wear levelling is "an intrinsic part of the Erase Pooling"; the wear-level command is a NOP; § 8.2 (bad blocks, "read one word of the first spare") is raw-NAND text that does not fit an SD part | [V DS:TM3F-V1.5 § 8.4, § 8.2 p. 9; U quality] | `DS:TM3F-V1.5` |
 | F.030501-19 | DAT3 carries a card-internal **50 kΩ pull-up** after power-up that "should be disconnected by the user during regular data transfer" with ACMD42; the init example lists ACMD42 as optional ("if necessary"); stock sends ACMD42; MUNIX sends it not and its allow-list does not even admit it (only ACMD6, 13, 41, 51); no fault known from it | [V DS:TM3F-V1.5 § 4.2 p. 3, § 7 p. 6; V stock V1.7.8; V munix@8e4d7b4:soc/rknanod/mshc/mshc.c (mshc_allowed)] | `DS:TM3F-V1.5` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
 | F.A30501-2 | Reference design: 10-100 kΩ pull-ups on CMD and on all of DAT0-3 "even if the host uses the SD NAND as 1-bit mode only", 2.2 µF on VCC, 0-120 Ω in the clock line; which of these the board fits is unknown | [V DS:TM3F-V1.5 § 11 p. 15; U board] | `DS:TM3F-V1.5` · `BOARD:recon` |
-| F.030501-21 | The stock driver auto-detects (CMD0, CMD8 0x1AA, CMD5, CMD55 probes, then SD or MMC initialisation); its forced-MMC mode has no caller | [V stock V1.7.8] | `STOCK:V1.7.8` · `NOTES:spec-storage` |
-| F.030501-23 | The host's clock is already running when the firmware starts | [M REC:M6a 2026-11-30] | `REC:M6a` · `NOTES:spec-storage` |
+| F.030501-20 | The loader's flash-info answer reports a fixed eMMC identity (a large maker's name), block 512 KiB, page 8 KiB: a default, not a read of this chip | [M loader flash-info; S loader notes] | `NOTES:spec-storage` · `NOTES:loader-recovery` |
+| F.030501-21 | The stock driver auto-detects (CMD0, CMD8 0x1AA, CMD5, CMD55 probes, then SD or MMC initialisation); its forced-MMC mode has no caller; the boot area lives in the user area from sector 64 (no eMMC boot partitions) | [V stock V1.7.8] | `STOCK:V1.7.8` · `NOTES:spec-storage` |
+| F.030501-22 | The loader identifies the chip at 375 kHz as an SD card (this chip answers the operating-condition query with OCR 0x80FF8000; the loader accepts only a few exact OCR values), then reads at 24 MHz, 1-bit, interrupt-driven PIO | [S loader notes] | `NOTES:loader-recovery` |
+| F.030501-23 | Host state the loader leaves: CTRL 0x10, CTYPE 0 (1-bit), CLKDIV 0, **CLKENA 0x10001** (low-power clock on), FIFOTH 0x300F0010, PWREN 1, TMOUT 0xFFFFFF40; CRU CLKSEL7 0x8007 (24 MHz crystal, divider 1) | [M REC:M6a 2026-11-30] | `REC:M6a` · `NOTES:spec-storage` |
 | F.030501-24 | Supply VCC 2.7-3.6 V (3.3 V typical); applied IO voltage 0 to VCC × 1.1; IO leakage ≤ 5 µA; the chip sits on the SoC's VCC_0 IO bank (balls E9, F9), whose 3.3 V class is 2.97-3.6 V; no 1.8 V signalling is needed (SD 2.0 only) | [V DS:TM3F-V1.5 § 10.1, § 10.2 p. 14; V prelim DS:RKNANOD-1.8 Table 2-6 p. 27, Table 3-2 p. 35] | `DS:TM3F-V1.5` · `DS:RKNANOD-1.8` |
 | F.A30501-3 | Temperature: the feature list gives operation −25 to 85 °C, the absolute-maximum table and the part code "I" −40 to 85 °C: the sheet contradicts itself; −25 °C is the safe reading | [V DS:TM3F-V1.5 § 2 p. 1, § 10.1 p. 14, § 12 p. 16; D] | `DS:TM3F-V1.5` |
 
@@ -47,8 +49,8 @@ family table lists class 7); both write-protect bits are clear. The vendor rests
 480 MiB. Assumptions: the value was read correctly [M REC:M6a 2026-11-30] (it passes its own CRC7: the low byte 0xBF = CRC 0x5F, end bit
 1); the field layout is the one in the data sheet's CSD table, which matches the SD Physical Layer layout [V DS:TM3F-V1.5 § 9.3 p. 12].
 Sketch: bits 127:126 = 00 → the v1.0 formula applies; C_SIZE (bits 73:62) = 959, C_SIZE_MULT (49:47) = 7, READ_BL_LEN (83:80) = 10.
-Equation: capacity = (959 + 1) × 2^(7+2) × 2^10 = 960 × 512 × 1024 = 503,316,480 B = 983,040 × 512 B.
-Breaks if a later production run fits a different chip (same footprint, or the empty BGA eMMC
+Equation: capacity = (959 + 1) × 2^(7+2) × 2^10 = 960 × 512 × 1024 = 503,316,480 B = 983,040 × 512 B. This equals the loader's own count
+[M], which is independent evidence. Breaks if a later production run fits a different chip (same footprint, or the empty BGA eMMC
 footprint): then CCS, CSD structure and capacity differ, and the driver must keep auto-detecting.
 
 **3.2 Time limits from the CSD.** TAAC 80 ms and R2W_FACTOR ×32 give a nominal read of 80 ms and a write of 80 × 32 = 2.56 s; both exceed
@@ -69,12 +71,12 @@ and C6.03.03 MUNIX's area: layout derived from the translation layer from this n
 **3.5 Classes and lasting harm.** The CCC field advertises what the card supports; commands of unsupported classes are illegal
 [S SPEC:SD-PL-3.01 § 4.7.3]. So on this chip CMD42 (lock) and CMD28-30 (group write protect) should be answered with ILLEGAL_COMMAND. The data sheet's family table lists class 7 (F.A30501-1): the measured register, not the
 family table, describes this part, and the driver's command allow-list admits none of these commands:
-A3.05.05 TM3F04GUAI: lock and write-protect support.
+[A3.05.05 TM3F04GUAI: lock and write-protect support](05-lock-and-write-protect-support.md).
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.030501-1 | Software that addresses the internal chip must use **byte addresses** while the OCR says CCS = 0, and must take CCS from the OCR (auto-detect SD or MMC) rather than assume it, because the board has an eMMC footprint and another run may fit another part | F.030501-4, F.030501-5, § 3.3 | 0 · ~8 B [E] (shift chosen by the CCS bit) · 1 shift per command · 0 | wrong sectors read or written (a block address taken as a byte address lands 512× lower) | SETTLED (forced by F.030501-5) |
+| R.030501-1 | Software that addresses the internal chip must use **byte addresses** while the OCR says CCS = 0, and must take CCS from the OCR (auto-detect SD or MMC) rather than assume it, because the board has an eMMC footprint and another run may fit another part | F.030501-4, F.030501-5, § 3.3 | 0 · ~8 B [E] (shift chosen by the CCS bit) · 1 shift per command · 0 | wrong sectors read or written (a block address taken as a byte address lands 512× lower: inside the boot area) | SETTLED (forced by F.030501-5) |
 | R.030501-2 | Use 4-bit mode at most on this chip; never probe 8-bit | F.030501-1 | 0 · 0 · 0 · 0 | bus errors, undefined DAT4-7 behaviour (those balls are muxed to another function during the loader's probe) | SETTLED (forced by F.030501-1) |
 | R.030501-3 | Set CMD16 = 512 once; use 512-byte sectors in every command (legal despite WRITE_BL_LEN 1024) | F.030501-13 | 0 · ~12 B [E] · one command at init · 0 | BLOCK_LEN_ERROR / ADDRESS_ERROR | WORKING (single-sector writes confirmed by T.03.200-W) |
 | R.030501-4 | Take time limits from the SD caps (100 ms read, 250 ms write busy) and the measured 95 ms, never from TAAC / R2W | § 3.2 | 0 · 0 · 0 · 0 | limits of 80 ms (too short for a merge) or 2.56 s (too long for sound) | SETTLED (forced by F.030501-10) |
@@ -88,7 +90,7 @@ A3.05.05 TM3F04GUAI: lock and write-protect support.
 | E.030501-2 | A run with a different SD NAND (high capacity, CCS = 1) | block addresses; CSD v2 capacity; erase unit from the new CSD | none |
 | E.030501-3 | 1-sector write with WRITE_BL_LEN 1024, PARTIAL 0 | legal by Table 4-4 of the SD spec | T.03.200-W |
 | E.030501-4 | High Speed switch refused, or a CRC error in the CMD6 status | stay at 25 MHz; the SD spec asks for a power cycle, which does not exist ([A3.05.03 TM3F04GUAI: power loss and resets during a write](03-power-loss-during-write.md) F.030503-10) | none |
-| E.030501-5 | A tool takes an identity report other than the chip's own registers as truth | tools read the CSD / CID | none |
+| E.030501-5 | The loader's flash-info answer taken by a tool as truth | tools read the CSD / CID, never the loader's flash-info | none |
 
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
@@ -100,7 +102,7 @@ A3.05.05 TM3F04GUAI: lock and write-protect support.
 | id | what is damaged | how | detection | recovery | prevention |
 |---|---|---|---|---|---|
 | C.030501-1 | Any sector | block address sent to a byte-addressed card (or the reverse) | read-back of self-identifying blocks (C6.01.02 The torn-write model and the damage radius) | restore from backup | R.030501-1 |
-| C.030501-2 | The CSD itself | a stray register-write command | CSD read at init (T.03.207-W) | may be permanent | the driver's command allow-list (A3.05.05 TM3F04GUAI: lock and write-protect support) |
+| C.030501-2 | The CSD itself | a stray register-write command | CSD read at init (T.03.207-W) | may be permanent | the driver's command allow-list ([A3.05.05 TM3F04GUAI: lock and write-protect support](05-lock-and-write-protect-support.md)) |
 
 ## 8. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |

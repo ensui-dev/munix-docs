@@ -25,6 +25,7 @@ for rings and copies, **false for an updater without D**.
 | F.010909-4 | munix@8e4d7b4 settings store: N slots (N set by the caller); each commit writes the whole image with a new sequence into a slot other than the one holding the newest valid image ("good"); open takes the valid slot with the largest sequence; a commit tries at most three slots and advances the sequence by the tries used if all fail; an unreadable slot at open makes the sequence jump by 4 × N; sequences ≤ 0 as int32 are invalid; a newer-format slot makes the store read-only; "no slot readable" refuses writes | [V] | munix@8e4d7b4:services/cfgstore/cfgstore.c:53, :96-122, :224-255; services/cfgstore/include/munix/cfgstore.h:30 |
 | F.010909-6 | munix@8e4d7b4 favourites (two halves): header {magic, version, seq, count, rec_crc, order, log_bad, crc}, record sectors, log sectors per half; a change writes one log entry {magic, seq = the half's seq, place, record, crc} and reads it back; a full log triggers a move into the other half: (1) clear the other header, (2) records, (3) zero and read back the log sectors, (4) header with seq = 1 + max of every sequence seen (unreadable sectors add 64); open: highest valid header, then its log entries whose seq matches, in place order | [V] + [S] | munix@8e4d7b4:services/favs/favs.c:11, :15-16, :75-77, :162; our library specification (move order) |
 | F.010909-8 | munix@8e4d7b4 library index: two copies; header {magic, version, seq, copy, used, table_crc, …, crc} and a table of CRC-32 per 8-sector block; a header is valid only with its CRC over 508 bytes, a matching copy, a nonzero sequence and bounded `used`; the highest valid sequence counts; a block failing its CRC later invalidates the copy and starts a rebuild; the index is a cache [V]. Update order (other copy's blocks, read back, table, then header) [S] | [V] + [S] | munix@8e4d7b4:services/library/index/idxfile.c:9, :21-25; our library specification |
+| F.010909-9 | The loader accepts a slot iff magic and header == copy at header.size | [S] | analysis of the stock loader (in prose) |
 | F.010909-10 | exFAT: create = VolumeDirty on, FAT, bitmap, entry, VolumeDirty back; delete = VolumeDirty on, entry, FAT, bitmap, VolumeDirty back; entry sets carry SetChecksum; FAT32 has no official order; FatFs names cross-links as the real danger | [S] | Microsoft exFAT file system specification; FatFs application notes (elm-chan) |
 | F.010909-11 | Emulation: 78 cuts at 13 points of a create/write/delete loop, both formats: music files whole every time, worst result unused clusters or a wrong free count on FAT32; 6 cuts on the card: no damage seen | [E] + [M] | ap30emu; REC:T25 2026-12-27, one unit |
 | F.010909-12 | A 2-sector internal commit ~5 ms average, 95 ms worst | [M] | REC:M12b 2026-12-23, one unit |
@@ -97,7 +98,8 @@ both halves in one erase group collateral loss of that group damages both → th
 *Proof.* The header's CRC covers table_crc; table_crc covers every block's CRC; each block's CRC covers its 8 sectors; a block that reverted or tore fails its
 CRC with probability 1 − 2⁻³² when read. ∎ The index is a cache: the detected case costs a rebuild, never data. CRCs are forgeable, so the reader must be
 total for any bytes (counts bound by part sizes, places recomputed: a parser property).
-**Firmware slots differ essentially:** their reader is the loader, not MUNIX (described in a later part). Defences: invalidate header **and** copy first, write the copy just before the header, and let the first stage check its own bytes
+**Firmware slots differ essentially:** the loader (the reader of firmware slots) checks only the header pair (F.010909-9), so under SM **a valid header over a
+partly old body boots**. Defences: invalidate header **and** copy first, write the copy just before the header, and let the first stage check its own bytes
 and every blob (B7.00.03, B3.01.04).
 
 ### 3.5 File-system updates: invariants and orders
@@ -149,7 +151,7 @@ invalidation [U basis for 1 s; the order costs nothing].
 | favourites | one change lost | each change applied or lost as a unit | halves in one group: both; halves apart: the state before the last move | total; count bounded |
 | internal index | rebuild | rebuild on a bad block | rebuild | totality (every count and walk bounded) |
 | card index | rebuild | rebuild | rebuild | totality; the card is hostile by default |
-| firmware slots | slot invalid, other slot boots | first-stage checks (B3.01.04) | other slot | out of scope here |
+| firmware slots | slot invalid, other slot boots | **valid header over old body possible**: first-stage checks (B3.01.04) | other slot | out of scope here |
 | user volume (FAT) | ≤ one step's clusters unowned | § 3.5 | intent log | hostile-volume rules |
 
 ## 4. Hardware constraints (forced by facts; no choices)
@@ -172,7 +174,7 @@ invalidation [U basis for 1 s; the order costs nothing].
 | E.010909-3 | A newer firmware's slot after a downgrade | read-only; an explicit reset action with a warning | — |
 | E.010909-4 | Collateral loss of the settings ring's erase group | second ring (mirror) in another group | T.01.224-W |
 | E.010909-5 | A log entry from a reverted move step | older sequence: never matches | T.01.921-E |
-| E.010909-6 | A firmware slot only partly written | the first stage checks its own bytes and each blob | — |
+| E.010909-6 | Valid firmware header over a partly old body | the first stage checks its own bytes and each blob | — |
 | E.010909-7 | Torn FAT sector shared with other files' chains | FAT2 pre-image / intent-log replay when the volume serial matches | — |
 | E.010909-8 | Target sector valid but different at recovery | leave it (another computer wrote it) | — |
 
@@ -212,14 +214,14 @@ invalidation [U basis for 1 s; the order costs nothing].
   - C6.05.01 The persistence model: prefix, subset, bounded window, and where the durability point can move — SM as the kernel's storage contract.
   - C6.05.02 Proof: the settings-store ring never goes back past the last durable commit (within a stated loss bound) — Claims 1-3 applied to today's store, with its audit.
   - C6.05.03 Proof: a base image in two halves plus a bound change log — Claims 4-5 applied to favourites.
-  - C6.05.04 Proofs: two copies with the header last, and the firmware slots — Claim 6 and the firmware-slot gap.
+  - C6.05.04 Proofs: two copies with the header last, and the firmware slots under a loader that checks only the header — Claim 6 and the firmware-slot gap.
   - C6.05.05 Composition: facts that span two stores — dependent records across stores.
   - C6.05.06 When an old copy may be destroyed — the durability condition before invalidating a copy.
   - C6.02.01 FAT32: the update order and its proof — data → FAT1 → FAT2 → entry with FAT2 as pre-image.
   - C6.02.02 exFAT: the update order, checksums and the bitmap — the exFAT order and SetChecksum.
   - C6.02.03 The pre-image intent log for shared metadata sectors, and who else wrote the volume — pre-images for shared metadata sectors.
   - C6.06.01 The settings store: the kernel's small whole-image store and its instances — ring geometry and the mirrored second ring.
-  - B7.00.03 Slot write order — invalidate first, header last, so one slot stays bootable.
+  - [B7.00.03 Slot write order](../../startup/09-images-slots-recovery/03-slot-write-order.md) — invalidate first, header last, so one slot stays bootable.
   - R1.01.10 C-10 The settings' second ring: alternated or mirrored — mirrored over alternated: downgrade-safe.
 - **Sideways:**
   - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](../02-memory-physics/08-nand-pages-blocks.md) — erase groups decide where copies may live.

@@ -51,6 +51,7 @@ T.02.254-W); usage rules **WORKING**.
 | F.020801-32 | MUNIX `rk_dmac1_init` (`soc/rknanod/dmac/dmac.c`): SFC, EBC, DMA2 held in reset; hclk on; sysdma reset pulse (~100-iteration loop); DmaCfgReg 0; ChEnReg 0xFF00; all five Mask = 0xFF00; all Clear = 0xFF; DMA_EN = 1; DSB. Templates: memory side on **AHB master 2**, peripheral side on **master 1**, LLIs fetched by master 1 (LMS 0), as stock; priority = channel number; FCMODE, FIFO_MODE, PROTCTL 1; memory side software handshake; 4,080-item blocks; DSB before CH_EN; `ChEnReg = 0x101 << ch` (no RMW) | [V] | munix@8e4d7b4 (code) |
 | F.020801-33 | MUNIX's driver: `dma_start` refuses MSIZE codes above 3 (16 items) and blocks above the block maximum (the header documents 0-3; earlier snapshots accepted 0-7); interrupt path: Tfr + Err per channel, Block per ring, IRQ 6 at NVIC priority 0xA0 (kernel-aware band), status bits cleared before callbacks, Err recovery = abort | [V] | munix@8e4d7b4 (code) |
 | F.020801-34 | MUNIX `rk_dma_abort` (dmac.c:243-257): CH_SUSP → FIFO_EMPTY (≤ 1 ms) → CH_EN off → wait (≤ 1 ms); a channel that does not stop stays suspended and "busy" (M-122 note) | [V] | munix@8e4d7b4 (code) |
+| F.020801-35 | The loader's MaskROM branch zeroes DMAC1 ch 0's +0x04, LLP0 and CTL0_H only, never ChEnReg; its normal boot path does not touch the DMACs | [V] | NOTES:loader |
 
 
 

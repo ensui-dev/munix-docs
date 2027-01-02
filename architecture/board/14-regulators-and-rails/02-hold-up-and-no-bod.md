@@ -48,7 +48,7 @@ F.031402-8] — the reason for a write blackout after a VBUS edge (its length an
 | --- | --- | --- | --- | --- | --- |
 | R.031402-1 | No "finish the write when power fails" logic can work; every persistent update must be safe against a cut at any instant | D1 | 0 · 0 · 0 · 0 (the cost sits in the record formats of C6) | false safety; torn state | SETTLED (forced by F.031402-1, F.031402-2) |
 | R.031402-2 | Nothing in the chip resets it in the sag region, so software must keep the system out of it by voltage thresholds (cut-off, write fence); the values are C-12's | D2, D3 | 0 · 0 · one battery reading per check · 0 | silent corruption near empty | WORKING C-12 |
-| R.031402-3 | There is no reset-cause register: whatever reads the cause at start must infer it from what it finds (a PMU register marker, a PMU-SRAM record with magic and CRC, VBUS, PLAYON) and accept "unknown" (the classifier: B6.00.02 Reading the evidence and classifying the last reset) | F.031402-4, F.031402-11 | 0 · 0 · 0 · 0 | mis-classified resets | SETTLED (forced by F.031402-4) |
+| R.031402-3 | There is no reset-cause register: whatever reads the cause at start must infer it from what it finds (PMU_SYS_REG3 marker, a PMU-SRAM record with magic and CRC, VBUS, PLAYON) and accept "unknown" (the classifier: [B6.00.02 Reading the evidence and classifying the last reset](../../startup/08-boot-choice/02-classification.md)) | F.031402-4, F.031402-11 | 0 · 0 · 0 · 0 | mis-classified resets | SETTLED (forced by F.031402-4) |
 | R.031402-4 | After an unexplained cold start, external chips may have seen a different dip than the SoC (the DAC resets itself at 0.95 V on VD): nothing may assume their registers survived; re-initialise them before use | F.031402-9 | 0 · 0 · the chips' normal start sequences · 0 | external chips left in a wrong state | SETTLED (forced by F.031402-9) |
 
 ## 5. Edge cases
@@ -85,7 +85,7 @@ None: hold-up cannot be extended in software, and adding capacitance is a hardwa
 - [A3.11.02 The eight-second power cut](../11-power-key-and-latch/02-eight-second-cut.md) — the hardware cut that clears PMU_SYS_REG0-3.
 - C10.01.01 Brown-out — the kernel's answer to the sag.
 - C10.01.02 Power loss at every point — the cut-anywhere analysis.
-- B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted — how start-up lives without a reset cause.
+- [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md) — how start-up lives without a reset cause.
 
 ## 10. Sources
 

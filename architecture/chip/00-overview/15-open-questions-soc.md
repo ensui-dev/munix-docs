@@ -36,6 +36,7 @@ Status: **WORKING** (register of open items).
 | T.02.008-W | RS2: core B increments a HIGHRAM1 counter; core A SYSRESETREQs into an image that reads it twice at entry before touching the CRU | [A2.00.12 Reset survival matrix](12-reset-survival-matrix.md) | [A2.08.07 DMA after a CPU reset: stop the masters first](../08-dmac/07-dma-after-cpu-reset.md) |
 | T.02.009-W | Does a DMAC1 channel keep running across SYSRESETREQ? | [A2.00.11 Init and teardown orders the hardware forces](11-init-and-teardown-orders.md) | [A2.00.12 Reset survival matrix](12-reset-survival-matrix.md), [A2.08.07 DMA after a CPU reset: stop the masters first](../08-dmac/07-dma-after-cpu-reset.md) |
 | T.02.010-W | F1, narrowed by REC:T40 (GRF, GPIO2, SYS_REG0-2 kept): marks in one spare CRU divider, a GPIO0/1 output, SYS_REG3; fire the watch… | [A2.00.12 Reset survival matrix](12-reset-survival-matrix.md) | [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md), [A2.06.01 GRF: register map and write masks](../06-grf/01-registers.md), [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../06-grf/04-inter-con0.md), [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md), [A2.10.03 Watchdog: what its reset resets and keeps](../10-watchdog/03-reset-scope.md), [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](../11-timers/02-time-base-facts.md) |
+| T.02.011-D | What are the three words the boot ROM leaves at 0x0305_0000? | [A2.00.02 Address map, core A](02-address-map-core-a.md) | — |
 | T.02.012-D | Do 0x00FF_FFFC and 0x02FF_FFFC fault? | [A2.00.03 Address map, core B](03-address-map-core-b.md) | [A2.00.08 Holes, aliases and false "accesses" in the map](08-holes-and-aliases.md), [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md) |
 | T.02.050-W | Identity and reset state at entry (ID regs, CCR, AIRCR, AFSR, ACTLR, DHCSR) on both cores | [A2.01.01 Identity and build options of the two cores](../01-cortex-m3-cores/01-identity-and-options.md) | — |
 | T.02.051-W | MPU last proof: write 5 to MPU_CTRL, RNR, RASR, read back, write 0, both cores | [A2.01.01 Identity and build options of the two cores](../01-cortex-m3-cores/01-identity-and-options.md) | — |
@@ -97,6 +98,7 @@ Status: **WORKING** (register of open items).
 | T.02.136-W (also T.01.105-W, T.01.203-D, T.11.022-W) | F1-T10: decode the same 10 s of FLAC on core B at 100, 144, 200 MHz; render the same UI frame sequence on core A at… | [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) | — |
 | T.02.137-W | Core-A write faults into HIGHRAM at high core-B clock ([EM §18.2]); find the exact threshold for bits 15:14 (TRM ~150 MHz, stock 300 MHz): co… | [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) | — |
 | T.02.138-W | PMU-SRAM across the sleep flow (VD_LOGIC off, GPIO2 wake; may need the 8 s hold if wake fails): write a pattern with CRC, enter the flow, wake by GPIO2… | [A2.03.05 PMU-SRAM: the RAM that survives resets](../03-sram-and-boot-rom/05-pmu-sram.md) | — |
+| T.02.139-W | Dump 0x0308_8000-0x0308_800B from a minimal image right after entry (before touching that area), on a cold boot and after a soft reset | [A2.03.04 Boot ROM and the remap bit](../03-sram-and-boot-rom/04-boot-rom-and-remap.md) | — |
 | T.02.150-W | Does gating core A's clock (clk_sys_core) also stop pclk_logic and so the WDT? | [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) | A2.00.10 Registers with whole-chip effects, [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md), [A2.10.02 Watchdog: clocking](../10-watchdog/02-clocking.md) |
 | T.02.152-W | What does SOFTRST3 bit 5 reset? | [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) | — |
 | T.02.153-W | What survives the 0xFDB9 global reset? (GRF, GPIO2, SYS_REG0-2 answered by REC:T40: kept; left: the CRU mark, PMU-SRAM, SYS_REG3) | [A2.04.01 CRU registers and write-mask semantics](../04-cru/01-registers.md) | [A2.03.05 PMU-SRAM: the RAM that survives resets](../03-sram-and-boot-rom/05-pmu-sram.md), [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md) |
@@ -177,7 +179,7 @@ Status: **WORKING** (register of open items).
 | T-UA1 | Build configuration of UART1 (and UART0) | [A2.14.01 UART blocks (DW_apb_uart, six instances)](../14-uart/01-block.md) |
 | T-UA3 | Busy-detect: is an LCR write during RX dropped? | [A2.14.01 UART blocks (DW_apb_uart, six instances)](../14-uart/01-block.md) |
 | T-UA4 | Does a long break at the module's RX change its behaviour?  | [A2.14.01 UART blocks (DW_apb_uart, six instances)](../14-uart/01-block.md) |
-| T-UA5 | UART output still being sent at image entry | [A2.14.02 UART1 route A: the link to the Bluetooth module](../14-uart/02-uart1-for-bluetooth.md) |
+| T-UA5 | Loader tail at image entry (b1's T-B1) | [A2.14.02 UART1 route A: the link to the Bluetooth module](../14-uart/02-uart1-for-bluetooth.md) |
 | T-UA6 | Back-powering of the unpowered JieLi through TX | [A2.14.02 UART1 route A: the link to the Bluetooth module](../14-uart/02-uart1-for-bluetooth.md) |
 | T-UA7 | Does an APB access to a pclk-gated UART stall? (WDT armed; REC:T22 on I2C0: no stall, store lost, old value read) | [A2.14.01 UART blocks (DW_apb_uart, six instances)](../14-uart/01-block.md) |
 | — | Does the controller monitor SCL (honour stretching, count t_HIGH from the real rising edge)? | [A2.15.01 I2C controllers (I2C0-2)](../15-i2c/01-block.md) |
@@ -185,7 +187,7 @@ Status: **WORKING** (register of open items).
 | — | Is SDA ever low at boot after a WDT reset during an RTC read? | [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../15-i2c/03-bus-recovery.md) |
 | — | Does `EXT_PORT` show the pad level while the pad is muxed to I2C? | [A2.15.01 I2C controllers (I2C0-2)](../15-i2c/01-block.md) |
 | — | Spec-driven CLKDIV (5, 3) on the DAC | [A2.15.02 I2C timing: SCL generation and specification compliance](../15-i2c/02-timing-compliance.md) |
-| T-SP1 | CRU gate / reset state at image entry | [A2.16.01 SPI0/SPI1: the block and why it stays off on the AP30](../16-spi/01-block-and-why-unused.md) |
+| T-SP1 | CRU gate / reset state at image entry (what the ROM and loader leave) | [A2.16.01 SPI0/SPI1: the block and why it stays off on the AP30](../16-spi/01-block-and-why-unused.md) |
 | T-SP2 | Does a block held in soft reset (or with pclk gated) ignore writes? | [A2.16.01 SPI0/SPI1: the block and why it stays off on the AP30](../16-spi/01-block-and-why-unused.md) |
 | T-SP3 | Does IPR = 1 on an idle controller assert NVIC line 27? | [A2.16.01 SPI0/SPI1: the block and why it stays off on the AP30](../16-spi/01-block-and-why-unused.md) |
 | T-RT1 | Is the RTC's INT (or CLKOUT) wired to a SoC GPIO? | [A2.17.01 No on-chip RTC: wall time from the external RTC and TIMER1](../17-rtc/01-no-on-chip-rtc.md) |
@@ -208,6 +210,7 @@ Status: **WORKING** (register of open items).
 | EMMC-P1-E | Does EMMC PWREN switch the SD NAND's supply? | [A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../18-mshc/06-emmc-host.md) |
 | EMMC-E2 | Does SOFTRST1 bit 2 reset this host? | [A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](../18-mshc/01-architecture.md) |
 | EMMC-E3 | Does `RST_n` = 0 do anything? | [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](../18-mshc/05-interrupts-and-errors.md) |
+| EMMC-E4 | ROM's handling of GPIO0_A0 | [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](../18-mshc/05-interrupts-and-errors.md) |
 | EMMC-E5 | CMDARG parking on this card | [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](../18-mshc/05-interrupts-and-errors.md) |
 | EMMC-E6 | Even-ratio rule at HS | [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../18-mshc/04-clocking-and-low-power.md) |
 | SDMMC-S1 | Does any GPIO switch the slot's supply? | [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) |
@@ -216,7 +219,7 @@ Status: **WORKING** (register of open items).
 | SDMMC-S4 | Clock-pin current with no card | [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) |
 | SDMMC-S5 | `i2c1_sel` routing | [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) |
 | — | Is `sfc_int` high at image entry (TXE with IMR = 0)? | [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) |
-| — | SFC state at image entry | [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) |
+| — | SFC state left by the loader's probe | [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) |
 | — | AHB access to the SFC with its soft reset held | [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) |
 | — | AHB access with `hclk_sfc` gated | [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) |
 | — | Current saved by gating both SFC clocks | [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) |
@@ -226,6 +229,7 @@ Status: **WORKING** (register of open items).
 | — | Cost of a 512-byte FIFO fill on the device (t_f) | [A2.20.03 USB endpoints, FIFO windows and throughput](../20-usb-otg/03-endpoints-and-throughput.md) |
 | — | Does `PCGCCTL.StopPclk` in bus suspend lower the current and resume cleanly? | [A2.20.02 USB PHY, clocks, resets and suspend](../20-usb-otg/02-phy-and-suspend.md) |
 | — | What does an access to 0x60090000 do? | [A2.20.05 The 0x6009_0000 "DISPLAY2" window](../20-usb-otg/05-display2-window.md) |
+| — | Does the vendor reboot reach the loader after § 9.5? (answered 2027-01-01 for MUNIX's restart: yes with the PHY's power-on values, 3/3, and the watchdog stopped by its own soft reset before the reset request, [A2.10.03 Watchdog: what its reset resets and keeps](../10-watchdog/03-reset-scope.md) F.021003-14) | [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](../20-usb-otg/04-interrupts-and-states.md) |
 | — | Access with `hclk_usbc` gated: stall or fault? | [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](../20-usb-otg/04-interrupts-and-states.md) |
 | — | `hclk` floor for HS on this core | [A2.20.02 USB PHY, clocks, resets and suspend](../20-usb-otg/02-phy-and-suspend.md) |
 | — | Does the session-end interrupt fire on a cable pull? | [A2.20.06 VBUS sensing](../20-usb-otg/06-vbus-sensing.md) |
@@ -318,7 +322,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | --- | --- | --- | --- | --- | --- | --- |
 | R.020015-1 | An [U] fact can be relied on or rejected only through a test that could refute it: every [U] fact in A2 carries a test id (or a legacy id until numbered) and every test states the expected and the refuting result in its home document | the template's § 8 rule | RAM 0 · code 0 · cycles 0 · battery 0 (documentation) [D] | unfalsifiable facts | SETTLED (template) | R2.02.02 Tests of A2: the SoC |
 | R.020015-2 | A rule resting on an untested fact is only as firm as that fact: a design rule whose status depends on an open test names that test in its trace and inherits its weakest status | the template's status rule | RAM 0 · code 0 · cycles 0 · battery 0 (documentation) [D] | silent assumptions | SETTLED (template) | every B/C document's § 4 |
-| R.020015-3 | A trial image can leave the player non-booting or hung, and the only proven way back is the 8 s Power cut into loader mode with the cable in, restoring FW1/FW2 (writes outside those regions can brick): a device test of kind W is safe only with writes only inside FW1/FW2, and the cable and the 8 s cut at hand where it may hang | recovery facts (B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut) | RAM 0 · code 0 · cycles 0 · battery 0; a device session per image [D] | bricking risk | SETTLED (forced by the recovery facts) | R2.03.01 Test images: device tests grouped into trial images |
+| R.020015-3 | A trial image can leave the player non-booting or hung, and the only proven way back is the 8 s Power cut into loader mode with the cable in, restoring FW1/FW2 (writes outside those regions can brick): a device test of kind W is safe only with writes only inside FW1/FW2, and the cable and the 8 s cut at hand where it may hang | recovery facts ([B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](../../startup/02-loader/05-recovery-path.md)) | RAM 0 · code 0 · cycles 0 · battery 0; a device session per image [D] | bricking risk | SETTLED (forced by the recovery facts) | R2.03.01 Test images: device tests grouped into trial images |
 
 
 

@@ -103,7 +103,7 @@ for the set while playing [D from F.030202-13].
 - [A3.17.02 U7 "A80Q": the analog audio switch ahead of the amplifier (candidate WSP6580Q)](../17-unidentified-parts/02-u7-a80q-audio-switch.md) — the switch's own properties.
 - [A3.18.01 U8 "7227": the USB 2.0 DPDT switch (SGM7227 Rev B.2)](../18-sgm7227-usb-switch/01-identity-switching-and-timing.md) — the USB switch at the start of the USB DAC route.
 - [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../03-alc5686-usb-audio/05-usb-switch-7227.md) — the USB data path.
-- B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — the first stores at every start.
+- [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — the first stores at every start.
 - C1.01.23 Amplifier, mute and source lines (RT6863 and the source switch U7) — the driver interface of these lines.
 - C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request — the plug edge and the mute.
 - [A3.02.03 RT6863: pops, and its order with the DAC and the mute](03-pops-and-sequencing.md) — the order of these lines with the DAC.

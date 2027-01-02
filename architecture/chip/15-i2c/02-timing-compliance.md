@@ -37,7 +37,7 @@ of ≲ 10 kΩ exist. The controller caps the bus at 400 kHz. Status: formula SET
 | 25 MHz | today (even split, 400 kHz) | 4 / 4 | 390.6 kHz | 1.28 / 1.28 µs | **no (−1.5 %)** |
 | 25 MHz | spec-driven | 5 / 3 | 390.6 kHz | 1.60 / 0.96 µs | yes |
 | 36 MHz | PV-36, either split (div 12) | 6 / 6 | 375 kHz | 1.33 / 1.33 µs | yes |
-| 24 MHz | T-144 at 48/24 (div 8) | 4 / 4 | 375 kHz | 1.33 / 1.33 µs | yes |
+| 24 MHz | T-144 at 48/24, or the loader-era pclk (div 8) | 4 / 4 | 375 kHz | 1.33 / 1.33 µs | yes |
 | 75 MHz | stock, 400 kHz (DAC) | 12 / 12 | 390.6 kHz | 1.28 / 1.28 µs | no |
 | 75 MHz | stock, 200 kHz (RTC read) | 23 / 24 (H ≥ L) | 199.5 kHz | 2.45 / 2.56 µs | yes |
 | 75 MHz | stock, 100 kHz (RTC write) | 47 / 47 | 99.7 kHz | 5.01 / 5.01 µs | yes (Standard needs 4.7 / 4.0) |
@@ -111,7 +111,7 @@ costs ≥ 2 ms of blocking main-loop time in stock [D].
 ## 9. Cross-links
 - Up: [A2.15.01 I2C controllers (I2C0-2)](01-block.md) — phases and registers; [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../04-cru/09-reachable-operating-points.md) — the pclk each point gives; [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md) — the DAC's control-port limits; [A3.00.08 Voltage domains, level translation and back-powering](../../board/00-board/08-voltage-domains.md) — the pull-up rail question.
 - Up (physics): [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](../../physics/04-buses-and-signals/04-open-drain-and-i2c.md) — rise times and pull-ups.
-- Down: C1.01.14 I2C: transactions for named devices — the driver contract; B5.01.09 I2C controller init, re-time and bus recovery (door operation 9) — I2C init and re-time; C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — pclk consumers re-timed at a regime switch; C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — volume writes.
+- Down: C1.01.14 I2C: transactions for named devices — the driver contract; [B5.01.09 I2C controller init, re-time and bus recovery (door operation 9)](../../startup/07-door-operations/09-i2c-init-recover.md) — I2C init and re-time; C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — pclk consumers re-timed at a regime switch; C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — volume writes.
 - Sideways: [A2.15.04 I2C devices per bus and route](04-devices-per-bus.md) — which slave limits apply; [A3.15.01 AT85163S RTC: identity and registers](../../board/15-at85163s-rtc/01-identity-and-registers.md) — the RTC's bus limit.
 
 ## 10. Sources

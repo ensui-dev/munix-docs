@@ -33,7 +33,7 @@ M4D); the regime choice is T-144 (C-3 closed).
 | F.020402-16 | An earlier note gave "≈ 14 µs at 24 MHz" for the same 328 cycles (the right count at the wrong reference: 328 cycles at Fref 24 MHz is the estimate for REFDIV 1, not a measurement) and "≈ 73 µs at refdiv 1" as the TRM worst case (the datasheet gives 62.5 µs); corrected in R1.05.01 | [D] | NOTES:hardware (correction) · DS-RKNanoD-1.8 table 3-5 |
 | F.020402-17 | Stock 200 MHz: REFDIV 6, FBDIV 100, POSTDIV1 1, POSTDIV2 2, DSMPD 1 → Fref 4 MHz, VCO **400 MHz** (the floor), 200 MHz out; written as APLL_CON0 = 0xFFFF_1064, APLL_CON1 = 0x11FF_1086 | [V] | stock-V1.7.8 |
 | F.020402-18 | MUNIX uses the same factors (`first.c`, `system.c`: refdiv 6, fbdiv 100, postdiv 1 × 2) | [V] | munix@8e4d7b4 (code) |
-| F.020402-19 | At image entry core A runs at 48 MHz from the PLL | [M] | REC:T0 |
+| F.020402-19 | The loader hands over with core A at 48 MHz from the PLL | [M] | REC:T0 |
 | F.020402-20 | APLL_CON1 bit 15 `rstmode` (TRM: PLL reset select, 0 internal, 1 software reset; on the sibling Linux PLL a power-down source select): stock and MUNIX set it before PD and never clear it; its effect is unknown | [V] [U] effect | — |
 | F.020402-21 | No PLL-lock interrupt, no clock monitor, no "lost lock" event: a PLL that loses lock while running is invisible to software | [V] absence | TRM-RKNanoD-1.0 ch3 |
 | F.020402-22 | PLL supplies: VDD_PLL (1.08-1.2-1.32 V) and VCC_PLL "PLL analog power" (1.35-3.3-3.63 V) | [V] | DS-RKNanoD-1.8 recommended operating conditions |
@@ -119,7 +119,7 @@ C4.01.04 System PLL VCO, C4.01.05 PLL-off playback: the crystal as a deeper stat
 | --- | --- | --- | --- |
 | E.020402-1 | PLL fails to lock (supply droop at low battery or cold, VCO out of range, damaged part) | stay in slow mode, report, run degraded at 24 MHz; keep audio (independent ACODEC PLL); an MP3 decode that then misses its deadline is reported, never an unreported underrun | T.02.156-W |
 | E.020402-2 | PLL loses lock while running (supply glitch) | no indication exists; only margin (R.020402-6) protects | - |
-| E.020402-3 | Image entry with an unknown or odd PLL state (48 MHz seen, F.020402-19; SYSRESETREQ from an image that left anything) | first clock set-up: slow mode, power the PLL down, program, lock with timeout | - |
+| E.020402-3 | Loader hands over with an unknown or odd PLL state (48 MHz seen, F.020402-19; SYSRESETREQ from an image that left anything) | first clock set-up: slow mode, power the PLL down, program, lock with timeout | - |
 | E.020402-4 | A table row with Fref < 1 MHz or VCO outside 400-1600 MHz | rejected at build time (R.020402-4) | - |
 | E.020402-5 | Invalid FBDIV (15; or 12-14 against ch3.10 B) | rejected at build time; 12-14 avoided because the two TRM lists disagree | - |
 | E.020402-6 | `rstmode` left at 1 (stock and MUNIX) | keep the measured-good value until T.02.158-W | T.02.158-W |

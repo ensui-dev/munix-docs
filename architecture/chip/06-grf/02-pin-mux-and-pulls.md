@@ -32,6 +32,7 @@ Facts **SETTLED** [V TRM ch4, DS V1.8] except the pull-bit polarity on this chip
 | F.020602-14 | Stock's pull helper writes the pull bit together with its write-enable bit | [V] | stock-V1.7.8 |
 | F.020602-15 | Stock's route helpers (I2C0/1/2, SPI0/1, UART1/2, I2S0, I2S1) write IOMUX_CON fields; the I2C0 helper uses a read-OR store: it can set but never clear a route bit (route 2 → 1 gives the reserved 3) | [V] | stock-V1.7.8 |
 | F.020602-16 | Stock's reboot routine writes every IOMUX and PULL of banks 0-2 = 0xFFFF0000: all pins GPIO, all pulls **on** (then DDR = 0 on all three banks, [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md)) | [V] | stock-V1.7.8 |
+| F.020602-17 | The loader's MaskROM branch writes 0xFFFF0000 to all IOMUX and PULL | [V] | NOTES:loader |
 | F.020602-18 | Stock sets pins mux → DDR → DR (a glitch is possible for a few bus cycles when DR held the opposite level) | [V] | the stock board pin set-up |
 | F.020602-20 | A CMOS input held near mid-supply turns on both transistors of its input stage: tens of µA to over a mA of through current, and oscillation if noise crosses the threshold. The RKNanoD's Schmitt inputs (hysteresis typ 0.5 V) stop oscillation but not the through current at a mid-rail level | [S] [D] | TI SCBA004 · from V thresholds |
 | F.020602-21 | Unbonded pads sit at a rail with their reset pull on; disabling that pull makes a floating input. Stub lines to the empty eMMC footprint (GPIO0_A7, B0, B1, B2): a few cm of trace, no load; the default pull-up keeps them high; without it they float and pick up crosstalk from the busy SD-NAND lines beside them | [V] [D] | NOTES:hardware · board photo |
@@ -149,7 +150,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | E.020602-4 | IOMUX_CON[13] (i2s1_sel) changed with the GPIO0A pad muxes untouched | only I2S1's inputs move (D4); whether it does anything else is untested | I2S Q6, home [A2.23.01 I2S block (I2S0 / I2S1)](../23-i2s/01-block.md) |
 | E.020602-5 | Changing a pin from input to output while an external driver drives it the other way (e.g. GPIO2_3 while charging) | contention until corrected; forbidden for STAT ([A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md)); for others read the input first | — |
 | E.020602-6 | GRF write while the other core writes the same register | safe for different bits (mask, R.020601-2) | — |
-| E.020602-7 | Stock's reboot routine leaves every pin GPIO input with pull on | next image sees the reset-like pin state (not POWERHOLD-safe: [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md)) | T.02.208-W |
+| E.020602-7 | Stock's reboot routine and the loader's MaskROM branch leave every pin GPIO input with pull on | next image sees the reset-like pin state (not POWERHOLD-safe: [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md)) | T.02.208-W |
 
 
 

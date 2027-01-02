@@ -55,7 +55,7 @@ keeping the clock across a restart (O.021102-2 in [A2.11.02 TIMER ch1 as the tim
 independent of the APB changes the kernel makes; (5) ch1: CONTROLREG = 0; LOAD1 = LOAD0 = 0xFFFFFFFF; CONTROLREG = 0x1 (enable, reload,
 masked); (6) ch0: CONTROLREG = 0; INTSTATUS = 1; read INTSTATUS back; (7) NVIC line 19: priority, clear pending (after step 6 so a stale
 level does not re-pend), enable; (8) verify the clock runs: two reads around a fixed busy loop must differ, else record the fault in
-PMU-SRAM and reset. **Teardown** (before reboot/power-off): ch0 CONTROLREG = 0, INTSTATUS = 1, NVIC line 19 disabled and un-pended; ch1 may keep running (a few µW [U]). **After a PD_LOGIC power-down:** the block is reset; carry the old
+PMU-SRAM and reset. **Teardown** (before reboot/power-off): ch0 CONTROLREG = 0, INTSTATUS = 1, NVIC line 19 disabled and un-pended (the loader leaves pending bits set); ch1 may keep running (a few µW [U]). **After a PD_LOGIC power-down:** the block is reset; carry the old
 value plus the slept time (RTC, 1 s resolution) as an offset so time stays monotonic.
 
 ## 4. Hardware constraints
@@ -78,7 +78,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | --- | --- | --- | --- |
 | E.021101-1 | Reading CURRENT_VALUE of a disabled channel | returns the frozen count or LOAD [U]; never used as time | — |
 | E.021101-2 | CONTROLREG written while enabled (e.g. unmask only) | outside the spec ("only allowed to re-config registers when timer_en is low") → disable, reconfigure, enable | — |
-| E.021101-3 | Image entry | full D3 init | — |
+| E.021101-3 | Image entered after the loader (the loader does not touch TIMER) | full D3 init | — |
 | E.021101-5 | Core B enables line 19 by mistake | double handling; core-B NVIC enable mask fixed at build; core B's start asserts line 19 disabled | — |
 | E.021101-6 | Stock's 1 ms soft-reset pulse | wastes 1 ms per start; a few counter clocks suffice (synchronous reset needs ≥ 1-2 clocks of the slowest domain) | — |
 

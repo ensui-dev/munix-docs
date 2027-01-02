@@ -19,11 +19,12 @@ record. A CRC is affine over GF(2): anyone can restore any CRC by choosing n bit
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
 | F.010904-1 | A k-bit CRC with generator G (degree k, constant term 1) appends the remainder of D(x)·xᵏ mod G; every codeword is a multiple of G; a received C + E passes iff G \| E | [S] | standard coding theory: Peterson & Weldon, *Error-Correcting Codes* 2nd ed., 1972 |
-| F.010904-2 | CRCs in the system: stock settings CRC-8 (0x1D) [S]; SD data lines CRC-16/CCITT (0x1021) [S SD301] (its ROM and loader uses: described in a later part); MUNIX records and blobs CRC-32/IEEE 802.3 (0x04C11DB7, reflected 0xEDB88320) [V]; Rockchip image trailer RKCRC32 (0x04C10DB7, init 0, MSB-first, stored LE) [S] | [V] + [S] | munix@8e4d7b4:soc/rknanod/src/crc32.c:28, kernel/guard/src/guard.c:14; analyses of the stock image and the container format |
+| F.010904-2 | CRCs in the system: stock settings CRC-8 (0x1D) [S]; SD data lines CRC-16/CCITT (0x1021) [S SD301], also used by the loader's IDB words at +0x50 and the MaskROM download [S]; MUNIX records and blobs CRC-32/IEEE 802.3 (0x04C11DB7, reflected 0xEDB88320) [V]; Rockchip image trailer RKCRC32 (0x04C10DB7, init 0, MSB-first, stored LE) [S] | [V] + [S] | munix@8e4d7b4:soc/rknanod/src/crc32.c:28, kernel/guard/src/guard.c:14; analyses of the stock image, the loader and the container format |
 | F.010904-3 | SD bus: CRC-7 per command and response; CRC-16 (x¹⁶ + x¹² + x⁵ + 1) **per DAT line per block** (in 4-bit mode each line carries 1,024 bits of a 512-byte block); a bad block is discarded with all later blocks of the write | [S SD301] | SD301 § 4.5, § 4.3.4 |
 | F.010904-4 | No CRC instruction in the ARMv7-M Thumb-2 set; no CRC or hash unit in the RKNanoD's block list | [V absence] | Arm DDI 0403E (ARMv7-M ARM) instruction set; RKNanoD TRM V1.0 ch1 block list |
 | F.010904-5 | CRC-32 from a 1 KiB byte table ≈ 11 cycles/byte from SYSRAM [E]; with a 64-byte nibble table ≈ 15 cycles/byte [E]; SHA-256 ≈ 1.65 µs/byte at 48 MHz = 79 cycles/byte [S]; internal flash reads 19.8 MB/s with DMA [M] | [E] + [S] + [M] | munix@8e4d7b4:soc/rknanod/src/crc32.c:6 (ap30emu), kernel/guard/include/munix/kguard.h:8-9 (comments); our architecture notes; REC:M6b 2026-11-30, one unit |
-| F.010904-6 | Record magics: `MXST` 0x5453584D (settings), `MXFV` 0x5646584D and `MXFL` 0x4C46584D (favourites header and log), `MRES` 0x5345524D (resource store) [V]; the firmware container's `RKnanoFW` [S]. The CRCs cover the magic and every header field: settings over the 12 header bytes then the image; favourites and index over 508 bytes from the magic [V] | [V] + [S] | munix@8e4d7b4:services/cfgstore/include/munix/cfgstore.h:25, services/cfgstore/cfgstore.c:46-48, services/favs/favs.c:8-9, :45, services/res/include/munix/res.h:17, tools/mkimage.py:72, services/library/index/idxfile.c:22 |
+| F.010904-6 | Record magics: `MXST` 0x5453584D (settings), `MXFV` 0x5646584D and `MXFL` 0x4C46584D (favourites header and log), `MRES` 0x5345524D (resource store) [V]; the firmware container's `RKnanoFW` at +0x1F8, which the loader checks [S]. The CRCs cover the magic and every header field: settings over the 12 header bytes then the image; favourites and index over 508 bytes from the magic [V] | [V] + [S] | munix@8e4d7b4:services/cfgstore/include/munix/cfgstore.h:25, services/cfgstore/cfgstore.c:46-48, services/favs/favs.c:8-9, :45, services/res/include/munix/res.h:17, tools/mkimage.py:72, services/library/index/idxfile.c:22 |
+| F.010904-7 | The loader accepts a slot iff magic and header == copy at header.size; nothing checks the stage-3 table or the sections it copies | [S] | analysis of the stock loader (in prose) |
 | F.010904-8 | Sequence, place and dependency fields: settings slot sequence; favourites header and log sequence and the log's `place`; index header sequence and `copy`; index identity (serial, size, folder signatures) [V]. A build identity of a blob was missing at the v1 snapshot [S] | [V] + [S] | munix@8e4d7b4:services/cfgstore/cfgstore.c:52, services/favs/favs.c:15-16, :75, services/library/index/idxfile.c:9, :21 |
 | F.010904-9 | The public recovery tool compares SHA-256 of the slot bytes with the list of official images [S]; the resource store checks a container's SHA-256 and a module's CRC-32 [V] | [S] + [V] | ap30-recovery (public release); munix@8e4d7b4:services/res/include/munix/res.h:9 |
 | F.010904-10 | HMAC-SHA-256 truncated to 128 bits: forgery probability ≤ q · 2⁻¹²⁸ plus the PRF advantage of HMAC | [S] | Bellare, CRYPTO 2006 |
@@ -52,7 +53,7 @@ x^(order/q) ≠ 1 for every prime q dividing it). About 80 lines of C and Python
 | CRC | G (normal form) | (x+1) \| G | period (bits) | first weight-3 / -4 / -5 codeword length | HD by data length |
 |---|---|---|---|---|---|
 | stock settings CRC-8 | 0x1D | no | 255 | 22 / — / — | HD 2 beyond 247 data bits |
-| CRC-16/CCITT (SD lines) | 0x1021 | yes | 32,767 | none (odd) / 17 / none (odd) | HD 4 up to 32,751; HD 2 beyond |
+| CRC-16/CCITT (SD lines, IDB +0x50, MaskROM download) | 0x1021 | yes | 32,767 | none (odd) / 17 / none (odd) | HD 4 up to 32,751; HD 2 beyond |
 | **CRC-32/IEEE 802.3 (MUNIX)** | 0x04C11DB7 | no | 4,294,967,295 | 91,640 / 3,007 / 301 | **HD 6 ≤ 268, HD 5 ≤ 2,974, HD 4 ≤ 91,607, HD 3 beyond** |
 | CRC-32C (Castagnoli) | 0x1EDC6F41 | yes | 2,147,483,647 | none / 5,276 / none | HD 6 ≤ 5,243; HD 4 beyond (to 2³¹) |
 | Koopman 32K (0xBA0DC66B in his notation) | 0x741B8CD7 | yes | — | none / 16,393 / none | HD 6 ≤ 16,360; HD 4 beyond |
@@ -61,7 +62,7 @@ x^(order/q) ≠ 1 for every prime q dividing it). About 80 lines of C and Python
 Agrees with Koopman's published tables where they exist [S Koopman, DSN 2002; Koopman & Chakravarty, DSN 2004].
 **Findings [D].** (1) RKCRC32 differs from IEEE in one coefficient (x¹²), which makes it divisible by x + 1 (all odd-weight errors caught) and
 shortens its period; for files ≤ 85 MiB (every firmware ≤ 30 MiB) it catches every 1-, 2- and 3-bit error and every odd-weight error, random damage
-passing with 2⁻³²: a sound transport check. (2) Stock's CRC-8 is the weak link of stock's data: a torn block passes 1 in 256,
+passing with 2⁻³²: a sound transport check the loader never uses. (2) Stock's CRC-8 is the weak link of stock's data: a torn block passes 1 in 256,
 two flips 255 bits apart always pass: one reason stock loses or mangles settings after bad power-offs (MUNIX never touches that block).
 
 ### 3.3 HD at the lengths MUNIX uses
@@ -130,8 +131,9 @@ At T-144 (core A 144 MHz) with CRC-32 ≈ 11 cycles/B (byte table) and SHA-256 �
 
 With a nibble table (≈ 15 cycles/B) the CRC column grows by ≈ 36 %; at 200 MHz + response the cycle counts change with the regime (A1.02.02 R.010202-2),
 so the table is not converted by the clock ratio. Read and CRC overlap when the CRC runs on the DMA'd buffer behind the next read. Consequence: CRC-32 at
-boot and in the scrub; SHA-256 once per install. **The loader's check:** described in a later part.
-A first-stage self-check (B3.01.04) checks the stage's own bytes from inside.
+boot and in the scrub; SHA-256 once per install. **The loader's check as a code [D]:** header == copy detects any damage confined to one of the two
+512-byte sectors with certainty, passes identical damage to both and a stale identical pair; it covers 1,024 of up to 31 million bytes (F.010904-7).
+The gap is closed from inside by a first-stage self-check (B3.01.04).
 
 ## 4. Hardware constraints (forced by facts; no choices)
 
@@ -150,7 +152,7 @@ A first-stage self-check (B3.01.04) checks the stage's own bytes from inside.
 | E.010904-2 | Torn record whose bytes happen to pass the CRC | probability 2⁻³²; carried as the residual in every proof (A1.09.09) | — |
 | E.010904-3 | Valid CRC, older record (lost write) | only a sequence number tells | — |
 | E.010904-4 | Valid CRC, wrong place (misdirected) | place field | — |
-| E.010904-5 | Damage the loader does not see | the first stage checks its own bytes | — |
+| E.010904-5 | Identical damage to the loader's header and copy (stale pair) | loader accepts; the first stage checks its own bytes | — |
 | E.010904-6 | A crafted file with a correct CRC (card written by a computer) | readers are total for any bytes (every count and walk bounded, places recomputed); the CRC proves nothing about the writer | — |
 
 ## 6. Optimisations
@@ -185,7 +187,7 @@ A first-stage self-check (B3.01.04) checks the stage's own bytes from inside.
   - C6.04.03 RKCRC32, the container's check value — the image trailer CRC and where it is checked.
   - C6.04.04 Records that say what, where, when and for whom they are — magic, version, length, sequence, place.
   - C6.04.06 The undetected-error budget, per store and per year — the 2⁻³² residual summed over a life.
-  - B3.01.04 Start-stage self-check and the manifest build id — the first stage checks its own bytes.
+  - [B3.01.04 Start-stage self-check and the manifest build id](../../startup/03-start-stage/04-self-check.md) — the first stage checks its own bytes, closing the loader's gap.
 - **Sideways:**
   - A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core — hashes, MACs and signatures for checks against a party.
   - [A1.09.09 Crash consistency: persistence models and atomicity by copies and logs](09-crash-consistency.md) — the 2⁻³² residual carried through every crash proof.

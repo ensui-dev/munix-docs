@@ -8,7 +8,7 @@
 the host": a cut during a write may lose the sectors written **and, by the letter of the spec, other data**. An SLC chip has no paired
 pages, so shared-cell damage should not apply here (SLC not confirmed), but the controller's tables and a block being merged can be hit.
 The evidence is 7 cuts on this chip with no damage: that bounds the harm rate below 35 % of cuts (95 %). Resets are a second danger: an
-SoC reset does not reset the chip, and **the chip is identified again from the start after a reset**, which the SD specification lets end a write in
+SoC reset does not reset the chip, and **the boot ROM and the loader send CMD0 first**, which the SD specification lets end a write in
 progress ("may destroy the data"): no write may be in flight at any reset.
 No power switch is known, so the chip cannot be power-cycled out of a hang.
 **Status:** WORKING (model from primary rules and thin evidence; T.03.201-W raises the cut count to 59).
@@ -28,7 +28,8 @@ No power switch is known, so the chip cannot be power-cycled out of a hang.
 | F.030503-9 | A program pulse train cut by power loss leaves cells at intermediate threshold voltages: an ECC failure (unreadable sector) or bits that read either way | [D from S incremental-step-pulse programming physics (Cai et al. 2017)] | `NOTES:research` |
 | F.030503-10 | Leaving Inactive or a hang needs VDD < 0.5 V for ≥ 1 ms (a power cycle); no power switch for the internal chip is known; the EMMC host's PWREN only drives its `card_power_en` output ("programming these two registers depends on the implemented external circuitry"), which is muxed to GPIO0_A0 (EMMC_PWREN, ball H10) | [S SPEC:SD-PL-3.01 § 6.4.1.2; V TRM:RKNANOD-1.0 ch. 11.4.2 p. 226, ch. 11.5 p. 244; V prelim DS:RKNANOD-1.8 Table 2-2 p. 22; U board] | `SPEC:SD-PL-3.01` · `TRM:RKNANOD-1.0` · `DS:RKNANOD-1.8` |
 | F.030503-11 | The stock driver writes PWREN 1 to switch a card on and 0 to switch it off; whether that reaches a supply on this board is unknown; MUNIX writes 1 and never 0 (no power cycle) | [V stock V1.7.8; V munix@8e4d7b4:soc/rknanod/mshc/mshc.c; U board] | `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
-| F.030503-12 | What cuts the chip's supply or resets it: the ~8 s Power hold (supply lost, the key visibly held); a battery protection trip or drop (lost, no warning); a low cell with the cable pulled (dip ≈ 0.6-0.7 V, perhaps a brown-out; VBUS falls first); a watchdog or AIRCR reset (**power kept**; the chip is identified again after it; the watchdog can warn first with an interrupt when its response-mode bit RMOD = 1) | [M power-key observation (hardware cut at ~8 s); D; V TRM:RKNANOD-1.0 ch. 20 p. 327 (RMOD)] | `NOTES:hardware` · `TRM:RKNANOD-1.0` |
+| F.030503-12 | What cuts the chip's supply or resets it: the ~8 s Power hold (supply lost, the key visibly held); a battery protection trip or drop (lost, no warning); a low cell with the cable pulled (dip ≈ 0.6-0.7 V, perhaps a brown-out; VBUS falls first); a watchdog or AIRCR reset (**power kept**; the boot ROM and the loader send CMD0 at identification; the watchdog can warn first with an interrupt when its response-mode bit RMOD = 1) | [M power-key observation (hardware cut at ~8 s); D; S loader notes; V TRM:RKNANOD-1.0 ch. 20 p. 327 (RMOD)] | `NOTES:hardware` · `NOTES:loader-recovery` · `TRM:RKNANOD-1.0` |
+| F.030503-13 | After any soft reset (intentional restart, update trial reset, watchdog) the boot ROM and the loader identify the internal card again starting with CMD0, without waiting for busy | [S loader notes ("CMD0, then CMD8")] | `NOTES:loader-recovery` |
 | F.030503-14 | Rail hold-up after a cut: 3.3 V rail, 22 µF [U], 100 mA → **73 µs** (0.33 ms with 100 µF) against 1-95 ms of write busy | [D from the charge balance t = C ΔV / I with ΔV 0.33 V] | `NOTES:research` |
 | F.030503-15 | Zero faults in n cuts bounds the harm probability per cut below 1 − 0.05^(1/n) at 95 %: n = 6 → 39 %, 7 → 35 %, 11 → 24 %, 13 (internal + card) → 21 %, 59 → 5 % | [D] | `NOTES:research` |
 
@@ -50,8 +51,8 @@ the RKNanoD has none anyway ([A3.14.02 Hold-up time and the missing brown-out de
 Integrity must come from write order and copies.
 
 **3.4 The CMD0-on-reset hazard.** S(e) = the chip states possible after event e. After a watchdog or AIRCR reset, S includes `prg`, because
-the chip keeps power and state across an SoC reset (F.030503-12) [D]. Identification after the reset starts again (CMD0 in the SD
-specification) from that state, and the specification allows data destruction then (F.030503-4). The kernel cannot intervene (it is not running yet). So the only protection
+the chip keeps power and state across an SoC reset (F.030503-12) [D]. The ROM and the loader send CMD0 from that state (F.030503-13), and
+the SD specification allows data destruction then (F.030503-4). The kernel cannot intervene (it is not running yet). So the only protection
 is **no write in flight at any reset**: an intentional reset waits for DAT0 high plus a margin with the clock running; a watchdog configured
 to interrupt first gives its handler the time to drain [D]. Condition: the watchdog warning exists only with RMOD = 1 (F.030503-12).
 
@@ -90,9 +91,9 @@ would prove nothing.
 |---|---|---|---|---|---|
 | C.030503-1 | Sector being written | cut during program pulses | CRC / unreadable | older copy | R.030503-1 |
 | C.030503-2 | Whole erase group | cut during a merge | CRCs of every record in it | copies elsewhere | R.030503-2 |
-| C.030503-3 | Unrelated sectors, firmware slots | table damage at a cut | own CRCs (own data), the header check at start, a per-section check at load | FW2; reinstall | R.030503-7; few writes |
-| C.030503-4 | Data being programmed at an SoC reset | re-identification after a reset | as C.030503-1 | as C.030503-1 | R.030503-3 |
-| C.030503-5 | Whole chip unusable | loss of the controller's tables (the SSD class of failure) | mount / boot failure | a full restore from backup (if the controller still answers) | keep writes rare; backups off the device |
+| C.030503-3 | Unrelated sectors, firmware slots | table damage at a cut | own CRCs (own data), the loader's header check, a per-section check at load | FW2; reinstall | R.030503-7; few writes |
+| C.030503-4 | Data being programmed at an SoC reset | ROM / loader CMD0 | as C.030503-1 | as C.030503-1 | R.030503-3 |
+| C.030503-5 | Whole chip unusable | loss of the controller's tables (the SSD class of failure) | mount / boot failure | loader mode and a full restore from backup (if the controller still answers) | keep writes rare; backups off the device |
 
 ## 8. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |

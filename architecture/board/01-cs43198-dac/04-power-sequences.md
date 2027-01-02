@@ -140,9 +140,9 @@ by volume steps before PDN_HP shortens the wait to ≈ 3 ms; the cost of every O
 - C7.06.02 Rate switching: the sequence and its floor — the re-clock that runs these sequences.
 - C7.06.04 Analog hold: power-up, pause, power-down of the DAC and the amplifier — when the output goes down while idle.
 - C7.06.06 LRCK runs whenever the DAC's port is up — keeping the clocks running.
-- B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once — the DAC's safe state at start.
-- B5.01.13 DAC supply and I2S1 set-up per stream (door operation 13) — the set-up door operation that powers the DAC.
-- B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — the first stores at every entry.
+- [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../../startup/04-first-set-up/10-board-chips.md) — the DAC's safe state at start.
+- [B5.01.13 DAC supply and I2S1 set-up per stream (door operation 13)](../../startup/07-door-operations/13-dac-power-and-i2s-init.md) — the set-up door operation that powers the DAC.
+- [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — the first stores at every entry.
 - C10.01.01 Brown-out — what a supply dip does.
 - [A3.02.03 RT6863: pops, and its order with the DAC and the mute](../02-rt6863-amplifier/03-pops-and-sequencing.md) — the amplifier's place in these orders.
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — the clock sources these steps switch.

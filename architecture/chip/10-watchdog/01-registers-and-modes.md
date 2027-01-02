@@ -69,7 +69,7 @@ trigger on this chip is open: PD_HIGH on with `hclk_cal_core` gated, the state o
 silently; neither tested that case); (b) a locked-up core (executes nothing); (c) PRIMASK,
 FAULTMASK or BASEPRI masking it for ≥ T; (d) execution at a priority ≥ the WDT IRQ for ≥ T: HardFault or NMI spinning, a same-priority ISR
 loop; (e) a handler that started but had not finished its PMU-SRAM write before the second timeout. So "no entry" means (b)-(e) or the
-unconfirmed (a), not "stalled" alone. ∎ (Classification home B6.00.02 Reading the evidence and classifying the last reset.)
+unconfirmed (a), not "stalled" alone. ∎ (Classification home [B6.00.02 Reading the evidence and classifying the last reset](../../startup/08-boot-choice/02-classification.md).)
 
 **D4. Why CCVR must be seen to move.** A watchdog that is gated, held in reset or (if WD2 refutes) disabled reads a frozen CCVR; nothing
 else in hardware reports it (class S). Two CCVR reads ≥ 10 µs apart after start, and a comparison at every idle kick, prove pclk and
@@ -115,6 +115,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.021001-1 | a storage write in flight | watchdog reset tears it | next boot's consistency checks | crash-consistent formats | write paths crash-consistent; "reset at any instruction" is a normal event |
+| C.021001-2 | boot path | watchdog reset inside a SYS_REG3 marker window | — | another reset | marker written last, immediately before the planned reset ([A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md)) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). |
 
 ## 8. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
@@ -127,7 +128,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 ## 9. Cross-links
 - Up: [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (line 8), [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset survival), [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) (clock death).
-- Down: C10.04.01 Watchdog period design (period design), C10.04.02 Watchdog pre-warning duties and re-arming (pre-warning duties), C10.04.03 Watchdog blind spots (blind spots), C3.04.02 Watchdog feed: health checks, from the idle path and the timer path (watchdog feed), B6.00.02 Reading the evidence and classifying the last reset (classification).
+- Down: C10.04.01 Watchdog period design (period design), C10.04.02 Watchdog pre-warning duties and re-arming (pre-warning duties), C10.04.03 Watchdog blind spots (blind spots), C3.04.02 Watchdog feed: health checks, from the idle path and the timer path (watchdog feed), [B6.00.02 Reading the evidence and classifying the last reset](../../startup/08-boot-choice/02-classification.md) (classification).
 - Sideways: [A2.10.02 Watchdog: clocking](02-clocking.md) (clocking), [A2.10.03 Watchdog: what its reset resets and keeps](03-reset-scope.md) (reset scope), A2.00.10 Registers with whole-chip effects.
 
 ## 10. Sources

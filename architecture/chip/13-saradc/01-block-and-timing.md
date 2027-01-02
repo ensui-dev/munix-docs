@@ -4,7 +4,7 @@
 
 ## 1. Summary
 The RKNanoD's one successive-approximation ADC (0x400D_0000): 10 bits, up to 8 multiplexed inputs, single-sample operation, a
-converter clock from the 24 MHz crystal only (reset 750 kHz; stock and MUNIX run it at 1 MHz, and it is at 1 MHz at image entry), one conversion ≈ 11-13 µs,
+converter clock from the 24 MHz crystal only (reset 750 kHz; the loader, stock and MUNIX run it at 1 MHz, so it is at 1 MHz at image entry), one conversion ≈ 11-13 µs,
 one level interrupt (line 20) that **also reaches core B**, no DMA. Three registers (DATA, STAS, CTRL) without a write mask, so a
 single owner must serialise every conversion for its two clients (key ladder ch1, battery ch0). The end-of-conversion flag clears by
 writing 0, which makes read-modify-write clearing lose conversions. The vendor documents disagree on several numbers — usable
@@ -31,7 +31,7 @@ WORKING elsewhere.
 | F.021301-12 | Converter clock gate `CRU_CLKGATE0_CON` bit 10 (reset 0 = on); divider `CRU_CLKSEL6_CON` bits 7:0, clk = 24 MHz / (div + 1), source fixed to `xin24m`, **reset 0x1F → 750 kHz** | [V] | RK-TRM-1.0 ch3 CLKGATE0 p. 37, CLKSEL6 p. 32, fig. 3-3 p. 22 |
 | F.021301-13 | APB clock gate `CRU_CLKGATE9_CON` bit 3 (reset 0); soft reset `CRU_SOFTRST1_CON` bit 6 (reset 0) | [V] | RK-TRM-1.0 ch3 CLKGATE9, SOFTRST1 |
 | F.021301-14 | MUNIX's CRU ids `CLK_SARADC` 0x0A, `CLK_PCLK_SARADC` 0x93, `RST_SARADC` 0x16 | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/include/rknanod/cru.h |
-| F.021301-15 | At image entry the ADC is powered and clocked at 1 MHz (÷ 24), with the reference already set up (A2.13.02) | [S] | B0.00.02 |
+| F.021301-15 | State the stock loader leaves at image entry: ADC clock ÷ 24 = 1 MHz, `GRF_VREF_CON` = 0x57 (vbg 5, trim 3, ref_pwd 1), a 10 ms wait, ADC powered | [S loader notes] | B0.00.02 (state left by ROM and loader) |
 | F.021301-16 | Interrupt line **20**, level, active high; asserted while `CTRL.int_en` (bit 5) = 1 **and** `CTRL.int_status` (bit 6) = 1; bit 6 is set by hardware at EOC and cleared by **writing 0** | [V] | RK-TRM-1.0 table 2-1, ch2.3, ch17.4.2 |
 | F.021301-17 | Line 20 reaches core A **and core B** (core B's ISPR0 baseline 0x00180000) | [M REC:M3b] | REC:M3b |
 | F.021301-18 | No DMA request | [V] | RK-TRM-1.0 table 2-2 |
@@ -44,7 +44,7 @@ WORKING elsewhere.
 | F.021301-25 | The stock ADC tick (from the key tick, every 10 ms) rotates channels 1,1,1,0 (75 key + 25 battery conversions/s); if idle it clears start, then writes the channel and the start bit; else it queues the channel. Its interrupt handler stores DATA per channel, clears bit 6 by read-modify-write, marks done and starts the next queued channel. The boot battery check uses polled conversions | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021301-26 | A register-access trace of the stock image holds 40 SARADC accesses | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021301-27 | Stock V1.8.3 reads the ADC after gating its clock on every switch-off; a gated APB read returns the old value without a stall (measured on I2C0), so this read most likely returns the last DATA — a stale value, not a hang | [V stock V1.8.3] + [D from REC:T22 2027-01-01] | STOCK-V1.8.3; REC:T22; test T.A2.509-W |
-| F.021301-28 | Today's ADC init ungates pclk and clk, **pulses** the block reset for 2 µs, sets CLKSEL6 = 23 (1 MHz), CTRL = power \| int_en; it does **not** touch `GRF_VREF_CON` (keeps the value found at image entry) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
+| F.021301-28 | Today's ADC init ungates pclk and clk, **pulses** the block reset for 2 µs, sets CLKSEL6 = 23 (1 MHz), CTRL = power \| int_en; it does **not** touch `GRF_VREF_CON` (inherits the loader's 0x57) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
 | F.021301-29 | Today's polled read: CTRL = ch \| power \| int_en (clears the flag), then \| start; spins on bit 6 with a 40 µs "idle but no flag" fallback (counted as a flag miss) and a 200 µs timeout; reads DATA; clears the flag. Parked mode: the task sleeps, IRQ 20 at priority 0xC0 reads DATA, clears, wakes it; up to 4 × 1 ms parks, then the STAS fallback. ~13 µs per conversion at 1 MHz; parking cut ~15 % of core A's busy time while music played | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
 | F.021301-30 | Today's handler checks bit 6 first and returns at once if clear; it clears the flag and ends with a DSB (no read-back), so a spurious re-entry returns immediately | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
 | F.021301-31 | SYSRESETREQ leaves the block as it was (the CRU and peripherals are not reset by it) [U for this block]; a watchdog reset joins after the chip-reset counter and drives the IP reset, so the block resets with the IP logic [D RK-TRM-1.0 fig. 3-5], while the CRU clock settings (CLKSEL6) after a watchdog reset are [U] | [U] + [D] | RK-TRM-1.0 fig. 3-5, § 3.8; test T.02.010-W |
@@ -63,7 +63,7 @@ With the CPU in the loop (4 APB accesses ≈ 8 pclk: 0.32 µs at pclk 25, 0.22 �
 100-400 S/s the player needs [D]. Breaks if T.A2.507-D (Q.021301-1) finds other times.
 
 **D3. Clock limit.** Three limits disagree: TRM 1 MHz (ch17.1, 17.6), datasheet 2.2 MHz main clock, TRM table 17-1 ≤ 4.4 MHz
-[F.021301-7, F.021301-8]. The most conservative (1 MHz = 24 MHz / 24) is what stock and MUNIX use, and the rate found at image entry [D]; CLKSEL6 = 0
+[F.021301-7, F.021301-8]. The most conservative (1 MHz = 24 MHz / 24) is what the loader, stock and MUNIX use [D]; CLKSEL6 = 0
 (24 MHz) is outside every limit. The converter clock comes from the crystal [F.021301-12], so it is independent of every operating
 point (today's, T-144, PV-36, the way back).
 

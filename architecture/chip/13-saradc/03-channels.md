@@ -26,7 +26,7 @@ where measured; divider values and node capacitance [U].
 | F.021303-7 | Stock samples the ladder on 3 of 4 ticks (10 ms tick): ~27 ms debounce, 530 ms long press, 160 ms repeat; the battery on the 4th tick | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021303-8 | Today's input service samples the ladder every 1 ms, dropping to every 10 ms (the stock rate) after 200 ms at rest; a key is the lowest slot that stays for 3 samples, decided a fixed press time after the code left "released", and kept until 3 released samples; the battery is read every 50 ms (a 16-sample mean over 0.8 s) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 services/input/input.c |
 | F.021303-9 | Two keys at once read as the lower-voltage key (Right > Up > … > A): chords cannot be read | [S published findings] + [M REC:M5] | REC:M5 |
-| F.021303-10 | D-pad Right held at power-on with USB connected enters the loader's USB mode | [M] | A3.10.03 |
+| F.021303-10 | The stock loader's button check reads ch1 ≈ 500 times and enters loader mode if the code is ≤ 0x40 with VBUS present: only D-pad Right qualifies (held at power-on with USB connected, it enters the loader's USB mode) | [S loader notes] + [M] | B2 loader (B6.00.06); A3.10.03 |
 | F.021303-11 | C_in ≈ 1 pF; absolute maximum input 2.75 V; a full 4.35 V cell gives 2.175 V at the pin through 2:1; with USB, BAT+ ≤ 4.4 V (the charger's constant-voltage level for the candidate part) | [V prelim RK-DS-1.8 tables 3-1, 3-6] + [V SC70562x DS for the candidate] + [D] | RK-DS-1.8; SC70562x DS |
 | F.021303-12 | Battery path resistance ≈ 0.15 Ω new, ≈ 0.45 Ω cold/old; the cell curve ≈ 3 mV per percent between 45 % and 20 %; one ADC step 4.9 mV = 1.6 state-of-charge points in the flat region | [S cell notes] → A3 battery cell | A3 battery (chip home) |
 | F.021303-13 | Tact-switch bounce is typically < 5-10 ms | [S general switch data] | — |
@@ -107,7 +107,7 @@ rule (the lowest slot steady for 3 samples, then kept until 3 released samples) 
 | E.021303-1 | reading 0 on ch0 | divider fault or misrouted channel: ignore (R.021303-1) | — |
 | E.021303-2 | reading 1023 on ch0 | input ≥ reference (divider open at the bottom, wrong reference): a fault | — |
 | E.021303-3 | ladder code in a gap | a transient; persistent → snap to the nearest range + log | — |
-| E.021303-4 | key held through boot | Right with USB connected enters the loader's USB mode (F.021303-10); the kernel cannot see it | — |
+| E.021303-4 | key held through boot | the loader takes Right with VBUS (F.021303-10); the kernel cannot see it | — |
 | E.021303-5 | VBUS plugged / charging | the battery reads I·R higher: the battery service compensates, not the ADC driver | — |
 | E.021303-6 | supply droop during heavy load | see D4; with R2 the codes shift with the rail | T.03.024-W |
 | E.021303-7 | two keys at once | the lower-voltage key wins; no chords (F.021303-9) | — |
@@ -141,7 +141,7 @@ rule (the lowest slot steady for 3 samples, then kept until 3 released samples) 
 ## 9. Cross-links
 - Up: [A2.13.01 SARADC block, clock and conversion timing](01-block-and-timing.md) — converter and timing; [A2.13.02 SARADC reference: what the converter measures against](02-reference.md) — R1/R2 and calibration; [A3.10.01 Key ladder: the circuit](../../board/10-key-ladder/01-circuit.md) — the resistor ladder; [A3.10.03 Key ladder: D-pad Right as the loader key](../../board/10-key-ladder/03-right-key-loader-role.md) — why Right is the 0 V slot.
 - Up (physics): [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — settling and noise.
-- Down: C8.03.01 Key-ladder decoding: the lowest slot steady for three samples names the key — the settled-code rule; C8.03.02 Key-ladder thresholds: borders just below the higher key, margins sized for drift — borders (C-17); C8.03.03 Ladder polling and wake: 1 ms with the screen on, 20 ms or none with it off, never a sleep-mode wake source — rest polling (C-50); C4.04.01 Battery cut-off and the write fence — thresholds and guards; C4.04.02 Software fuel gauge: the right curve, resistance, relaxation — voltage to charge level; C4.03.04 Off and shelf — the divider's drain when off; B6.00.06 Keys held at boot: what they choose, and why everything else means nothing — the loader key.
+- Down: C8.03.01 Key-ladder decoding: the lowest slot steady for three samples names the key — the settled-code rule; C8.03.02 Key-ladder thresholds: borders just below the higher key, margins sized for drift — borders (C-17); C8.03.03 Ladder polling and wake: 1 ms with the screen on, 20 ms or none with it off, never a sleep-mode wake source — rest polling (C-50); C4.04.01 Battery cut-off and the write fence — thresholds and guards; C4.04.02 Software fuel gauge: the right curve, resistance, relaxation — voltage to charge level; C4.03.04 Off and shelf — the divider's drain when off; [B6.00.06 Keys held at boot: what they choose, and why everything else means nothing](../../startup/08-boot-choice/06-keys-held-at-boot.md) — the loader key.
 - Sideways: A4.01.03 State power: what the player draws in each state — the divider drain among the off-state figures.
 
 ## 10. Sources

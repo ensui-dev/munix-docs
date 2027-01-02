@@ -2,7 +2,7 @@
 
 The Rockchip RKNanoD inside the AP30, block by block: what the maker's manual says, what was measured on a player, where the two
 differ, and what software has to do because of it. The pages are working drafts. What nobody has measured is marked as derived or
-unknown. What runs on the chip before the firmware is not described here.
+unknown. What runs on the chip before the firmware is in [Start-up](../startup/README.md).
 
 ## The whole chip
 

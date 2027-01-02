@@ -23,11 +23,11 @@ every boot must treat them as being in an unknown state. force_jtag = 1 at reset
 | F.030006-5 | PMU_SYS_REG0-3 "always on no matter what power mode"; cleared by the 8 s cut | [V TRM V1.0 § 5.6.2; M recovery tests 2026-11-18] | `TRM:RKNANOD-1.0` · `NOTES:hardware` |
 | F.030006-6 | PMU-SRAM kept across watchdog and SYSRESETREQ, lost on power-off and on the 8 s cut | [M REC:M2, run date not stated; M REC:M5b 2026-11-29] | `REC:M2` · `REC:M5b` |
 | F.030006-7 | After a power-on reset all GPIOs are inputs; the GRF pull registers reset to 0 = pull enabled on every pin; the direction of the pull is fixed by the pad type | [V RKNanoD DS V1.8 § 1.2; V TRM V1.0 GRF_GPIOxx_PULL] | `DS:RKNANOD-1.8` · `TRM:RKNANOD-1.0` |
-| F.030006-8 | `force_jtag` (GRF_INTER_CON0 bit 0) resets to 1: JTAG0 connected to its pads; it is still 1 when the firmware starts; stock clears it in its pin set-up (INTER_CON0 = 0x00010000) | [V TRM V1.0 GRF_INTER_CON0; V stock V1.7.8; S platform notes] | `TRM:RKNANOD-1.0` · `STOCK:V1.7.8` · `NOTES:spec-platform` |
+| F.030006-8 | `force_jtag` (GRF_INTER_CON0 bit 0) resets to 1: JTAG0 connected to its pads; the loader does not clear it; stock clears it in its pin set-up (INTER_CON0 = 0x00010000) | [V TRM V1.0 GRF_INTER_CON0; V stock V1.7.8; S platform notes (loader leaves it)] | `TRM:RKNANOD-1.0` · `STOCK:V1.7.8` · `NOTES:spec-platform` |
 | F.030006-9 | JTAG0 pads: TRST = GPIO2_6 (POWERHOLD), TDO = GPIO2_5 (PLAYON), TDI = GPIO2_4 (backlight), TMS = GPIO2_14 (unknown output), TCK = GPIO2_15 (panel reset) | [V RKNanoD DS V1.8 table 2-2; V TRM V1.0 GRF_GPIO2A/2B_IOMUX] | `DS:RKNANOD-1.8` · `TRM:RKNANOD-1.0` |
 | F.030006-10 | POWERHOLD works as a GPIO output while force_jtag = 1 (the loader drives it): the JTAG function listens to these pads, it does not block GPIO outputs | [M the board stays on under the loader, project notes] | `NOTES:research` |
 | F.030006-11 | Stock drives GPIO2_14 low ~0.5 s after each track start | [V stock V1.7.8] | `STOCK:V1.7.8` |
-| F.030006-12 | Stock's watchdog handling implies that the GRF survives a watchdog reset (confirmed: REC:T40) | [V stock V1.7.8; D reading; M REC:T40] | `STOCK:V1.7.8` |
+| F.030006-12 | Stock's watchdog handler clears noc_remap (GRF_INTER_CON0 bit 8, a masked store of 0x01000000) before the reset fires; this only makes sense if GRF survives a watchdog reset (confirmed: REC:T40) | [V stock V1.7.8; D reading; M REC:T40] | `STOCK:V1.7.8` |
 | F.030006-13 | SYSRESETREQ resets neither CRU nor GRF; GPIO DR/DDR are not reset; outputs stay driven | [M REC:M13a 2026-12-21] | `REC:M13a` |
 | F.030006-14 | Low-power mode switches VD_LOGIC off (core A, SYSRAM, GPIO0, GPIO1, all logic outside the PMU); only PD_PMU (PMU, GRF, GPIO2, PMU-SRAM) stays; the PMU sequence clamps the domain's outputs (`pd_clamp_n`, fig. 5-3); clamp value [U] | [V TRM V1.0 table 5-1, § 5.3, fig. 5-3; U clamp value] | `TRM:RKNANOD-1.0` |
 | F.030006-15 | Wake from low power: GPIO2 pins only, ≥ 200 µs pulses (the power key GPIO2_5 and the wheel GPIO2_0 / 2_9 qualify; card detect GPIO0_11 and 3.5 mm detect GPIO0_13 do not; VBUS only via the PMU interrupt [U]) | [V TRM V1.0 § 5.5.2] | `TRM:RKNANOD-1.0` |
@@ -107,7 +107,7 @@ guarantees that.
 **D7 — entry hygiene today.** At munix@8e4d7b4 the board's first set-up switches the amplifier off (GPIO1_4 low) and the DAC off
 (GPIO2_2 low) before anything else, then the radio, then the backlight, then clears force_jtag
 (`boards/ap30/base/board.c`, `board_early_init`): this implements R.030006-2's silencer with the measured lines, independent of C-2.
-Home of the sequence: B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — what the start
+Home of the sequence: [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — what the start
 stage does first on every boot.
 
 ## 4. Hardware constraints
@@ -115,10 +115,10 @@ stage does first on every boot.
 | --- | --- | --- | --- | --- | --- |
 | R.030006-1 | Software keeps the pad pull enabled on those of POWERHOLD, mute, DAC power, amplifier enable, source select, USB switch and Bluetooth enable that sit on GPIO0/1, at all times (79-80 µA per pin driven against it), until T.03.015-W shows what the watchdog leaves in GPIO0/1; for the GPIO2 pins the watchdog keeps the driven level (REC:T40), so the rule no longer binds them | D2 | 0 · 0 · 0 · ≈ 0.4-0.5 mA while playing [D] | floating safety pins after a watchdog reset | OPEN C-21 |
 | R.030006-2 | Silence must not depend on software running: GPIO1_4 low (the measured silencer of the wired path) and GPIO2_1 high whenever no audio flows; the amplifier enabled only while a stream plays; a watchdog handler silences first; on the Bluetooth path neither line silences (the DAC level does) | D1, D6 | 0 · ~20 B · 2 GPIO writes per stop and start · 0 | a pop or loud output on a hang | OPEN C-2 (for GPIO2_1's scope; the GPIO1_4 part is forced by the measurement) |
-| R.030006-3 | Every product image clears force_jtag in its first instructions; GPIO2_14 is never driven low while force_jtag = 1; a development image that keeps SWD holds GPIO2_14 high and resets the panel no more than needed (homes: B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset, B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB) | D3 | 0 · ~8 B · one GRF write per boot · 0 | the TAP drives PLAYON (false key, power held) | SETTLED (forced by F.030006-8 / -9) |
+| R.030006-3 | Every product image clears force_jtag in its first instructions; GPIO2_14 is never driven low while force_jtag = 1; a development image that keeps SWD holds GPIO2_14 high and resets the panel no more than needed (homes: [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md), [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md)) | D3 | 0 · ~8 B · one GRF write per boot · 0 | the TAP drives PLAYON (false key, power held) | SETTLED (forced by F.030006-8 / -9) |
 | R.030006-4 | Before any VD_LOGIC power-down: amplifier off, muted, DAC off; GPIO0/1-controlled switches (USB, source) are undefined during sleep; never enter it with VBUS present | D5 | 0 · ~20 B · a few GPIO writes per sleep · 0 | the host sees the wrong device; the loader path is lost; a possible audio glitch | WORKING |
 | R.030006-5 | Boot brings every external chip to a known state with an idempotent sequence (card busy-wait + CMD12 + identify; panel reset pulse + full init; DAC supply off ≥ 1 ms then power-up); never assume "fresh power-on" (homes: C6.01.05 Recovery from an uncertain card state, C8.01.02 Sleep and wake: a timestamped state machine, the frame written inside the 120 ms window, backlight last, [A3.01.04 CS43198: power-up and power-down sequences](../01-cs43198-dac/04-power-sequences.md)) | D4 | 0 · ~100 B · a busy wait up to the card's limit, a 120 ms panel wait, ≥ 1 ms DAC low per boot · 0 | data loss (CMD0 to a busy card), a garbled screen, a DAC with stale volume | SETTLED (forced by F.030006-16..19) |
-| R.030006-6 | No reset-cause register: software classifies the cause from evidence (a PMU register marker, a PMU-SRAM record with magic + CRC, VBUS, PLAYON level) and accepts "unknown" (home: B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted) | F.030006-4 / -5 / -6 | ~32 B PMU-SRAM record · ~100 B · one CRC per boot · 0 | a wrong diagnosis drives a wrong recovery | SETTLED (forced by F.030006-4) |
+| R.030006-6 | No reset-cause register: software classifies the cause from evidence (PMU_SYS_REG3 marker, a PMU-SRAM record with magic + CRC, VBUS, PLAYON level) and accepts "unknown" (home: [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md)) | F.030006-4 / -5 / -6 | ~32 B PMU-SRAM record · ~100 B · one CRC per boot · 0 | a wrong diagnosis drives a wrong recovery | SETTLED (forced by F.030006-4) |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -129,7 +129,7 @@ stage does first on every boot.
 | E.030006-4 | Reset with the panel mid-pixel-write | a half-drawn frame is kept; harmless; full redraw after init | — |
 | E.030006-5 | Repeated watchdog resets on battery | power-off each time (no drain) or reboot each time: count boots in PMU-SRAM (it survives a watchdog reset, REC:M2), stop after N with the amplifier off | T.03.011-W |
 | E.030006-6 | SoC reset while the DAC is on | GPIO2_2 and the I2S pins fall to their pull-downs: a clean power-down without the pop-free sequence; a possible click if the amplifier enable does not fall first (both pulled down: order undefined at ns scale) | — |
-| E.030006-7 | The address-remap bit set at a reset | it must be 0 at every boot and before any reset (the bit: A2.06.04) | — |
+| E.030006-7 | noc_remap = 1 survives a reset | core A fetches its stack pointer and reset vector from PMU-SRAM offsets 0 and 4 before the loader; it must be 0 at every boot and cleared before any reset (stock clears it in its watchdog handler; the bit: A2.06.04) | — |
 
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
@@ -157,9 +157,9 @@ stage does first on every boot.
 - [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — force_jtag and noc_remap.
 - [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the VD_LOGIC power-down of D5.
 - [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) — the watchdog's reach (C-21).
-- B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — the first steps of every boot.
-- B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB — clearing force_jtag and the debug units.
-- B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted — how the boot classifies the reset.
+- [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — the first steps of every boot.
+- [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md) — clearing force_jtag and the debug units.
+- [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md) — how the boot classifies the reset.
 - C10.01.01 Brown-out — a reset by a sagging supply.
 - C10.00.02 Silence first — the fault principle behind R.030006-2.
 - [A3.00.04 Pin table (board view)](04-pin-table.md) — the pad pulls behind D1.

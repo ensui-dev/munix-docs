@@ -89,7 +89,7 @@ dropped by a full receive ring. Presses the speaker swallows (about 0.26 s apart
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
 |---|---|---|---|---|---|
-| C.030402-1 | the module's state (connection, stream) | a stray byte sequence parsed as a command (a fault dump or other text while powered) | state reconciliation by polls; the stream gate cannot be read back at all | power-cycle the module (a new connection reopens the stream) | R.030402-1; module off at boot |
+| C.030402-1 | the module's state (connection, stream) | a stray byte sequence parsed as a command (a fault dump, the loader's banner while powered) | state reconciliation by polls; the stream gate cannot be read back at all | power-cycle the module (a new connection reopens the stream) | R.030402-1; module off at boot |
 | C.A30402-1 | the driver's count of the stream gate | a lost word, an unprompted report word, a `CC00` not carried out | the sound and the count disagree (only a listener notices) | a new connection resets S to open | R.A30402-1; keep the receive ring from overflowing |
 
 ## 8. Open questions

@@ -107,7 +107,7 @@ DWT comparator budget (C-7) → C2.07.04 The DWT budget: four comparators, five 
 | E.020101-4 | An MPU driver from another port runs here | MPU_CTRL writes ignored, reads 0; no protection, no fault: the driver believes it protected memory | T.02.051-W (formality) |
 | E.020101-5 | A binary compiled for a hard-float ABI or using `SMLAD`/`QADD` | NOCP or UNDEFINSTR UsageFault (HardFault while UsageFault is disabled) | host scan (builder, C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width) |
 | E.020101-6 | A future NanoD variant or a different silicon revision | options may differ; identity and options are re-probed at every boot (CPUID, DREGION, NUMCOMP, ICTR) before assumptions are used | T.02.050-W |
-| E.020101-7 | A core register was changed before image entry (e.g. CCR, VTOR, DEMCR) | the kernel writes every core register it depends on at boot instead of trusting reset values (F.020101-16, -17) | T.02.050-W |
+| E.020101-7 | The loader changed a core register before hand-over (e.g. CCR, VTOR, DEMCR) | the kernel writes every core register it depends on at boot instead of trusting reset values (F.020101-16, -17) | T.02.050-W |
 
 
 
@@ -128,7 +128,7 @@ No physical corruption path originates in the identity registers: they are read-
 ## 8. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| Identity and reset state at entry (ID regs, CCR, AIRCR, AFSR, ACTLR, DHCSR) on both cores | T.02.050-W | the values of F.020101-20 (H), CCR 0x200 unless changed before image entry, AFSR 0, ACTLR 0 | other ID values (G's table right), CCR/ACTLR changed before image entry | which Arm edition is right; the state at image entry |
+| Identity and reset state at entry (ID regs, CCR, AIRCR, AFSR, ACTLR, DHCSR) on both cores | T.02.050-W | the values of F.020101-20 (H), CCR 0x200 unless the loader changed it, AFSR 0, ACTLR 0 | other ID values (G's table right), CCR/ACTLR changed by the loader | which Arm edition is right; what the loader leaves |
 | MPU last proof: write 5 to MPU_CTRL, RNR, RASR, read back, write 0, both cores | T.02.051-W | 0 everywhere | any non-zero read-back | nothing expected to change; closes the formality |
 | ROM table, SCS PIDs and ITM/TPIU/ETM registers on core B | T.02.052-W | DWT and FPB entries end in 3, ITM/TPIU/ETM in 2; PID0/PID2 one of the two Arm editions | a present ITM/ETM on core B, or a bus fault/hang on the external PPB | core B's debug kit; which PID table is right |
 | FPB size, both cores | T.02.054-W | FP_COMP2 reads back non-zero → 6 comparators | reads 0 → 2 comparators | breakpoint budget for a software debugger |
@@ -142,7 +142,7 @@ No physical corruption path originates in the identity registers: they are read-
 - **Up (facts this rests on):** Arm ARMv7-M (DDI 0403E) and Cortex-M3 r2p0 (DDI 0337G/H) manuals; [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) (the chip).
 - **Down (uses):** C5.00.01 What the silicon enforces (no MPU → software isolation),
   A2.28.01 Protection features the chip does and doesn't have, C2.07.04 The DWT budget: four comparators, five wishes,
-  C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width (NOCP/FPU scan), B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB.
+  C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width (NOCP/FPU scan), [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md).
 - **Sideways:** [A2.01.06 NVIC, priorities, masks and the system control registers](06-nvic-and-priority.md) (priority bits, lines), [A2.01.09 SysTick: the core's 24-bit timer](09-systick.md), [A2.01.10 Debug units: DWT, FPB, DebugMonitor, DEMCR, ROM table, debug ports](10-debug-units.md),
   [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md), [A2.01.14 Core B: how the second core differs](14-core-b-differences.md), R2.02.02 Tests of A2: the SoC.
 

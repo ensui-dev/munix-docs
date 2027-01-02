@@ -8,8 +8,9 @@ short view start with [the design in one page](../overview/README.md) or [where 
 | [Physics and mathematics](physics/README.md) | the laws and limits behind the chip, the memory, the sound, the keys, the screen and the battery |
 | [The board](board/README.md) | every chip and circuit on the AP30's board: what it is, how it is wired, its limits and what it asks of software |
 | [The main chip](chip/README.md) | the RKNanoD block by block: cores, buses, memory, clocks, power, pins and every controller |
+| [Start-up](startup/README.md) | from power-on to the kernel: boot ROM, stock boot loader, start stage, firmware slots and recovery; partly a plan |
 
-More parts follow: start-up and the kernel. Where a page names one of them, there is no link yet.
+The kernel follows later. Where a page names a part of it, there is no link yet.
 
 ## How to read a page
 

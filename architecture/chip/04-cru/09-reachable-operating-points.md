@@ -291,7 +291,7 @@ within 2 % on T-144 (−2.3 %; 1.5 MBd from the crystal is exact).
 - Sideways: [A2.04.06 Frequency-change procedure](06-frequency-change-procedure.md) — the register order of a switch (slow
   mode for factors, watchdog re-arm before a rise and after a fall); [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md)
   — the T10 table of cross-core access costs per clock.
-- Down: B5.01.01 Clock regime and operating points: the performer (door operation 1) — holds the chosen
+- Down: [B5.01.01 Clock regime and operating points: the performer (door operation 1)](../../startup/07-door-operations/01-clk-regime-and-operating-points.md) — holds the chosen
   table as data and performs PLL and divider writes, with 200 MHz plus the response cycle as the documented way back;
   C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — sums stated needs and chooses
   both cores' point from the table; C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how long to stay

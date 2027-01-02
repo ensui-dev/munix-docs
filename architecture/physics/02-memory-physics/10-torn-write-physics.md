@@ -9,8 +9,8 @@
 **Answer.** Each sector in flight ends **old, new, unreadable or (rarely) readable garbage**, in any mix and unknown internal order. Beyond the
 target, a cut during programming can destroy an older **paired page** on MLC/TLC cards and, on any part with a controller, whatever a merge was
 moving and the map itself: the damage radius grows from the sector to the erase group to the card. A reset is a cut for a card that is
-programming: CMD0 terminates programming and "may destroy the data contents", and a reset restarts card identification, so no reset while a
-card is busy. Exposure is small (a settings commit is open ~10⁻⁴ of playback time), and the evidence that the internal chip loses nothing else
+programming: CMD0 terminates programming and "may destroy the data contents", and the boot ROM and loader send CMD0 to the internal chip after
+every soft reset, so no reset while a card is busy. Exposure is small (a settings commit is open ~10⁻⁴ of playback time), and the evidence that the internal chip loses nothing else
 is weak (0 in 13 cuts: p < 21 % at 95 %) and may not come from real cuts.
 **Status:** WORKING (model from spec + physics; the chips' behaviour [U]).
 
@@ -30,7 +30,7 @@ is weak (0 in 13 cuts: p < 21 % at 95 %) and may not come from real cuts.
 | F.010210-10 | Vendor power-loss statements: the TM3F sheet says nothing; one other SD NAND vendor says its part keeps data safe "even on abnormal power down" (no method, no figures); another only counts abnormal power-offs; no published power-cut test of any SD NAND was found (English and Chinese sources) | [V absence] + [S] | TM3FxxxUXX DS V1.5; vendor pages of similar parts |
 | F.010210-11 | Cuts so far: 7 on the internal chip (6 during commits) and 6 on a microSD card: no collateral damage seen | [M] | REC:M12b 2026-12-23; REC:T25 2026-12-27; one unit |
 | F.010210-12 | Every power-cut test so far used the ~8 s Power hold; what is measured is that it clears PMU_SYS_REG3 and PMU-SRAM (the PMU domain lost power or saw a power-on reset); whether the SD NAND's VCC falls below 0.5 V for ≥ 1 ms is not measured | [M] + [U] | device observation 2026-11-18; REC:M5b 2026-11-29 |
-| F.010210-13 | What cuts or resets the card on the AP30: Power held ~8 s → power lost on the PMU side [M, F.010210-12], reset, visible warning; battery protection trip / cell pulled / drop → lost, no warning [D]; low cell + USB cable pulled → dip ~0.6-0.7 V, maybe a brown-out, VBUS falls first [D]; watchdog / AIRCR reset → supply **kept**, but card identification restarts; microSD pulled → power lost for that card, GPIO0_11 detect, contact order [U] | [M] + [D] + [S] + [U] | F.010210-12; A3.00.05 power tree; a later part |
+| F.010210-13 | What cuts or resets the card on the AP30: Power held ~8 s → power lost on the PMU side [M, F.010210-12], reset, visible warning; battery protection trip / cell pulled / drop → lost, no warning [D]; low cell + USB cable pulled → dip ~0.6-0.7 V, maybe a brown-out, VBUS falls first [D]; watchdog / AIRCR reset → supply **kept**, but boot ROM and loader send CMD0 to the internal card at identification [S]; microSD pulled → power lost for that card, GPIO0_11 detect, contact order [U] | [M] + [D] + [S] + [U] | F.010210-12; A3.00.05 power tree; analysis of the stock loader (in prose) |
 | F.010210-14 | External ~8 s Power cut, power-on class, repeats every ~10.5 s while held | [M] | device observation 2026-11-18, one unit |
 | F.010210-15 | Settings commit: at most once per 2 s while values change, about once a minute in playback; a 2-sector commit with read-back averages 5-6.5 ms, reaches 95 ms about 1 in 19 | [M] + [S] | REC:M12b 2026-12-23, one unit; our storage specification (rate) |
 | F.010210-16 | Card writes up to 3 s busy (real cards); spec write busy 250 ms (SDHC) / 500 ms (SDXC) | [V] + [S SD301] | Linux commit 3bdc9ba892d6; SD301 § 4.6.2 |
@@ -68,10 +68,10 @@ FW2; a pre-image (intent log) for sectors shared with others (C6.02.03).
 ### 3.3 A reset is a cut for a card that is programming
 
 **Statement.** Any soft reset while the internal chip is programming risks the data being written, though its supply stays on.
-**Derivation [D].** A watchdog or AIRCR reset keeps the card's supply (F.010210-13), but card identification restarts after it, and
-identification begins with CMD0. By F.010210-3 that terminates programming and may destroy data: a torn
-write without a power cut. An init of MUNIX's own polls DAT0 at 400 kHz up to 3 s before CMD0; beyond that, the watchdog's warning
-interrupt must drain writes before the second timeout, and every intentional reset waits
+**Derivation [D].** A watchdog or AIRCR reset keeps the card's supply (F.010210-13) but the boot ROM and loader identify the internal card again
+starting with CMD0, without waiting for busy [S]. By F.010210-3 that terminates programming and may destroy data: a torn write
+without a power cut. The microSD can be protected (an init that polls DAT0 at 400 kHz up to 3 s before CMD0), **the internal card cannot**
+(ROM and loader run first); hence the watchdog's warning interrupt must drain writes before the second timeout, and every intentional reset waits
 for DAT0 high plus ≥ 100 ms with the clock running. ∎ (Where this is applied: C6.01.05, C6.01.11, C10.04.02.)
 
 ### 3.4 Exposure: how often a cut hits an open write
@@ -111,7 +111,7 @@ whatever the battery level, and a battery floor below which no write starts; the
 | --- | --- | --- | --- | --- | --- |
 | R.010210-1 | Every structure we own must stay valid or detectably invalid when each in-flight sector ends old, new, unreadable or garbage, in any mix, in any internal order | § 3.1 | RAM 0 · code: CRC + magic + sequence per record (shared routine) · cycles ≈ 15 per byte checked at open · battery 0 | a structure that reads as valid but wrong after a cut | SETTLED (forced by F.010210-2, -3, -6) · the choice: C6.01.02 torn-write model; C6.05.01 persistence model |
 | R.010210-2 | Copies that must survive a cut lie outside each other's damage radius (different erase groups / AUs, under the controller's association); shared sectors need a pre-image | § 3.2; A1.02.08 R.010208-1 | RAM 0 · code: the intent log · cycles 0 · battery: one 2-sector internal write (≈ 0.8 mJ) per shared metadata sector | one cut destroys a structure and its backup | SETTLED (forced by F.010210-4, -7, -8) · the choice: C6.01.02; C6.02.03 intent log |
-| R.010210-3 | A soft reset while a card programs tears its write (card identification restarts after a reset): no reset while either card holds DAT0 low, then ≥ 100 ms with the clock running; writes drained before a watchdog's second timeout; never CMD0 while DAT0 is low | § 3.3 | RAM 0 · code: a busy wait before reset (munix@8e4d7b4 has one, F.A10210-1) · cycles: up to 3 s of waiting (asleep) before a reset, ≥ 100 ms always · battery ≈ 0.1 s × active power per reset | a reset tears a write in progress | SETTLED (forced by F.010210-3 [S SD301], F.010210-13) · the choice: C6.01.05 recovery from uncertain state; C6.01.11 power-off rule; C10.04.02 pre-warning duties |
+| R.010210-3 | A soft reset while a card programs tears its write (CMD0 by ROM and loader on the internal chip): no reset while either card holds DAT0 low, then ≥ 100 ms with the clock running; writes drained before a watchdog's second timeout; never CMD0 while DAT0 is low | § 3.3 | RAM 0 · code: a busy wait before reset (munix@8e4d7b4 has one, F.A10210-1) · cycles: up to 3 s of waiting (asleep) before a reset, ≥ 100 ms always · battery ≈ 0.1 s × active power per reset | the ROM/loader's CMD0 tears the internal chip's write | SETTLED (forced by F.010210-3 [S SD301], F.010210-13) · the choice: C6.01.05 recovery from uncertain state; C6.01.11 power-off rule; C10.04.02 pre-warning duties |
 | R.010210-4 | No write may still be open when the ~8 s hold cut lands (t_h + T_wb ≤ t_cut − margin, so no new write once Power is held ≥ 4 s with T_wb ≤ 3 s); none may start in the supply dip around a VBUS edge; none below a battery floor | § 3.4, § 3.6 | RAM 0 · code: admission checks in the write path · cycles ≈ 10 per write · battery 0 (a delayed write) | a write still open at the 8 s cut or in a brown-out | WORKING (cut spread [U]) · the choice: C6.01.08 write admission and fences (C-8: power-off from 2 s of hold, fence at 4 s, no microSD write after the 2 s decision; C-40: no write starts within 100 ms after either VBUS edge, at any battery level; C-12: floor values) |
 | R.010210-5 | A "power cut" test counts as a torn-program test only if the cut is shown to remove the card's supply (VCC < 0.5 V for ≥ 1 ms) | § 3.5 | RAM 0 · code 0 · cycles 0 · battery 0 (one scope measurement) | false confidence in the chip's power-loss behaviour | SETTLED (forced by F.010210-5, -12) · the choice: R2.00.01 conventions (test method) |
 
@@ -120,7 +120,7 @@ whatever the battery level, and a battery floor below which no write starts; the
 | E-id | Situation | Required behaviour | Test id |
 | --- | --- | --- | --- |
 | E.010210-1 | Cut during a commit or an erase-block merge | ring / second ring in another group; intent log on another block | T.01.224-W |
-| E.010210-2 | Watchdog reset during an internal write | the warning interrupt drains; otherwise the card identification after the reset may destroy it (R.010210-1 must still hold) | T.01.225-W |
+| E.010210-2 | Watchdog reset during an internal write | the warning interrupt drains; otherwise the loader's CMD0 may destroy it (R.010210-1 must still hold) | T.01.225-W |
 | E.010210-3 | Card pulled during a write | the write fails; the intent log replays at the next mount if the serial matches; "timeout + card-detect open within 200 ms" is removal, not a card fault | — |
 | E.010210-4 | Cut ~0-10 ms after the last busy release | 100 ms grace before power-off; otherwise relies on SD301 § 4.3.3 | T.01.222-W |
 | E.010210-5 | Lost response to CMD24/25; write timeout while busy; crash during a card write | CMD13 first, act on its state: rcv → CMD12; prg → wait DAT0; tran → done; never CMD0 while DAT0 low | — |
@@ -142,7 +142,7 @@ whatever the battery level, and a battery floor below which no write starts; the
 |---|---|---|---|---|---|
 | C.010210-1 | the sectors being written | cut or CMD0 during programming | read error or our CRC; FAT: intent log | older slot/copy; pre-image | R.010210-1, -3 |
 | C.010210-2 | older pages in the same cells (TLC cards) and data a merge was moving | paired pages; controller work torn | our CRC (own data only) | copy in another group; the owner's computer for their files | R.010210-2 |
-| C.010210-3 | the internal chip's write after any soft reset | card identification after the reset | CRC / sequence at next open | older copy | R.010210-3 |
+| C.010210-3 | the internal chip's write after any soft reset | ROM/loader CMD0 without waiting for busy | CRC / sequence at next open | older copy | R.010210-3 |
 | C.010210-4 | user file data | cut while writing it (FAT has no checksum) | none | temporary name + rename: the old file stays | write-then-rename |
 
 ## 8. Open questions
@@ -169,7 +169,7 @@ whatever the battery level, and a battery floor below which no write starts; the
   - C6.01.08 Write admission and fences — the hold fence (C-8), the VBUS hold-off (C-40), the battery floor (C-12).
   - C6.01.11 The power-off rule: last write finished, then 100 ms with the clock running — writes drained and busy waited before power goes.
   - C6.02.03 The pre-image intent log for shared metadata sectors, and who else wrote the volume — pre-images for shared metadata sectors.
-  - B7.00.03 Slot write order — the order that keeps one firmware slot bootable.
+  - [B7.00.03 Slot write order](../../startup/09-images-slots-recovery/03-slot-write-order.md) — the order that keeps one firmware slot bootable.
   - C10.04.02 Watchdog pre-warning duties and re-arming — draining writes in the watchdog's warning interrupt.
   - R1.01.08 C-8 The Power-hold write fence: 4 s, 4.8 s bound or 5 s — the fence positions and their working answer.
   - R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — the battery floor values and the reference question.

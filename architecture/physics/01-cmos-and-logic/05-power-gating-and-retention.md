@@ -169,7 +169,7 @@ Rules that apply this law (home elsewhere):
   [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — the 6T cell and its retention voltage.
 - **Down:** C4.02.08 PD_HIGH policy — when
   PD_HIGH goes off, with the break-even of § 3.3; C4.01.06 Quiesce path: what the kernel stops before a domain, a bank or the PLL changes under live masters
-  — the one function that drains masters before a switch-off; B5.01.04 Core-B start, stop and hold (door operation 4)
+  — the one function that drains masters before a switch-off; [B5.01.04 Core-B start, stop and hold (door operation 4)](../../startup/07-door-operations/04-coreb-start-stop-hold.md)
   — door operation 4 performs the PD_HIGH register writes; C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable
   — the deepest idle without a VD_LOGIC cut; C4.05.01 State machine
   — the power states; [A2.03.03 Sub-block (32 KiB) clock gating](../../chip/03-sram-and-boot-rom/03-sub-block-gating.md) — the SYSRAM0 gate-map

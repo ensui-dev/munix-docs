@@ -99,7 +99,7 @@ never waits on core B (no park request), and its one home is C3.06.08 [D].
 
 ## 9. Cross-links
 - Up: [A2.25.01 HIFIACC: the block and its modes](01-block-and-modes.md) — registers and ownership; [A2.25.02 HIFIACC DMA feed and the wait for a block](02-dma-and-wait.md) — how a pass runs and fails; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — quiet loss instead of a hang; [A2.08.03 Linked lists, auto-reload and block size](../08-dmac/03-lli-and-reload.md) — suspend, drain, disable.
-- Down: B5.01.04 Core-B start, stop and hold (door operation 4) — core-B start, stop and hold incl. the accelerators' resets; C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help — the kill path; C12.05.04 Model-check results: the SPSC ring holds, the data waits can lose a wake-up, today's kill order holds — the stop order; C7.12.01 Accelerator choice policy (HIFIACC, SYNTH, IMDCT36) — failure fallback.
+- Down: [B5.01.04 Core-B start, stop and hold (door operation 4)](../../startup/07-door-operations/04-coreb-start-stop-hold.md) — core-B start, stop and hold incl. the accelerators' resets; C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help — the kill path; C12.05.04 Model-check results: the SPSC ring holds, the data waits can lose a wake-up, today's kill order holds — the stop order; C7.12.01 Accelerator choice policy (HIFIACC, SYNTH, IMDCT36) — failure fallback.
 - Sideways: R1.01.34 C-34 Order of stopping core B and its bus masters (kill vs power-off) — stop order; R1.01.46 C-46 What happens to a frame when the HIFIACC accelerator fails — the lost frame.
 
 ## 10. Sources

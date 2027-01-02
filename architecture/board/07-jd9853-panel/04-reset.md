@@ -23,7 +23,7 @@ absent, and every panel reset edge is a TCK edge for the debug TAP (with TMS on 
 | F.030704-4 | Reset line = GPIO2_15 (GPIO2_B7, ball A4, PMU domain), active low; pad pull **up**: with software absent the panel is out of reset | [V prelim DS:JD9853-V1.01 § 6.2 p. 18 (RESX input, active low); V prelim DS:RKNANOD-1.8 Table 2-2 p. 20 (A4, pull up, PMU); V stock V1.7.8] | `DS:RKNANOD-1.8` · `STOCK:V1.7.8` |
 | F.030704-5 | GPIO2_15 is JTAG0 TCK while GRF_INTER_CON0.force_jtag = 1; reset value 1 ("if enabled, jtag0 will be connected to pad") | [V TRM:RKNANOD-1.0 ch. 4 GRF_INTER_CON0 bit 0 p. 98; V prelim DS:RKNANOD-1.8 Table 2-2 p. 20 (JTG0_TCK on A4)] | `TRM:RKNANOD-1.0` · `DS:RKNANOD-1.8` |
 | F.030704-6 | JTAG0 on the control pins: TRST = GPIO2_6 (POWERHOLD), TDO = GPIO2_5 (PLAYON), TDI = GPIO2_4 (backlight), TMS = GPIO2_14 (unknown output), TCK = GPIO2_15 (panel reset) | [V prelim DS:RKNANOD-1.8 Table 2-2 pp. 20-21; V TRM:RKNANOD-1.0 ch. 4 GRF_GPIO2A / 2B_IOMUX] | `DS:RKNANOD-1.8` · `TRM:RKNANOD-1.0` |
-| F.030704-7 | force_jtag is still 1 (its reset value) when the firmware starts; stock clears it early in its pin set-up; the MUNIX release clears it in its first board set-up (board_early_init), after the amplifier, DAC, radio and backlight are off and before the panel is reset (the "never written" comment in the GRF header refers to the T0 test image) | [S platform notes; V stock V1.7.8; V munix@8e4d7b4:boards/ap30/base/board.c (board_early_init: GRF_INTER_CON0 bit 0 cleared, masked write)] | `NOTES:spec-platform` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
+| F.030704-7 | The loader does not clear force_jtag, so it is still 1 (its reset value) when the firmware starts (inferred from the state the image finds); stock clears it early in its pin set-up; the MUNIX release clears it in its first board set-up (board_early_init), after the amplifier, DAC, radio and backlight are off and before the panel is reset (the "never written" comment in the GRF header refers to the T0 test image) | [S platform notes (inference); V stock V1.7.8; V munix@8e4d7b4:boards/ap30/base/board.c (board_early_init: GRF_INTER_CON0 bit 0 cleared, masked write)] | `NOTES:spec-platform` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
 | F.030704-8 | Stock drives GPIO2_14 low ~0.5 s after each track start | [V stock V1.7.8] | `STOCK:V1.7.8` |
 | F.030704-9 | The panel keeps its registers and picture across an SoC reset (still powered; the GPIO2_15 pull-up keeps it out of reset) | [D from F.030704-4; M REC:M13a 2026-12-21 (the panel keeps its last picture through a reset)] | `REC:M13a` |
 | F.030704-10 | A stray GPIO write can hold the panel in reset (black screen, backlight on); GPIO_SWPORT_DR is readable, so a shadow can be compared | [D; V TRM:RKNANOD-1.0 ch. 19.4.1] | `TRM:RKNANOD-1.0` |
@@ -55,14 +55,14 @@ reset pulse is one rising edge) but TMS = 0 during panel resets happens in norma
 | id | situation | required behaviour | test id |
 | --- | --- | --- | --- |
 | E.030704-1 | Warm restart (watchdog, fault) with the panel awake | reset pulse, then 120 ms before SLPOUT | T.03.228-W |
-| E.030704-2 | force_jtag still 1 when the start stage first resets the panel | clear it first (B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset) | none |
+| E.030704-2 | force_jtag still 1 when the start stage first resets the panel | clear it first ([B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md)) | none |
 | E.030704-3 | Panel held in reset by a stray write | detected by the shadow compare; re-init | none |
 
 ## 6. Optimisations
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
-| O.030704-1 | Shorter, correct cold start: 1 ms low, table at +5 ms, SLPOUT at +120 ms from the release, no SWRESET | ~100 ms of boot, and the documented order | none known | medium | T.03.228-W | B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once |
-| O.030704-2 | Overlap the 120 ms with the storage start (start stage) | boot time | scheduling in the start stage | high | B3.01.05 | B3.01.05 Parallel start: panel and storage together (munix@8e4d7b4 already runs the panel start in its own task beside storage) |
+| O.030704-1 | Shorter, correct cold start: 1 ms low, table at +5 ms, SLPOUT at +120 ms from the release, no SWRESET | ~100 ms of boot, and the documented order | none known | medium | T.03.228-W | [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../../startup/04-first-set-up/10-board-chips.md) |
+| O.030704-2 | Overlap the 120 ms with the storage start (start stage) | boot time | scheduling in the start stage | high | B3.01.05 | [B3.01.05 Parallel start: panel and storage together](../../startup/03-start-stage/05-parallel-start.md) (munix@8e4d7b4 already runs the panel start in its own task beside storage) |
 
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
@@ -80,9 +80,9 @@ reset pulse is one rising edge) but TMS = 0 during panel resets happens in norma
 - [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — the force_jtag bit.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — GPIO2_4 / 5 / 6 / 14 / 15 and their JTAG roles.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — which chips keep power across which resets.
-- B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB — where force_jtag is cleared at start.
-- B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset — the first writes after reset.
-- B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once — the panel reset in the start stage.
+- [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md) — where force_jtag is cleared at start.
+- [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — the first writes after reset.
+- [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../../startup/04-first-set-up/10-board-chips.md) — the panel reset in the start stage.
 - D4.00.02 The boot screen: the first picture as a firmware hook, charged to namix — the first picture after reset.
 - [A3.07.03 JD9853 panel: the sleep state machine](03-sleep-state-machine.md) — sleep timing.
 - [A3.07.07 JD9853 panel: consequences of a write-only bus](07-write-only-consequences.md) — blind re-init.

@@ -10,7 +10,7 @@ both; DebugMonitor exception when no debugger halts the core), **no cycle counte
 FPB remap/patching is impossible here; ITM, TPIU and ETM are absent. Watchpoints **report after** the store (the
 next instruction; 3 later for a buffered store), cost nothing, catch unprivileged stores and stores inside BASEPRI sections, but are
 **dropped** (not deferred) while PRIMASK is set. After a system reset requested with AIRCR = 0x05FA0004 (SYSRESETREQ alone), DEMCR and DWT_FUNCTION read 0 but DWT_COMP keeps
-its value (Arm says debug units survive a system reset: the chip, or the start-up code before ours, differs). Each core has an SWJ-DP with an AHB-AP that reaches all
+its value (Arm says debug units survive a system reset: the chip or the loader differs). Each core has an SWJ-DP with an AHB-AP that reaches all
 memory even during reset; core A's SWD is forced onto its pads at every reset (`force_jtag`); start-up clears it. Core B's
 DWT/FPB are unmeasured. **Status: SETTLED** [M REC:T32]/[V]; core B, FPB size and SYSRESETREQ scope open (T.02.053, T.02.054, T.02.062).
 
@@ -27,7 +27,7 @@ DWT/FPB are unmeasured. **Status: SETTLED** [M REC:T32]/[V]; core B, FPB size an
 | F.020110-8 | Set-up recipe (as tried on core A): DEMCR set TRCENA; DWT_CTRL bits 31:28 = count; DWT_FUNCTION0 = 0; DWT_MASK0 = 14 (16 KiB; read back, capped at 15); DWT_COMP0 = base (a multiple of the size); SHPR3 low byte = 0 (DebugMonitor priority); DWT_FUNCTION0 = 6 (write; 5 read, 7 both); DEMCR set MON_EN, clear MON_PEND. A hit raises exception 12 (vector 0x30); the handler checks DFSR bit 2 (DWTTRAP, write 1 to clear) and reads DWT_FUNCTION0 to clear MATCHED. With halting debug on (DHCSR.C_DEBUGEN) the core halts instead | [M] [V] | REC:T32 · v7M C1 |
 | F.020110-9 | Watchpoint semantics: a DWT data-address match raises DebugMonitor after the matching access completes ("a debug watchpoint is asynchronous and behaves as an interrupt"): **detection, not prevention**; the store has happened | [V] | v7M C1.8, B1.5.1 |
 | F.020110-10 | The DWT watches only its own core's data accesses: DMA (DMAC1, DMAC2, USB, hidden masters SFC/EBC) and the other core are invisible to it | [V] | ARM-DDI0337G ch11 DWT |
-| F.020110-11 | Arm's rule: a system reset leaves the debug units alone, only power-on clears them; DEMCR.TRCENA should survive, only its monitor bits clear. **This chip differs:** after SYSRESETREQ (written alone, 0x05FA0004) all of DEMCR and FUNCTION read 0 when our code starts (COMP kept): either the chip drives the core's power-on reset too, or the start-up code before ours clears them | [V] [M] [U] cause  → T.02.062-W | v7M C1.4, C1.6.5 · ARM-DDI0337G §6.2-6.3 · REC:T32 |
+| F.020110-11 | Arm's rule: a system reset leaves the debug units alone, only power-on clears them; DEMCR.TRCENA should survive, only its monitor bits clear. **This chip differs:** after SYSRESETREQ (written alone, 0x05FA0004) all of DEMCR and FUNCTION read 0 when our code starts (COMP kept): either the chip drives the core's power-on reset too, or the boot ROM or loader clears them | [V] [M] [U] cause  → T.02.062-W | v7M C1.4, C1.6.5 · ARM-DDI0337G §6.2-6.3 · REC:T32 |
 | F.020110-12 | FPB: breakpoints in the Code region (they cover all RAM and ROM of this chip) and patching (a replacement word read from a table instead of ROM); the remap table must lie in 0x2000_0000-0x3FFF_FFFF, where the RKNanoD has no memory, so **patching (also of the boot ROM) is impossible** | [V] | ARM-DDI0337H §7.3 · TRM-RKNanoD-1.0 fig 2-1 |
 | F.020110-13 | FPB registers: FP_CTRL 0xE0002000 (0 ENABLE, 1 KEY must be 1 in a write, 7:4 code comparators, 11:8 literal comparators); FP_REMAP 0xE0002004 (28:5 table address, 29 RMPSPT); FP_COMP0-5 0xE0002008-1C (0 ENABLE, 28:2 address, 31:30: 1 lower halfword, 2 upper, 3 both); FP_COMP6-7 0xE0002020-24 literal comparators (patching only). On r2p0 FP_CTRL reports six code comparators even when two exist (SDEN 789571): write a non-zero value with bit 0 clear to FP_COMP2 (0xE0002010), read back; zero = the small unit | [V] [U] size  → T.02.054-W | v7M C1.11 · ARM-EPM039114 SDEN 789571 |
 | F.020110-14 | Firmware alone (no debugger): halt and single step by DHCSR impossible (C_DEBUGEN only from the debug port); `BKPT` → DebugMonitor if enabled, else HardFault with HFSR.DEBUGEVT; FPB breakpoint → DebugMonitor; watchpoint → DebugMonitor (works on core A); single step by DEMCR.MON_STEP (one instruction per return from the monitor) possible architecturally, unchecked; vector catch debugger-only | [V] [M] | v7M C1.5.1, C1.6.2 · REC:T32 |
@@ -54,7 +54,7 @@ to the DWT and need a canary: PRIMASK for long stretches also blinds the watchpo
 FUNCTION and DEMCR read 0 but COMP survives. Either way an image must treat any debug state found at entry as written by an unknown
 party (a previous image or a debugger) and clear it before arming its own tripwires; erratum 1320266 adds that a reset during
 FPB programming can leave garbage comparators. The procedure (clear force_jtag, DEMCR, every DWT function and comparator, disable the FPB and clear its comparators, at start-up
-before any tripwire is armed) is B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB.
+before any tripwire is armed) is [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md).
 
 ## 4. Hardware constraints
 Forced by the facts above; no design choices. Each row names the document that applies it (column "applied in").
@@ -68,7 +68,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020110-5 | Memory that must be watched is never written inside a PRIMASK section longer than a few instructions; where that cannot be avoided a canary covers it | F.020110-6, -7 | RAM 4-8 B per canary · code ≈ 8 B per check · 2-3 cycles per check · battery 0 [D] | an overflow or stray store the DWT never reports | SETTLED (derived from F.020110-6, -7 and 3.2) | C3.01.03 critical sections (PRIMASK only for listed few-instruction sequences); C2.04.05 stack overflow detection |
 
 Rules elsewhere resting on these facts (not restated): the comparator allocation (C-7) → C2.07.04 The DWT budget: four comparators, five wishes;
-clear force_jtag, DEMCR, DWT, FPB at start-up (a start-stage duty) → B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB;
+clear force_jtag, DEMCR, DWT, FPB at start-up (a start-stage duty) → [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md);
 probe FP_COMP2, disable FPB and clear comparators at boot → [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md); never mux CAL-JTAG in a product;
 null watch on both cores → C2.07.05 Null and low addresses on both cores.
 
@@ -104,7 +104,7 @@ null watch on both cores → C2.07.05 Null and low addresses on both cores.
 |---|---|---|---|---|---|
 | C.020110-1 | the null-store watch / tripwires | a stray privileged write clears DEMCR or a FUNCTION | periodic read-back | re-arm | R.020110-4 |
 | C.020110-2 | normal execution | leftover FPB breakpoints raise DebugMonitor / HardFault | monitor sees DFSR.BKPT from the FPB | disable FPB | FPB disabled, comparators cleared at boot (erratum 1320266) |
-| C.020110-3 | the next image's assumptions | debug state left by a previous image or a debugger (COMP values survive; FUNCTION/DEMCR may survive on other paths) | — | clear at boot | B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB |
+| C.020110-3 | the next image's assumptions | debug state left by a previous image or a debugger (COMP values survive; FUNCTION/DEMCR may survive on other paths) | — | clear at boot | [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md) |
 
 ## 8. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
@@ -113,7 +113,7 @@ null watch on both cores → C2.07.05 Null and low addresses on both cores.
 | FPB size on both cores (FP_COMP2 write/read-back, enable bit clear) | T.02.054-W | non-zero → 6 | 0 → 2 | O.020110-2 budget |
 | Data-value match, cycle counter, PC sampling: set DATAVMATCH in FUNCTION1, read; set CYCCNTENA, read CYCCNT twice; read PCSR | T.02.060-W | DATAVMATCH open; CYCCNT stays 0; PCSR open | CYCCNT counts (contradicts T32) | profiling options |
 | Breakpoints and stepping without a debugger: monitor on, FP_COMP0 on a test function, a `BKPT`, MON_STEP over five instructions | T.02.061-W | exception 12; DFSR bit 1 for both, bit 0 for steps | no monitor entry (a wrong handler loops: watchdog) | O.020110-2 |
-| What does SYSRESETREQ reset? Fill DWT_COMP0, FP_COMP2 and a word each in PMU-SRAM, SYSRAM1, HIGHRAM; leave a DFSR flag set; reset; read at entry | T.02.062-W | DFSR gone = power-on-class reset (or the start-up code before ours clears it) | DFSR kept: Arm's rule holds, the start-up code before ours clears DEMCR | F.020110-11's cause; [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) |
+| What does SYSRESETREQ reset? Fill DWT_COMP0, FP_COMP2 and a word each in PMU-SRAM, SYSRAM1, HIGHRAM; leave a DFSR flag set; reset; read at entry | T.02.062-W | DFSR gone = power-on-class reset (or loader clears) | DFSR kept: Arm's rule holds, loader clears DEMCR | F.020110-11's cause; [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) |
 | ROM table and ITM/TPIU/ETM on core B | T.02.052-W (in [A2.01.01 Identity and build options of the two cores](01-identity-and-options.md)) | as core A | trace units present on core B | core B's kit |
 | Latency from a watched store to DebugMonitor | T.02.074-W | DebugMonitor at priority 0 enters on the next instruction after an unbuffered store (3 later for a buffered one) | a later entry | the watch budget: C2.07.04 The DWT budget: four comparators, five wishes |
 
@@ -122,7 +122,7 @@ null watch on both cores → C2.07.05 Null and low addresses on both cores.
 ## 9. Cross-links
 - **Up:** [A2.01.01 Identity and build options of the two cores](01-identity-and-options.md), [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../06-grf/04-inter-con0.md) (force_jtag).
 - **Down:** C2.07.04 The DWT budget: four comparators, five wishes, C2.04.05 Stack overflow detection without an MPU,
-  C2.07.05 Null and low addresses on both cores, B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB,
+  C2.07.05 Null and low addresses on both cores, [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md),
   C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width,
   R1.01.07 C-7 Core A's four DWT comparators, five wishes.
 - **Sideways:** [A2.01.07 Faults, escalation, imprecise bus faults and lockup](07-faults-and-lockup.md) (DFSR, HardFault DEBUGEVT), [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md) (789571, 1320266), [A2.01.06 NVIC, priorities, masks and the system control registers](06-nvic-and-priority.md),

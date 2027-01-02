@@ -39,7 +39,7 @@ across a watchdog reset: levels **kept** (measured, REC:T40), GPIO0/1 across it 
 | F.020701-20 | munix@8e4d7b4 `board_early_init` (`boards/ap30/base/board.c:24-46`): GPIO0-2 clocks on, GPIO0/1 resets released, POWERHOLD out high (DR before DDR: glitch-free), amplifier and DAC power off first, Bluetooth radio off, backlight off, force_jtag cleared, wheel/power-key pins as GPIO without pulls, charger status as input; the remaining safe states are left to each driver. `board_power_drop` (`board.c:64`): POWERHOLD low via `gpio_write` — the only power-off writer. `rk_reboot`: pins untouched (POWERHOLD stays high through the reset) | [V] | munix@8e4d7b4 |
 | F.020701-21 | TRM quirks: register names vary (summary `GPIO_SWPORT_DR`, text `GPIO_SWPORTA_DR`; `GPIO_INT_RAWSTATUS` vs `GPIO_INT_RAWSTAT`); the reset-value column shows "0x00" for 32-bit registers (p. 322-324) | [V] | — |
 | F.020701-22 | Unbonded pins 0_26-0_31, 1_12-1_31, 2_18-2_31: DR/DDR bits exist (32-bit registers) but drive no ball | [V] [D] | DS-RKNanoD-1.8 |
-| F.020701-23 | At image entry GPIO2_6 (POWERHOLD) is an output driven high; nothing else on GPIO2 is set except the UART1A mux | [V] | NOTES:loader |
+| F.020701-23 | Loader: POWERHOLD (GPIO2_6) set as an output driven high (GPIO2 direction and data bit 6) early in stage C, so at image entry it is high; nothing else on GPIO2 is set except the UART1A mux | [V] | NOTES:loader |
 
 
 
@@ -54,7 +54,7 @@ EXT_PORT for outputs [D].
 
 | Reset | GPIO0/1 | GPIO2 | Boot action |
 |---|---|---|---|
-| Power-on / 8 s hold | reset (all inputs) | reset; POWERHOLD input with pull → board on only by key or VBUS until the boot code raises it | full § 4 boot (R.020701-2) |
+| Power-on / 8 s hold | reset (all inputs) | reset; POWERHOLD input with pull → board on only by key or VBUS until the loader raises it | full § 4 boot (R.020701-2) |
 | Watchdog | not read [U] (fig. 3-5 suggests reset; GPIO2 measured kept, T.02.010-W) | **kept** [M REC:T40]: POWERHOLD stays high, so a bite on battery is expected to reboot (T.02.007-W) | full boot |
 | CRU global 0xFDB9 | kept [V] | kept [V; M REC:T40] | full boot (state is foreign) |
 | SYSRESETREQ | kept [D from the M13a failure + stock's pre-reboot restore; the AIRCR value matters, A2.01.06 F.020106-14] | kept [M REC:T40] | full boot |
@@ -135,7 +135,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 ## 9. Cross-links
 - Up: [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (lines 36-38), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (PD_PMU vs PD_LOGIC), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) (gates / resets), [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) (IOMUX 00 requirement),
   [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md) (bit-band reach).
-- Down: [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](02-rmw-and-ownership.md) (RMW proof and ownership), [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](03-interrupts-debounce-wake.md) (interrupts, debounce, wake), B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset (entry hygiene), C4.05.02 The power-off sequence (power-off
+- Down: [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](02-rmw-and-ownership.md) (RMW proof and ownership), [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](03-interrupts-debounce-wake.md) (interrupts, debounce, wake), [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) (entry hygiene), C4.05.02 The power-off sequence (power-off
   sequence), C1.01.05 GPIO: levels, directions and pin interrupts (kernel GPIO interface).
 - Sideways: [A2.00.09 Reach table: which master and core can reach each block](../00-overview/09-reach-table.md) (ownership table), [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](../06-grf/03-pin-ownership-56-pins.md) (pin table), [A2.10.03 Watchdog: what its reset resets and keeps](../10-watchdog/03-reset-scope.md) (watchdog reset scope), [A2.05.05 PMU_SOFTRST_CON: the PD_PMU soft resets](../05-pmu/05-pd-pmu-soft-resets.md) (PMU soft reset of GPIO2),
   [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset survival matrix).

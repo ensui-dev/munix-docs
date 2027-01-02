@@ -85,7 +85,7 @@ general CMOS]: the pads must be released (GPIO input) before a slave's supply is
 
 ## 9. Cross-links
 - Up: [A2.15.01 I2C controllers (I2C0-2)](01-block.md) — NAK wedges the controller; [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../07-gpio/02-rmw-and-ownership.md) — why GPIO2 writes need one masked routine; [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md) — the unresponsive state and t_PUD; [A3.15.01 AT85163S RTC: identity and registers](../../board/15-at85163s-rtc/01-identity-and-registers.md) — the RTC's backup supply.
-- Down: B5.01.09 I2C controller init, re-time and bus recovery (door operation 9) — I2C init and recovery behind the door; C1.01.14 I2C: transactions for named devices — the contract; C1.01.05 GPIO: levels, directions and pin interrupts — the one GPIO writer; C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences — the DAC's power cycle.
+- Down: [B5.01.09 I2C controller init, re-time and bus recovery (door operation 9)](../../startup/07-door-operations/09-i2c-init-recover.md) — I2C init and recovery behind the door; C1.01.14 I2C: transactions for named devices — the contract; C1.01.05 GPIO: levels, directions and pin interrupts — the one GPIO writer; C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences — the DAC's power cycle.
 - Sideways: [A2.15.04 I2C devices per bus and route](04-devices-per-bus.md) — which slave sits where; [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) — what the GPIO keeps across resets.
 
 ## 10. Sources

@@ -196,7 +196,7 @@ Rules that apply this law (home elsewhere):
   — slow mode, dividers and response bits in order; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../../chip/04-cru/08-guard-facts.md) — the refusal of
   an over-limit divider; C10.02.03 SRAM timing violation (missing response cycle)
   — what the kernel does when a timing violation is suspected; C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device
-  — WCET costs per row and clock pair; B5.01.01 Clock regime and operating points: the performer (door operation 1)
+  — WCET costs per row and clock pair; [B5.01.01 Clock regime and operating points: the performer (door operation 1)](../../startup/07-door-operations/01-clk-regime-and-operating-points.md)
   — the door operation that performs PLL and response-bit writes.
 - **Sideways:** [A1.02.02 The SRAM response-cycle model](../02-memory-physics/02-response-cycle-model.md) — the NONSEQ model and the full
   REC:T10 table; [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](03-fixed-vdd-no-dvfs.md) — the energy side of the same threshold;

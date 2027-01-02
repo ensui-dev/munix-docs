@@ -39,7 +39,7 @@ can brick or damage your device. MUNIX and this site are not affiliated with Hid
 * [Overview](overview/README.md): goals, design in one page, the roadmap and where it stands.
 * [Specifications](specs/README.md): architecture, decisions, and one specification per subsystem.
 * [Architecture](architecture/README.md): how the hardware works and what follows from it, from the physics up. Long and
-  technical; physics and mathematics, the board and the main chip are there so far.
+  technical; physics and mathematics, the board, the main chip and start-up are there so far.
 * [Milestones and tests](milestones/README.md): building MUNIX, and each milestone's test image, procedure and
   device results.
 
@@ -74,8 +74,9 @@ specs/
 architecture/          working drafts: how the hardware works and what follows from it
   README.md            the parts and how to read a page
   physics/             physics and mathematics, 60 pages (README.md lists them)
-  board/               the board and its parts, 89 pages (README.md lists them)
+  board/               the board and its parts, 91 pages (README.md lists them)
   chip/                the main chip, block by block, 130 pages (README.md lists them)
+  startup/             from power-on to the kernel, 80 pages, partly a plan (README.md lists them)
 milestones/            copied from the munix repo's docs/ (tools/sync_munix.py)
   README.md            index of the milestone pages
   COMMIT.txt           the munix commit they were copied from

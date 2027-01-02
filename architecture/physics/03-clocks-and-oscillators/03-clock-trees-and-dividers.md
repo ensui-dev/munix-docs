@@ -186,7 +186,7 @@ Rules that apply this law (home elsewhere):
   TORR per pclk and the raise-before-rise order; C8.01.05 Clock-change rule: TIMING legal for the higher clock before hclk rises; VOP and DMA idle
   — VOP timing after a change; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../../chip/04-cru/08-guard-facts.md) — refused CRU writes;
   [A2.04.05 Clock death and the other dangerous CRU fields](../../chip/04-cru/05-clock-death-ids.md) — clock ids whose change kills the system;
-  B5.01.02 Core divider switch within the table (door operation 2) — the door operation that changes
+  [B5.01.02 Core divider switch within the table (door operation 2)](../../startup/07-door-operations/02-clk-core-div.md) — the door operation that changes
   core and APB dividers.
 - **Sideways:** [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](../01-cmos-and-logic/06-timing-limits-of-synchronous-logic.md) —
   runt pulses as setup failures; [A1.03.04 Jitter and phase noise: jitter → SNR, which clock converts, what the kernel can and cannot affect](04-jitter-and-phase-noise.md) — the ps budget a fractional

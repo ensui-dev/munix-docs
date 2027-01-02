@@ -86,7 +86,7 @@ None known: this document lists what must never be written; the only costs are t
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.020405-1 | any SRAM read: code, data, DMA buffers | core clock above ~150 MHz without the response cycle; reads return wrong data with no fault (setup violation) | none in hardware (no ECC/parity); only checksums of code/data at rest or a periodic code-region CRC by an idle task | reboot; re-verify | R.020405-5 |
-| C.020405-2 | the card's state machine (left mid-sequence), the written data | clock death during a storage write | next boot's storage quiesce (CMD13, CMD12) | E6 entry hygiene (B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset) | R.020405-4 |
+| C.020405-2 | the card's state machine (left mid-sequence), the written data | clock death during a storage write | next boot's storage quiesce (CMD13, CMD12) | E6 entry hygiene ([B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md)) | R.020405-4 |
 | C.020405-3 | the bus | RAM bank or bridge gated while in use | watchdog reset [M] | reset | R.020405-1, [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](04-gates-and-soft-resets.md) R.020404-5 |
 
 ## 8. Open questions
@@ -103,7 +103,7 @@ None known: this document lists what must never be written; the only costs are t
 - Down: C10.02.02 Clock death (clock death), C10.02.03 SRAM timing violation (missing response cycle) (SRAM timing violation), A2.00.10 Registers with whole-chip effects (whole-chip catalogue), [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md) (the guard),
   C10.01.04 The eight-second cut, as a fault (the eight-second cut).
 - Sideways: [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) (response cycles), [A2.05.01 PMU registers, owners and status](../05-pmu/01-registers.md) (PMU registers), [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](../11-timers/02-time-base-facts.md) (TIMER1 as a
-  time base, its stop is C-like), [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md) (CLK_OBS mux), B3.01.02 Entry hygiene: the first ≈ 50 instructions after every reset (entry hygiene).
+  time base, its stop is C-like), [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md) (CLK_OBS mux), [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) (entry hygiene).
 
 ## 10. Sources
 ### Public sources

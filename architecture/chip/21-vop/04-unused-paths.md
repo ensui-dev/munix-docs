@@ -54,7 +54,7 @@ is set while pull-ups stay on.
 | --- | --- | --- | --- | --- | --- | --- |
 | R.022104-1 | The YUV, dither, auto-gating, burst-masking and idle-direction bits change the picture path in untested ways: CON bit 8, 7:6, 9, 10, 12, 15:13 and 0 stay 0 until their test passes | F.022104-1..13 | 0 · 0 · 0 · 0 | untested picture paths | WORKING | C1.01.18 Panel bus (VOP) |
 | R.022104-2 | The FIFO frame model is unexercised: `LCD_SIZE` and `START` stay untouched until T.A2.643-W | F.022104-7..9 | 0 · 0 · 0 · 0 | the FIFO might stop accepting data after W × H pixels, or count frames [U] | WORKING | C8.01.04 VOP queue discipline: no reads while drawing, CON/TIMING only after a provable drain |
-| R.022104-3 | SRT mid-transfer shifts later pixels: `VOP_MCU_SRT` is never written; the CRU reset is the only reset used | D4 | 0 · 0 · 0 · 0 | partial byte stream, shifted pixels | WORKING | B5.01.07 VOP init and bus timing (door operation 7) |
+| R.022104-3 | SRT mid-transfer shifts later pixels: `VOP_MCU_SRT` is never written; the CRU reset is the only reset used | D4 | 0 · 0 · 0 · 0 | partial byte stream, shifted pixels | WORKING | [B5.01.07 VOP init and bus timing (door operation 7)](../../startup/07-door-operations/07-vop-init-and-timing.md) |
 | R.022104-4 | No RDN and no D8-D15: the read path is never used ([A2.21.03 VOP write queue, drain and DMA target](03-queue-and-dma.md) R.022103-1) and CON bit 3 is never set ([A2.21.01 VOP in MCU mode: the i8080 display controller](01-mcu-mode.md) R.022101-2) | F.022104-5/6 | 0 · 0 · 0 · 0 | corrupted transfers; garbage on absent pins | SETTLED (forced by F.022104-5, -6) | C1.01.18 Panel bus (VOP) |
 
 ## 5. Edge cases

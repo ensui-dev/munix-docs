@@ -49,7 +49,7 @@ rise and end as short presses) [D].
 | --- | --- | --- | --- | --- | --- |
 | R.031103-1 | A PLAYON high that begins near a VBUS change can be a ghost (measured: starts ≤ 178 ms after the rise, ~200 ms long, ends ≤ 375 ms): software must not take it for a press; the window and duration rule are C8.04.02 The PLAYON window after a VBUS edge: a short high that begins just after plugging is nobody's press's (working: begins within 500 ms of either edge and lasts ≤ 400 ms → ignored; stock's 5 s blanking is the safe fallback) | § 3.3 | 8 B [E] · ~40 B [E] · one compare per Power event · 0 | a screen toggle or a power-off request on every plug-in | WORKING (C-9) |
 | R.031103-2 | If T.03.028-W confirms leakage: the internal pull-down on GPIO2_5 is enabled permanently and only a 500 ms rule is kept | § 3.2 | 0 · 4 B [E] · 1 GRF store at start · 79 µA typ while pressed | the ghost stays, or a pull fight if an external pull-up exists | WORKING (C-9) |
-| R.031103-3 | A VBUS-caused start (key not pressed at start, VBUS present) runs the minimal charge path; a PLAYON ghost during that start must not count as "Power pressed" (B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path) | F.031103-1 | 1 B · ~20 B [E] · 0 · 0 | a full boot, or a power-off, on every plug-in | WORKING |
+| R.031103-3 | A VBUS-caused start (key not pressed at start, VBUS present) runs the minimal charge path; a PLAYON ghost during that start must not count as "Power pressed" ([B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path](../../startup/08-boot-choice/07-vbus-boot.md)) | F.031103-1 | 1 B · ~20 B [E] · 0 · 0 | a full boot, or a power-off, on every plug-in | WORKING |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -63,7 +63,7 @@ rise and end as short presses) [D].
 | id | change | gain | cost (RAM · code · cycles · battery) | confidence | prerequisite | used by (B/C document) |
 |---|---|---|---|---|---|---|
 | O.031103-1 | A shorter mask than stock's 5 s | a real press right after plugging in works | 0 · 0 · 0 · 0; a rare long artefact toggles the screen | high | none | C8.04.02 The PLAYON window after a VBUS edge: a short high that begins just after plugging is nobody's press |
-| O.031103-2 | The pull-down fix (R.031103-2) | removes the artefact at its cause; the window can shrink | 0 · 4 B · 1 store · 79 µA typ while pressed | medium | T.03.028-W | B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table |
+| O.031103-2 | The pull-down fix (R.031103-2) | removes the artefact at its cause; the window can shrink | 0 · 4 B · 1 store · 79 µA typ while pressed | medium | T.03.028-W | [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../../startup/04-first-set-up/04-pins-and-board-lines.md) |
 
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
@@ -84,7 +84,7 @@ rise and end as short presses) [D].
 - C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce — VBUS detection.
 - C9.01.07 The 4.5 s silence after USB power arrives — the 4.5 s silence on plug-in.
 - C8.04.02 The PLAYON window after a VBUS edge: a short high that begins just after plugging is nobody's press — the mask window as designed.
-- B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path — a cable start.
+- [B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path](../../startup/08-boot-choice/07-vbus-boot.md) — a cable start.
 - R1.01.09 C-9 The PLAYON mask after a VBUS change — the window's working position.
 
 ## 10. Sources

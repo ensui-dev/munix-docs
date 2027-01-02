@@ -50,7 +50,7 @@ margin, not by particles: from never to constantly, depending on part, temperatu
 (plus crashes), but prevention is entirely in the clock rules (zero cost).
 
 **D5. What cannot be corrupted by the bus alone.** Bytes of a word written by two masters (byte enables), an aligned word (single-copy atomic, single
-beat), and the boot ROM (stores ignored). Upsets and
+beat), the boot ROM (stores ignored), and the IDB loader area on the SD NAND (not on any bus the CPU can write without the storage driver). Upsets and
 timing violations are the exceptions: they need no writer.
 
 ## 4. Hardware constraints

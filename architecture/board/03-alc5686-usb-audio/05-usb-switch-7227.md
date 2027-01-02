@@ -30,7 +30,7 @@ protection) live in [A3.18.01 U8 "7227": the USB 2.0 DPDT switch (SGM7227 Rev B.
 
 ## 3. Derivation
 **D1. The reset guarantee.** GPIO0_14's pad pull-up is enabled at reset and the pin is an input, so S reads 1 and the SoC owns D± from the
-reset until software drives the pin (F.030305-7) [D]. That holds for every power-on-class reset, including the
+first instruction of the boot ROM until software drives the pin (F.030305-7) [D]. That holds for every power-on-class reset, including the
 long-press power cut, whatever software did before. Across a watchdog reset it is open (C-21, GPIO0/1 part): the watchdog keeps the GRF and
 GPIO2's levels (measured, REC:T40), GPIO0 across it was not read. Two ways it can fail: (a) GPIO0 kept like GPIO2: a 0 driven before the
 reset stays, and the host keeps seeing the ALC5686 until software drives 1 again; (b) GPIO0's direction reset while the kept GRF holds the
