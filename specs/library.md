@@ -374,7 +374,11 @@ A part of its own too. Left at home opens its screen ([B-20](../milestones/ui_ba
 * It needs no table of its own: a request reads through a part of the library and says where the next one goes on. So
   it can come back with few rows or none and still have more. Hits come folder by folder, not by name; an artist or
   album comes at the song that first brought its name.
-* With 4,010 songs, 12 hits come after 31 to 222 ms, and a search without any takes 0.2 s [emu].
+* **Two groups** (since 2027-01-02): `LIB_S_BEGINS` gives the names with a word that begins with the letters, in the name or in its
+  reading, `LIB_S_WITHIN` the others that have them; neither or both: all. A word begins after a space or a sign, not after an
+  apostrophe in a word (It's). The screen shows the first group first. Each group is a pass of its own over the texts. A
+  player from before the groups takes no notice of them and gives all each time. Run in host tests and ap30emu, not on a player.
+* With 4,010 songs, 12 hits come after 31 to 222 ms, and a search without any takes 0.2 s [emu, before the groups].
 
 ## Playing from the library
 The player's queue has a **source**: a folder, or a library list.
