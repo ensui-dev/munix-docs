@@ -73,13 +73,17 @@ menu because it is off the critical path [E]. The stronger reasons are the layer
 ## 7. Corruption modes
 None of its own: a bad record is B4.00.03's case, a damaged start stage B3.01.04's.
 
-## 8. Open questions
+## 8. Protection and security
+None specific: the start stage runs privileged with the whole chip; it is part of the trusted image built by the builder. It adds no run-time
+isolation: code runs only from RAM and there is no MPU, so the resident door is as reachable as the kernel (B5.00.05).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
-| Emulator: same picture, same song, start time not longer with the record and the start code moved | T.12.021-E | equal or shorter | longer | the migration step (R4) |
+| Emulator: same picture, same song, start time not longer with the record and the start code moved | T.12.021-E | equal or shorter | longer | the migration step |
 | Emulator: door reload after a damaged door block, and version choice with two providers | T.S1-10 | compatible door chosen, else END_NO_DOOR counted | loop or wrong door | E.B30101-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B0.00.01 Start-up: what it is, where it lives, what it hands over](../00-front/01-readme-startup.md) — what start-up is and the order of places (ROM, loader, image stage).
 - [B0.00.04 Who sets up what: per resource, today's owner, the proposed first set-up, the door operation, the kernel's decision and operation](../00-front/04-who-sets-up-what.md) — per resource: first set-up, door operation, kernel decision.
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — the state the start stage starts from.
@@ -91,7 +95,7 @@ None of its own: a bad record is B4.00.03's case, a damaged start stage B3.01.04
 - F0.00.11 Layers and the boundary: start-up, kernel, firmware and the shared line — the four layers and their budgets.
 - C0.00.01 What MUNIX is — the kernel takes what start-up made available.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX@8e4d7b4 (soc/rknanod/first/first.c, soc/rknanod/system/system.c, soc/rknanod/include/rknanod/pmu.h); AP30-LOADER-STUDY (main flow);
 AP30-EMU-TIMELINE-2026-12.

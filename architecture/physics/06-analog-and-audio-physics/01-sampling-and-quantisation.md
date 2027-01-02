@@ -109,14 +109,18 @@ noise ≈ −144 dBFS, below the DAC's 124-130 dB) [D].
 
 None: quantisation is deterministic; corrupted samples belong to the ring and decoder documents (C7.03.03 The PCM ring: size, place and word format, C7.11.01 The codec module contract: a decode step that never waits, programs for open and seek).
 
-## 8. Open questions
+## 8. Protection and security
+
+None: word length carries no attack surface; hostile files reach the decoders (C11.03.01 Audio files), not the quantiser. Persistence: none.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | The DAC's internal word width for volume and filters | T.01.601-B: a −100 dBFS tone at volume 0 dB and −40 dB, analyser | noise floor unchanged in absolute µV | the floor rises with attenuation (internal width < ≈ 24 bits) | [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](02-delta-sigma-dacs.md) / C7.10.01 Word lengths and the precision budget gain placement |
 | Board and amplifier noise at the jack vs the DAC's 0.55 µV | T.01.602-B | ≥ the DAC's noise | below | relaxes the −140 dBFS per-stage budget by the excess |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.09.01 Fixed-point arithmetic](../09-mathematics/01-fixed-point.md) — rounding and Q formats, the error law used here.
 - **Down:** C7.10.02 Output truncation, dither and where gain belongs — where the int32 path is cut to the DAC word; C7.10.01 Word lengths and the precision budget — word lengths and the per-stage noise budget;
@@ -124,7 +128,7 @@ None: quantisation is deterministic; corrupted samples belong to the ring and de
 - **Sideways:** [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](02-delta-sigma-dacs.md) — how the converter reaches 21 bits with noise shaping; [A1.09.02 Digital filters: IIR and FIR in fixed point](../09-mathematics/02-filters.md) —
   limit cycles and error feedback.
 
-## 10. Sources
+## 11. Sources
 
 - S. Lipshitz, R. Wannamaker, J. Vanderkooy, "Quantization and dither: a theoretical survey", JAES 40(5), 1992 ([S]); B. Widrow, I. Kollár,
   *Quantization Noise* (Cambridge, 2008).

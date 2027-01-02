@@ -42,9 +42,9 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.020007-1 | Two channels on one request number both answer the same level request and split or overfill the FIFO: each request number may be programmed into exactly one channel at a time and claimed by one driver (checkable at build time) | D1; F.020007-9 | RAM ≈ 2 B per request (claim table) · code ≈ 20 B (claim check) · cycles ≈ 3 per channel set-up · battery 0 [D] | FIFO data split, underruns | SETTLED (forced by F.020007-9) | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; C13.09.05 The check registry: every build check, the rule it enforces and its home |
+| R.020007-1 | Two channels on one request number both answer the same level request and split or overfill the FIFO: each request number may be programmed into exactly one channel at a time and claimed by one driver (checkable at build time) | D1; F.020007-9 | RAM ≈ 2 B per request (claim table) · code ≈ 20 B (claim check) · cycles ≈ 3 per channel set-up · battery 0 [D] | FIFO data split, underruns | SETTLED (forced by F.020007-9) | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; C13.09.05 The check registry: every build check, the rule it enforces, its home, and whether it exists at munix@8e4d7b4 |
 | R.020007-2 | A channel's length is bounded by the DMAC only under DMAC flow control (TT_FC 0xx); under peripheral flow control (TT_FC 1xx, existence [U]) the peripheral ends the block, and HS_POL = 1 inverts the request: a bounded, correctly paced transfer needs hardware handshake on the peripheral side with a fixed request number, HS_POL 0 and TT_FC 0xx | F.020007-7, -8, -10 | RAM 0 · code 0 (fixed template bits) · cycles 0 · battery 0 [D] | unbounded writes; inverted requests | SETTLED (forced by F.020007-7, -8, -10); templates WORKING | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; C7.02.06 Verifying the DMA's descriptors, the channel and the I2S every block |
-| R.020007-3 | Request 15 is not wired and the software-request registers (0x368-0x390, present in the IP, absent from the TRM) start transfers when written: a DMA target may never lie inside a DMA controller's own registers, so validation refuses those addresses | F.020007-1, -7 | RAM 0 · code ≈ 8 B (one range compare) · cycles ≈ 3 per validated descriptor · battery 0 [D] | uncontrolled transfers | SETTLED (forced by F.020007-7); validation WORKING | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; C2.05.03 Memory for DMA descriptors (linked-list items) |
+| R.020007-3 | Request 15 is not wired and the software-request registers (0x368-0x390, present in the IP, absent from the TRM) let a transfer program DMA requests itself: a DMA target inside 0x368-0x390 of either DMAC is a self-programming path, so validation refuses those addresses | F.020007-1, -7 | RAM 0 · code ≈ 8 B (one range compare) · cycles ≈ 3 per validated descriptor · battery 0 [D] | self-programming paths (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | SETTLED (forced by F.020007-7); validation WORKING | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; C2.05.03 Memory for DMA descriptors (linked-list items) |
 
 
 
@@ -69,18 +69,22 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020007-1 | audio / display / card data | a channel answering the wrong request number (stray CFG_H write) | underrun / timeout | abort channel | R.020007-1; CFG kernel-only |
 
-## 8. Open questions
+## 8. Protection and security
+The request lines are wires; what matters is who programs channels (class M, [A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md)): DMAC registers are reachable by any
+native code. Defence in C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; residual: a kernel bug.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Encoded parameters: is peripheral flow control built in? | T.02.252-D, fallback T.02.253-W (home [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md)) | — | — | whether TT_FC 1xx exists (template exclusion either way) |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](01-soc-overview.md).
 - Down: [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) (DMAC1), [A2.08.02 DMAC2: two channels on the core-B side, HIFIACC use](../08-dmac/02-dmac2.md) (DMAC2), C7.02.03 The free-running LLP ring (audio ring), C2.00.04 DMA reachability and what it forces on placement (DMA reachability).
 - Sideways: [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](06-interrupt-lines.md) (interrupt lines), [A2.00.09 Reach table: which master and core can reach each block](09-reach-table.md) (reach); owners in C1.00.06 Block ownership table.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, munix@8e4d7b4, REC:T10, NOTES:specs.

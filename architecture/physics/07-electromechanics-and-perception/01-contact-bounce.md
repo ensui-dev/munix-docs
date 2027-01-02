@@ -120,14 +120,19 @@ A contact that is closed when sampling starts (a held key, a jammed wheel) produ
 | C.010701-1 | the event stream (duplicate or missing events) | filter shorter than the bounce; raw edge counting | invalid / duplicate counters per input | adapt the filter length | R.010701-1/2 |
 | C.010701-2 | the power state | a stuck press (jammed wheel): a 2 s software power-off, the 8 s hardware cut repeating every ≈ 10.5 s | press already high at boot; PLAYON high for > 12 s with no cut ⇒ PLAYON broken (C-52) | start no power-off timer until released once; treat PLAYON as broken and power off by POWERHOLD only | R.010701-6 |
 
-## 8. Open questions
+## 8. Protection and security
+
+Inputs carry no data; their relevance is denial of service (a stuck key) and the hardware 8 s cut, always available to a person holding the
+device and never capturable by a program (C8.04.03 The eight-second wall: power-off at 2 s, the fence at 4 s, a boot inside a hold, a held or broken Power input). Defence: events come only from the input service.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Push-switch (PLAYON) bounce | **T.03.013-W**: sample GPIO2_5 at 100 kHz (edge interrupts + timer) through 50 presses and releases | bursts < 5 ms | > 10 ms: lengthen the filter | R.010701-1 parameters |
 | Wheel bounce duration (only edge spacing is logged) | **T.03.027-W**: log burst durations during the burst-decoding test | ≈ ms | > 2 ms at fast spins | [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](02-quadrature-encoders.md) sampling bound |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.01.07 Metastability and synchronisers: asynchronous inputs, MTBF, why a 2-pclk GPIO debounce is useless](../01-cmos-and-logic/07-metastability-and-synchronisers.md) — asynchronous inputs and synchronisers (why a sample, not an edge, is the unit of decision).
 - **Down:** C8.03.01 Key-ladder decoding: the lowest slot steady for three samples names the key — ladder decoding from stable samples; C8.04.01 Power key (PLAYON): software debounce, edge-started sampling, and which chords exist — the Power key's debounce and chords; C8.05.01 Wheel decoding: a Gray-table ×4 decoder on sampled levels, never a wrong-direction count — Gray
@@ -136,7 +141,7 @@ A contact that is closed when sampling starts (a held key, a jammed wheel) produ
 - **Sideways:** [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](02-quadrature-encoders.md) — the quadrature lemmas the sampled wheel relies on; [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](03-resistor-ladder-keypads.md) — the ladder's RC ramp and decision theorem;
   [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../05-esd-latchup-emc/01-esd.md) — ESD glitches the same samplers reject; [A1.07.06 Perception: lightness, the 100 ms rule, and the latency floors of key → photons and wheel → sound](06-perception.md) — the latency budget debounce delay counts against.
 
-## 10. Sources
+## 11. Sources
 
 - J. Ganssle, *A Guide to Debouncing* (2004) ([S]); RKNanoD TRM V1.0 §§ 19.3, 19.4, 19.4.1 (GPIO interrupts and debounce), § 5.5, § 5.5.2
   (PMU wake); REC:M5, REC:M5b, REC:T12 (munix@8e4d7b4: tests/results); munix@8e4d7b4 services/input/input.c:340-343 (wheel mask).

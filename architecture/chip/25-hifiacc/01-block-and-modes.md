@@ -105,7 +105,7 @@ modules loaded per firmware; they reach the block only through that owner's serv
 | R.022501-3 | APE level 4000 exceeds core B at 144 MHz and level 5000 at every clock: those levels play only through HIFIACC, and only once its APE semantics are confirmed on the device | D4 | — | 115-743 % of core B | WORKING (T.08.033-W) | C7.12.01; C7.11 codec modules (refuse at open without the block) |
 | R.022501-4 | The FFT has ~75 dB accuracy and the MAC has no known sequence | D5, D6 | 0 | a driver and sharing for < 1 % | SETTLED (forced by D5, F.022501-14) | C7.12.01 |
 | R.022501-5 | One instance with read-modify-write registers, shared FIFOs and coefficient memories, and DMAC2 as its only master: exactly one owner (the CPU handler's dispatcher) may program it, one stream at a time; modules only call the service | D7 | 0 at run time; a build check that modules import no 0x0106xxxx / 0x0107xxxx address | shared FIFOs/coefficients corrupted; DMAC2 misuse | SETTLED (forced by F.022501-5/-7/-8) | C3.06 dispatcher; C13 builder module-import check |
-| R.022501-6 | HIFIACC's clock gate, reset and PD_HIGH power sit in the CRU/PMU and have one owner, core A | F.022501-15/-17 | 0 | a module gating or resetting another block | SETTLED (forced by the absent MPU and one CRU) | B5.01.04 door op 4 (core-B start/stop incl. HIFIACC/DMAC2 reset) |
+| R.022501-6 | HIFIACC's clock gate, reset and PD_HIGH power sit in the CRU/PMU, which core B can also write (no MPU); one core (A) must own them | F.022501-15/-17 | 0 | a module gating or resetting any block on the chip (stock allows it) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) | SETTLED (forced by the absent MPU and one CRU) | B5.01.04 door op 4 (core-B start/stop incl. HIFIACC/DMAC2 reset) |
 | R.022501-7 | Only instance 0 exists; an instance offset writes control words into the data FIFO | F.022501-5 | 0 | control words written into the data FIFO | SETTLED (forced by F.022501-5) | C3.06 |
 | R.022501-8 | What a byte or halfword FIFO access does is unknown; only word (32-bit) accesses are defined | E.022501-6 | 0 | one FIFO entry per byte or ignored [U] | WORKING | C3.06 |
 
@@ -133,12 +133,21 @@ modules loaded per firmware; they reach the block only through that owner's serv
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022501-1 | decoded samples, silently | a configuration or coefficient write during a block, or a wrong APE configuration (version, level) | only a CPU recompute (VERIFY) or the file MD5 (the FLAC frame CRC-16 covers coded bytes, not decoded samples) | next block | the dispatcher is the only writer; writes only between blocks |
-| C.022501-2 | stream semantics | the function changed mid-block (e.g. → FFT) | timeout; verify | reset (A2.25.03) | R.022501-5 |
+| C.022501-1 | decoded samples, silently | `FLACCFG`/`ALACCFG`/coefficient memory written during a block; `APECFG` bit 21 / the version bit / the level word wrong (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | only a CPU recompute (VERIFY) or the file MD5 (the FLAC frame CRC-16 covers coded bytes, not decoded samples) | next block | the dispatcher is the only writer; writes only between blocks |
+| C.022501-2 | stream semantics | `FUNC` function field changed mid-block (e.g. → FFT) (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | timeout; verify | reset (A2.25.03) | R.022501-5 |
 | C.022501-3 | data FIFO | an access with an instance offset | — | reset | R.022501-7 |
 | C.022501-4 | nothing persistent | PD_HIGH memories are lost at power off | — | — | — |
 
-## 8. Open questions
+## 8. Protection and security
+HIFIACC is a **slave**: it cannot reach memory; its master DMAC2 can (A2.25.02 § 8, A2.08.05). Reach to the block: core-B code (trusted,
+same bus) and core-A code (the window is reachable from core A) — a core-A app (no MPU) could tamper with a running block → silent
+corruption (C.022501-1) (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Containment: software confinement of 0x0106xxxx on core A and the module import check on core B (R.022501-5); no
+run-time cost. Weakest path applied to containment: decoder modules are trusted code that reaches every byte, so a decoder bug is the
+cheapest path to the block and to everything else (C11). Residual data and covert storage in its memories: A2.25.03 § 8. In stock, core-B
+code writes the CRU itself; MUNIX keeps clock/reset on core A (R.022501-6). Surface for hostile files: APE/FLAC/ALAC parameters reach the
+block through the decoder; parameters outside the hardware's range go to the CPU path (E.022501-1/-2) (C11.03.01 Audio files). Persistence: none.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022501-1 | T.A2.546-W (device, trial image, VERIFY mode): order-12/32 and 24/96, 24/192 FLAC files | 0 different subframes | any mismatch: CPU only | R.022501-1, O.022501-1 |
@@ -147,12 +156,12 @@ modules loaded per firmware; they reach the block only through that owner's serv
 | Q.022501-4 | T.A2.548-W (device): enable line 34 on both NVICs with INTCR = 0x00830083, run one FLAC pass, read both ISPRs | pending on core B at block end [U] | never pending (dead line) | F.022501-19 |
 | Q.022501-5 | T.08.034-W (device): black-box probing of the MAC sequence and an FFT inverse bit | a working sequence | none found | O.022501-5, F.022501-13 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) — PD_HIGH; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE3[9], SOFTRST2[3]; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) — DMAC2; [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md) — T10 rows; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — reads of 0 with PD_HIGH off.
 - Down: [A2.25.02 HIFIACC DMA feed and the wait for a block](02-dma-and-wait.md) — how a block runs; [A2.25.03 HIFIACC failure, reset and residue](03-failure-and-reset.md) — what a failure leaves; C7.12.01 Accelerator choice policy (HIFIACC, SYNTH, IMDCT36) — when it is used; C7.11.01 The codec module contract: a decode step that never waits, programs for open and seek — modules call the service; C3.06.01 One kernel, two cores: work reaches a core as a job with a contract — the owner; [B5.01.04 Core-B start, stop and hold (door operation 4)](../../startup/07-door-operations/04-coreb-start-stop-hold.md) — core-B start/stop incl. the accelerator's reset; C1.01.07 DMAC2 and the HIFI accelerator — the contract.
-- Sideways: [A2.26.01 IMDCT36: the MP3 inverse-MDCT accelerator](../26-imdct36/01-imdct36-block.md) and [A2.27.01 SYNTH: the MP3 polyphase-synthesis accelerator](../27-synth/01-synth-block.md) — the other core-B accelerators.
+- Sideways: [A2.26.01 IMDCT36: the MP3 inverse-MDCT accelerator](../26-imdct36/01-imdct36-block.md) and [A2.27.01 SYNTH: the MP3 polyphase-synthesis accelerator](../27-synth/01-synth-block.md) — the other core-B accelerators; C11.03.01 Audio files — hostile files.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch26 (pp. 421-423), fig. 1-1, fig. 2-1, fig. 3-4, CLKGATE3 (pp. 39-40), SOFTRST2 (p. 51), ch12.3.1, tables 2-1, 2-2, 5-1.

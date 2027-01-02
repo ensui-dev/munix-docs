@@ -130,7 +130,7 @@ keeping the slowest fuzzed stream as a regression input turns fuzzing into a WCE
 | E.010910-5 | LDM/STM continued after an interrupt (a small re-fetch cost) | same | — |
 | E.010910-6 | Erratum 838469 (an interrupt handler may run twice) | handlers end with DSB or no slow store; the builder checks the last instruction before each handler return | — |
 | E.010910-7 | Core B executing or loading from SYSRAM (5.8-10.4 cycles per load by clock, 5-8× slower than own RAM) | a placement rule checked by the builder | — |
-| E.010910-8 | A decode job's time on a hostile file | every decoder loop bound clamped to the legal maximum | T.01.924-E |
+| E.010910-8 | A decode job's time on a hostile file (unbounded only if loops depend on unchecked header fields) | every decoder loop bound clamped to the legal maximum | T.01.924-E |
 
 ## 6. Optimisations
 
@@ -147,7 +147,12 @@ keeping the slowest fuzzed stream as a regression input turns fuzzing into a WCE
 | C.010910-1 | the timing proof | a model parameter wrong (uncalibrated table, moved bank, unknown arbitration, a clock point never measured) | run-time high-water marks exceed the bound | fix the model; degrade | R.010910-2, -6 |
 | C.010910-2 | a deadline | a loop bounded by an unchecked header field | high-water marks; fuzzing | clamp | R.010910-3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+A hostile file can only choose inputs; with every decoder loop clamped to the format's legal maximum (R.010910-3) its worst effect is the legal worst case, which admission
+refuses if it cannot fit ([A1.09.08 Real-time scheduling theory](08-real-time-scheduling.md) R.010908-2). Timing side channels from data-dependent instructions matter only for key material ([A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core](05-cryptographic-primitives.md)). No effect persists.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -157,7 +162,7 @@ keeping the slowest fuzzed stream as a regression input turns fuzzing into a WCE
 | Real cost of the context switch and of the worst timer interrupt | T.01.925-D: emulator cycle counts + device timer averages over many switches | as estimated in C12.03.04 Kernel paths: interrupt entry, the longest critical section, context switch, time reads | far above → model parameters wrong | F.010910-9 |
 | Cycle costs at T-144 (core A 144 MHz, pclk 36 MHz; core B 144 MHz) | T.02.101-W | own-RAM rows as at 48 MHz (no response cycle); crossings between the 48 and 200 MHz rows | a response-cycle-like step below 150 MHz | § 3.3 at T-144 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.02.02 The SRAM response-cycle model](../02-memory-physics/02-response-cycle-model.md) — the response-cycle model and where it switches; [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../02-memory-physics/03-single-port-arbitration.md) — the interference bound under a fair arbiter; [A1.09.01 Fixed-point arithmetic](01-fixed-point.md) — data-dependent
   multiplies.
@@ -165,7 +170,7 @@ keeping the slowest fuzzed stream as a regression input turns fuzzing into a WCE
   paths and their bounds; C12.03.05 Code rules for bounded paths (W1-W11): loops, division, tables, peripherals, worst-case streams — the code rules for bounded paths; C7.04.03 Module WCET, declared costs and the per-call budget — module WCET and budgets; C13.02.01 Only the bank matters, not the order — placement by bank, not by order.
 - **Sideways:** [A1.09.08 Real-time scheduling theory](08-real-time-scheduling.md) — RTA consumes these C_i; [A2.01.03 Measured cycle table (T10) and the per-instruction constants](../../chip/01-cortex-m3-cores/03-measured-cycle-table.md) — the measured cycle table.
 
-## 10. Sources
+## 11. Sources
 
 - Arm DDI 0337H §§ 1.3, 3.3.1-3.3.2, 3.9.1, t3-1; DDI 0337G §§ 5.5-5.6; Cortex-M3 SDEN v4; RKNanoD TRM V1.0 ch2, fig 12-1, § 12.3.1; REC:T10, REC:T32; munix@8e4d7b4
   soc/rknanod/src/crc32.c, soc/rknanod/src/udivmod.c, services/input/input.c, soc/rknanod/clk/clk.c, tools/fuzz_modules.sh.

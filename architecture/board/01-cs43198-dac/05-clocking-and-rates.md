@@ -85,7 +85,11 @@ the TRM's divider table holds [D]. The DAC side needs only code 5.
 | C.030105-1 | pitch / speed of playback | wrong `ASP_SPRATE` or an inexact PLL row; no flag reports it | SoC-side rate measurement (R.030105-4) | re-clock with the right row | R.030105-1 |
 | C.030105-2 | the DAC's clock state | MCLK source switched without the 150 µs wait | NAK | controller reset, re-write | [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](02-interfaces.md) R.030102-5 |
 
-## 8. Open questions
+## 8. Protection and security
+None specific beyond the table: a hostile file can only ask for a rate; the player maps it through R.030105-1 (a table, no index from the
+file without a check). K3 can mis-clock; the effect is wrong pitch, not harm, and nothing persists.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | 1 kHz at 8, 11.025, 22.05, 24, 32 kHz through the converter and the 32 kHz row | T.03.105-W | 1000 Hz ± 0.1 %, right song length | wrong pitch only at 32 kHz → PLL row; elsewhere → converter | R.030105-1 |
@@ -95,7 +99,7 @@ the TRM's divider table holds [D]. The DAC side needs only code 5.
 | Does the pitch follow LRCK? | T.03.114-W | stock 176.4 kHz entry: 1006.8 Hz | 1000 Hz (the DAC resamples to its crystal; then look for slips) | D1 |
 | Y2's maker and size | T.03.018-C | NDK NX2016SA-class → 0x02 listed | another maker → 0x04/0x06 | F.030105-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.07 Clocks and crystals](../00-board/07-clocks-and-crystals.md) — Y2 and the board's other clocks.
 - [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) — the physics behind the bias setting.
 - [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) — the SoC clock that drives SCLK/LRCK.
@@ -108,7 +112,7 @@ the TRM's divider table holds [D]. The DAC side needs only code 5.
 - [A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-internal-iir-filter.md) — the IIR's MCLK requirement at 192 kHz.
 - [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md) — OUT_FS and the other registers.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

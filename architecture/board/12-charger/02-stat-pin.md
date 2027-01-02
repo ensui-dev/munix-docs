@@ -60,13 +60,18 @@ the reading of a cell that stopped below about 90 % (A3.13.01 curve) [D].
 None known for data: misreading STAT only shows a wrong charge state (display rules in
 [A3.13.01 Battery: the cell and its charge curve](../13-battery-and-protection/01-cell-and-percent-curve.md)).
 
-## 8. Open questions
+## 8. Protection and security
+STAT is read-only information with no security role. A stray write that turns GPIO2_3 into an output could fight the charger's open
+drain (harmless for the charger, but the reading becomes wrong): a periodic check of the pin's direction catches it. No persistence.
+Cost: one register read per check.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | External pull-up on STAT | T.03.005-W | pad pull-up off, cable out, 10 s: reads 1 steadily | reads 0 or toggles: keep the pad pull-up on | R.031202-2 |
 | STAT over a whole charge | T.03.248-W | from < 50 %, log mV + GPIO2_3 each minute: mV rises to 4310-4360, stands 20-60 min, then GPIO2_3 0 → 1 and mV falls to ~4300 within minutes; overnight on the cable the display stays 100 % | GPIO2_3 high below 4250 mV, or still 0 after 2 h at the top | R.031202-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.12.01 Charger: identity and behaviour](01-identity-and-behaviour.md) — the candidate part and its numbers.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — GPIO2_3 among the board's pins.
 - C4.04.05 Charge indication — what is shown while charging, built on § 3.1.
@@ -75,7 +80,7 @@ None known for data: misreading STAT only shows a wrong charge state (display ru
 - [A3.13.01 Battery: the cell and its charge curve](../13-battery-and-protection/01-cell-and-percent-curve.md) — the percentage while charging.
 - [A3.13.03 Battery: relaxation after a cable change](../13-battery-and-protection/03-relaxation.md) — why the voltage after a change means little.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

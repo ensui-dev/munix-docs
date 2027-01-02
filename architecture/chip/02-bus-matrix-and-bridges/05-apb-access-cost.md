@@ -10,7 +10,7 @@ cycles (+ ≤ 1), t_APB ≈ 2 / f_pclk**: 4.12 cycles at 48 MHz / APB 2 (pclk 24
 36 MHz (PV-36) an access is ≈ 56 ns = 8 core cycles at 144 MHz (+ ≤ 1), 4 at 72, 2 at 36. Raising the core clock never makes register
 access faster; only pclk does. Stores pace at the same rate (the write buffer hides one). The
 two measured registers add no PREADY wait states; others may. Core B pays its bridge crossing on top: ≈ 12 cycles per APB load at
-100 MHz (121 ns). Whether the APB has byte strobes (APB4) is unknown: without them an `STRB`/`STRH` writes all 32 bits, so registers
+100 MHz (121 ns) back to back, 11-21 inside a loop, up to 8 more while core A uses the same block (REC:T45). Whether the APB has byte strobes (APB4) is unknown: without them an `STRB`/`STRH` writes all 32 bits, so registers
 are accessed as aligned words only. Status: cost model **SETTLED** [M REC:T10 rows A, H8, G3, G4 (table in A2.02.04) + V APB protocol]; APB version **[U]**
 (T.02.105-W); PD_PMU APB cost **[U]** (T.02.115-W).
 
@@ -24,7 +24,7 @@ are accessed as aligned words only. Status: cost model **SETTLED** [M REC:T10 ro
 | F.020205-5 | Core A APB store (UART1 SCR), back to back: 3.62 cycles (75 ns) at 48 MHz; 15.5 (78 ns) at 200 MHz | [M] | REC:T10 |
 | F.020205-6 | T10's 200 MHz setting is APB / 8 ("the M4D / M4N setting: SRAM response cycles on, APB / 8"); munix@8e4d7b4's default clock set-up uses the same (`apb_log2 = 3`) | [V] | munix@8e4d7b4:docs/t10.md · munix@8e4d7b4:soc/rknanod/system/system.c:104-105 |
 | F.020205-7 | `pclk_logic` = hclk / 1, 2, 4, 8 (CRU_CLKSEL1 bits 9:8); the stock boot level at 200 MHz is /4 (50 MHz); the stock code caps pclk at 75 MHz; the TRM gives no maximum for pclk_logic | [V] | TRM-RKNanoD-1.0 ch3.7 · stock-V1.7.8 |
-| F.020205-8 | Core B APB load (TIMER) 12.41 cycles at 48/48 (259 ns), 12.11 at B 100 / A 200 (121 ns); store (UART1 SCR) 8.70 (181 ns), 7.63 (76 ns) | [M] | REC:T10 |
+| F.020205-8 | Core B APB load (TIMER) 12.41 cycles at 48/48 (259 ns), 12.11 at B 100 / A 200 (121 ns); store (UART1 SCR) 8.70 (181 ns), 7.63 (76 ns) ; inside a short loop a timer load costs core B 11 to 21 cycles depending on the clock setting, up to 8 more while core A reads the timer too (A2.02.04 F.020204-10) | [M] [M REC:T45] | REC:T10 · REC:T45 |
 | F.020205-9 | PD_PMU APB (GRF, PMU, GPIO2, behind `pmuapb_brg`) has not been timed separately | [U] | — |
 | F.020205-10 | AHB peripherals (0x6xxx_xxxx) see HSIZE; the DesignWare blocks there document 32-bit register access | [S] | DesignWare IP documentation |
 | F.020205-11 | CRU and GRF (and some PMU) registers take bits 31:16 as per-bit write enables for bits 15:0: a store changes only enabled bits (register home [A2.04.01 CRU registers and write-mask semantics](../04-cru/01-registers.md), [A2.06.01 GRF: register map and write masks](../06-grf/01-registers.md)) | [V] | TRM-RKNanoD-1.0 ch3.7, ch4 |
@@ -59,7 +59,7 @@ spends 12 pclk on the bus alone (0.48 µs at pclk 25, 0.33 µs at pclk 36) [D].
 
 **D2. Core B to the APB.** 259 ns at 48/48, 121 ns at 100/200 ≈ the SYSRAM0 crossing (196 / 73 ns, minus the RAM's own access)
 + 2 pclk, with ~20 ns unexplained at the second point (pclk edge alignment overlapping the synchroniser) [D, U]. Every mailbox access by core
-B costs ≈ 12 core-B cycles; by core A ≈ 2n.
+B costs ≈ 12 core-B cycles (11-21 inside a loop, + up to 8 under core-A contention, F.020205-8); by core A ≈ 2n.
 
 **D3. A resolved inconsistency.** One earlier reading said T10's 200 MHz runs used APB = hclk / 4 and explained 78 ns as 2 × 20 ns of
 APB phases (pclk 50 MHz) + ~38 ns of "bridge/synchroniser". The T10 procedure (munix@8e4d7b4:docs/t10.md) and the munix clock set-up
@@ -109,7 +109,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020205-1 | the other bytes of a 32-bit APB register | byte or halfword store if the APB lacks strobes: undefined/replicated data | wrong peripheral behaviour | rewrite the register from the shadow | word-only accesses (R.020205-1); T.02.105-W |
 
-## 8. Open questions
+## 8. Protection and security
+Nothing on the APB checks the issuing core or its privilege (no HPROT decoding known, T.02.108-W in [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md)). APB cost is a weak timing
+signal: a core's own APB latency does not depend on the other core's activity except through the bridge and the APB's one-at-a-time transfers
+(a core-B APB burst delays core A's APB access by ≤ one transfer ≈ 2 pclk). No security-relevant residue beyond [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Write 0x12345678 to a writable 32-bit APB register without side effect (a stopped PWM0 channel's period), then `STRB 0xAB` to its byte 1, read back; same image times one APB load at APB / 4 (D3) | T.02.105-W (also T.01.401-D) | 0x1234AB78 if strobes exist; 0xABABABAB (or other bytes changed) if not; 8 cycles at APB / 4 | either answer is a fact for R.020205-1 ("not" = hard requirement); ≈ 10 cycles at APB / 4 → an extra fixed bridge term after all | R.020205-1, D3 |
@@ -117,11 +122,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.04.02 APB: two pclk per access, PREADY, and the missing byte strobes of APB2/3](../../physics/04-buses-and-signals/02-apb.md) (APB protocol), [A2.02.01 Bus topology: matrices, bridges and the cores' I/D/S buses](01-topology.md) (topology), [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) (pclk divider).
 - Down: C1.01.02 Clock manager: the CRU and the system PLL (clock manager: divider choice), C1.01.09 Watchdog (watchdog re-arm), C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen (clock-change notification), C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device (WCET cost model).
 - Sideways: [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](04-crossing-cost.md) (core B's crossing), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](06-write-buffer.md) (stores and the write buffer), [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](09-bit-band.md) (bit-band RMW of APB registers), [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) (F.020113-22 points here), [A2.10.02 Watchdog: clocking](../10-watchdog/02-clocking.md) (watchdog clocking).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T10, munix@8e4d7b4, TRM-RKNanoD-1.0, stock-V1.7.8, REC:T22 2027-01-01.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T10, munix@8e4d7b4, TRM-RKNanoD-1.0, stock-V1.7.8, REC:T22 2027-01-01, REC:T45.

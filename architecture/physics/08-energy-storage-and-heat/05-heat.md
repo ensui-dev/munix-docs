@@ -96,7 +96,13 @@ behaviour), LCD response slows (ghosting), crystals shift tens of ppm (irrelevan
 | C.010805-1 | data on marginal interfaces (storage at 50 MHz, panel strobe) | timing margin shrinks when hot | error counters | retry at the slower setting | R.010805-4 |
 | C.010805-2 | the cell's life (slow) | charging or sitting hot (Li-ion ages faster at high temperature [S]) | none in software | none | the hardware NTC window; R.010805-3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+- Software cannot use heat to harm the cell: the charger's NTC window (if wired, T.01.807-C), its foldback and the cell's protection act
+  without software ([A1.08.03 Charging: CC/CV, the linear charger's thermal limit, what the SoC sees and cannot control](03-charging.md) § 3.6).
+- Keeping the device busy to heat it is a drain; per-task accounting and throttling with the screen off apply (C4.03.07 Per-task energy accounting and drain throttling).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -105,7 +111,7 @@ behaviour), LCD response slows (ghosting), crystals shift tens of ppm (irrelevan
 | How hot does the case get in the worst case? | **T.01.814-B**: contact or IR thermometer on the case centre and over the charger after 30 min of charging + loud balanced playback + full screen at room temperature | case ≈ 8-18 K above ambient; the spot over the charger higher | > 30 K: a thermal design problem to report; < 8 K: θ lower than modelled | § 3.2 model |
 | Is the NTC wired to the charger? | **T.01.807-C** | connected | open | R.010805-1's premise |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.00.13 Thermal](../../board/00-board/13-thermal.md) — board-level thermal facts; [A3.12.01 Charger: identity and behaviour](../../board/12-charger/01-identity-and-behaviour.md) — the charger, the largest heat source; [A1.08.03 Charging: CC/CV, the linear charger's thermal limit, what the SoC sees and cannot control](03-charging.md) — the thermal
   current limit it obeys.
@@ -114,7 +120,7 @@ behaviour), LCD response slows (ghosting), crystals shift tens of ppm (irrelevan
 - **Sideways:** [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](../01-cmos-and-logic/02-leakage-and-temperature.md) — leakage against temperature; [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) — process, voltage and temperature corners; [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) —
   ring oscillators and PVTM as a relative thermometer; [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](01-li-ion-cells.md) — the cold cell.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD DS V1.8 t3-1, t3-2 (note ②; preliminary); RKNanoD TRM V1.0 ch. 4 (PVTM); CS43198 DS1156F2 t3-2, t3-3, t3-4, t3-17;
   SC70562x DS (candidate charger); heat transfer by natural convection and radiation (textbook values); class-AB amplifier efficiency;

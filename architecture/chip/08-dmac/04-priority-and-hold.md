@@ -116,10 +116,16 @@ Forced by the facts above; no design choices. Each row names the document that a
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.020804-1 | audio continuity; core progress | a stray channel-configuration write sets a whole-transfer channel or bus lock: the channel holds its master or the bus for a whole transfer | underrun counter | abort the channel | R.020804-2; CFG kernel-only; idle audit of channel CFGs |
-| C.020804-2 | audio | the audio channel's priority lowered or all priorities equal (the configuration may be written while running) | underrun; per-block read-back of the audio channel's priority (home C7.02.06 Verifying the DMA's descriptors, the channel and the I2S every block) | rewrite the configuration (legal while running) | R.020804-1 |
+| C.020804-1 | audio continuity; core progress | a stray CFG write sets LOCK_CH / LOCK_B with span 00 (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**): the channel holds its master or the bus for a whole transfer | underrun counter | abort the channel | R.020804-2; CFG kernel-only; idle audit of channel CFGs |
+| C.020804-2 | audio | CH_PRIOR of ch 5 lowered or all equal (CFG writes are legal while running) **app from storage: not reachable · native app built into the image: MUNIX, not fixed** | underrun; per-block read-back of ch 5's CFG.CH_PRIOR (home C7.02.06 Verifying the DMA's descriptors, the channel and the I2S every block) | rewrite CFG (legal while running) | R.020804-1 |
 
-## 8. Open questions
+## 8. Protection and security
+CFG is writable while a channel runs (TRM 8.4.1 does not list it), so a stray or hostile CFG store changes priority or sets LOCK at once:
+the cheapest audible denial of service on the chip **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** (clicks, or a stalled core with LOCK_B) [V, D]. Defences: CFG kernel-only (DMA service),
+templates with LOCK = 0 and fixed priorities, per-block read-back of the audio channel's CFG (C7.02.06 Verifying the DMA's descriptors, the channel and the I2S every block), requesters never choose priority
+(R.020804-7). Detection is detection: a LOCK set between two checks can still cost one underrun.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | CH_PRIOR reset values: read CFG of channels 0-5 right after `sysdma_srst` | T.02.251-W | bits 7:5 = 0, 1, 2, 3, 4, 5 | all 0: the summary is right; the code's "reset priority" comment is wrong and M3b R2 needs another explanation | whether R.020804-1's explicit write is a fix or only hygiene |
@@ -129,11 +135,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.08.01 DMAC1: six channels, two masters, transfer types](01-dmac1.md) (CFG fields), [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](../02-bus-matrix-and-bridges/03-arbitration-and-contention.md) (port arbitration and contention), [A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](../02-bus-matrix-and-bridges/08-bandwidth-per-port.md) (bandwidth per port), [A2.23.03 I2S FIFO thresholds, DMA request and the FIFO deadline](../23-i2s/03-fifo-thresholds.md) (I2S FIFO thresholds).
 - Down: C7.02.02 DMAC1 priority, hold times and master choice for the audio channel (audio priority and hold rules), C7.02.01 The FIFO deadline: the only hard deadline in the system (FIFO deadline), C8.01.07 Display DMA, bandwidth and audio: a small share of DMAC1's time; display burst × t_B ≤ t_m / 4 (display DMA vs audio), C2.05.02 DMA interference on code, data and stack ports (DMA interference).
 - Sideways: [A2.08.03 Linked lists, auto-reload and block size](03-lli-and-reload.md) (LLI fetch at a block end), C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked (templates), R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it (C-3).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M3b, munix@8e4d7b4.

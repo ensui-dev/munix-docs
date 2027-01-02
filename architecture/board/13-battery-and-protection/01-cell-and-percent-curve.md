@@ -78,14 +78,17 @@ the ISET setting is below 800 mA or the case was warm; T.03.249-B settles it [D]
 ## 7. Corruption modes
 None for data: the table is constant; a wrong table shows a wrong number only.
 
-## 8. Open questions
+## 8. Protection and security
+None: the percentage has no security role, since decisions use voltage ([A3.13.04 Battery: low voltage, load peaks and cold cells](04-low-voltage-and-peaks.md)).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Rundown curve of this cell | T.03.252-W | full charge, cable out, music, screen off, mV each minute: 50 % of run time at 3817 ± 30 mV, 20 % left at 3716 ± 25 mV | half-time reading < 3770 or > 3870 mV: the log replaces the table | R.031301-1, F.031301-4 |
 | Lift and charge current together (R_path) | T.03.249-B | at ~3.8 V, screen off: USB meter 0.6-0.8 A and a lift of 125-140 mV → 0.15-0.20 Ω | a current ≥ 0.9 A (R < 0.15 Ω) or ≤ 0.5 A (R > 0.25 Ω) | F.031301-8, § 3.4, BAT_LOAD_MV |
 | Charge curve and STAT | T.03.248-W | mV rises to 4310-4360, stands 20-60 min, then STAT 0 → 1 ([A3.12.02 Charger: the STAT pin (GPIO2_3)](../12-charger/02-stat-pin.md)) | STAT high below 4250 mV | R.031301-3, F.031301-13 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — the laws behind the curve and the resistance.
 - [A1.08.02 Capacity math: usable charge and energy, sensitivity per milliamp, off-state arithmetic, self-measurement limits](../../physics/08-energy-storage-and-heat/02-capacity-math.md) — what a mAh and a mV are worth.
 - [A2.13.03 SARADC channels: battery, key ladder, spare inputs](../../chip/13-saradc/03-channels.md) — the battery channel and its step.
@@ -98,7 +101,7 @@ None for data: the table is constant; a wrong table shows a wrong number only.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](04-low-voltage-and-peaks.md) — the low end of the curve.
 - [A3.12.02 Charger: the STAT pin (GPIO2_3)](../12-charger/02-stat-pin.md) — the end of charge.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

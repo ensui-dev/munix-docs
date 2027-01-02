@@ -97,17 +97,21 @@ costs of Claim 3.
 | C.B10002-1 | kernel code at 0x03050000 | a ROM routine's variables | code CRC | reboot | no ROM call (B1.00.03) or the reserve of R.B10002-4 |
 | C.B10002-2 | an internal-flash block in flight | the ROM init's CMD0 on a programming card | store CRC | store recovery | no ROM call |
 
-## 8. Open questions
+## 8. Protection and security
+The ROM is the only immutable code; it is also a gadget source: its MaskROM entry hands the device to whoever is on USB (security side: C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence). Holding the ROM in
+reset would close that but also every ROM call (B1.00.03) — an open decision until it is known whether a held ROM is unreadable.
+
+## 9. Open questions
 The six questions only a ROM reading answers are listed, with what each decides, in B1.00.03 (no ROM reading is started here).
 
-## 9. Cross-links
+## 10. Cross-links
 - [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](01-rom-paths.md) — boot order, markers, remap.
 - [B1.00.03 Rule: MUNIX calls no ROM routine at run time until six questions are answered](03-no-rom-calls-at-run-time.md) — the rule and the six questions.
 - [B0.00.02 The state the reset, the ROM and the stock loader leave: the start stage's input](../00-front/02-state-left-by-rom-and-loader.md) — the reset state as the start stage's input.
 - [B5.00.07 Precedents for a set-up interface, taken apart: PSCI, SCMI, SBI, UEFI runtime services, ROM API tables](../06-setup-door/07-precedents-taken-apart.md) — ROM API tables elsewhere, and why this ROM is not one.
 - [A2.03.04 Boot ROM and the remap bit](../../chip/03-sram-and-boot-rom/04-boot-rom-and-remap.md) — the ROM's mapping facts.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (boot ROM dump and the merged ROM notes; MaskROM hand-over); TRM-RKNANOD-V1.0 fig 2-1; AP30-RECOVERY-RECORDS (REC:R0,
 REC:T31, REC:T32); AP30-STOCK-FW; MUNIX@8e4d7b4. No ROM bytes are reproduced.

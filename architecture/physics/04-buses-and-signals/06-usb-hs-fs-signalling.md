@@ -25,7 +25,7 @@ transfers cannot lose data to a slow device (NAK/retry), so the USB interrupt is
 | F.010406-5 | Switch (SGM7227): R_ON 5 Ω typ, 8 Ω max at 25 °C, 9 Ω max at −40…85 °C (VCC 3.0 V, 8 mA); −3 dB bandwidth 500 MHz (CL 5 pF); break-before-make 0.5 / 4 / 8 ns; t_ON 20 ns typ (35 max), t_OFF 18 ns typ (30 max); VIH ≥ 1.6 V, VIL ≤ 0.3 V; power-off leakage on D± ≤ 1 µA. (home: [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md)) | [V] | SGM7227 DS Rev B.2 p. 4 |
 | F.010406-6 | One unit enumerates at HS through the switch and moved gigabytes without errors. | [M REC:M13a 2026-12-21/22 R1/R2, one unit, room temperature] | REC:M13a |
 | F.010406-7 | Stock writes `hs_eye_height[2:0] = 000` (lowest) in GRF_USBPHY_CON1 and `hs_eye_diag_adjust = 100` (pre-emphasis in the non-chirp state) in GRF_USBPHY_CON0. | [V stock V1.7.8 code] / [V] field names | stock firmware (analysed); RKNanoD TRM V1.0 ch. 4 GRF_USBPHY_CON0/1 |
-| F.010406-8 | Type-C: a sink presents Rd = 5.1 kΩ on CC; a Type-C source keeps VBUS at vSafe0V until it sees Rd; an A-to-C cable carries Rp 56 kΩ and VBUS is always on. Advertised current by the CC voltage at Rd: 0.25-0.61 V default, 0.70-1.16 V 1.5 A, 1.31-2.04 V 3.0 A. Whether the AP30 has Rd is unknown; the SoC cannot read CC. | [S] (Type-C spec not held) / [U] board | USB Type-C Cable and Connector Specification 2.x § 4.5.1.2, § 4.11, § 4.11.3 |
+| F.010406-8 | Type-C: a sink presents Rd = 5.1 kΩ on CC; a Type-C source keeps VBUS at vSafe0V until it sees Rd; an A-to-C cable carries Rp 56 kΩ and VBUS is always on. Advertised current by the CC voltage at Rd: 0.25-0.61 V default, 0.70-1.16 V 1.5 A, 1.31-2.04 V 3.0 A. Whether the AP30 has Rd is unknown; the SoC cannot read CC. | [S] (Type-C spec not read first-hand) / [U] board | USB Type-C Cable and Connector Specification 2.x § 4.5.1.2, § 4.11, § 4.11.3 |
 | F.010406-9 | No 5 V output (no boost, no VBUS switch seen): host mode cannot power a device. | [M photo] | board photographs |
 | F.010406-10 | Timing constants (device side): host attach debounce ≥ 100 ms; bus reset SE0 ≥ 10 ms, recognised after > 2.5 µs; a HS device reverts to FS after 3.0-3.125 ms idle and checks SE0/J; chirp K 1.0-7.0 ms after reset detection; reset recovery 10 ms; SetAddress 2 ms; a standard request without data 50 ms; with data 500 ms per packet, status 50 ms; suspend current within 10 ms of idle; resume K ≥ 20 ms, usable 10 ms after; SETUP always ACKed. | [V] | USB 2.0 § 7.1.7.3-7.1.7.7, § 8.5.3, § 9.2.6.2-9.2.6.4 |
 | F.010406-11 | UART0 over the USB pins (PHY bypass): with `otgdisable0`, `bypassdmen0`, `bypasssel0` set, the D− driver transmits uart0_sout and the D+ single-ended receiver gives uart0_sin; entry: OTG disable, OPMODE 01, COMMONONN = 1, PHY suspend, then bypass select; exit in reverse after "no activity on the USB". (home: [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md)) | [V] | RKNanoD TRM V1.0 § 14.3 |
@@ -71,7 +71,7 @@ the charger draws from VBUS (C9.01.03 The USB current contract: the kernel canno
 D− driven high with D+ low is a low-speed attach (F.010406-12): a real host debounces, then drives SE0 for 10 ms; its 28-44 Ω FS driver fights
 our D− pad: I ≈ 3.3 V / (≈ 40 + R_pad) ≈ tens of mA [D, R_pad U]: far outside normal operation, it stresses both pads. So the bypass is safe
 only with VBUS absent (no host without VBUS) and GPIO0_14 = 1 (else the console goes into the ALC5686), and it must be left at once if VBUS
-appears, before the host's 100 ms debounce ends. It is also a console on the connector, so it belongs only in builds marked for
+appears, before the host's 100 ms debounce ends. It is also a console on the connector (§ 8), so it belongs only in builds marked for
 development. 115,200-1.5 MBd through a 500 MHz switch is trivially within bandwidth.
 
 ### 3.8 ESD at the connector
@@ -86,7 +86,7 @@ from "detached" [D].
 | --- | --- | --- | --- | --- | --- |
 | R.010406-1 | Every detach, hand-over or reboot starts with a soft-disconnect; never "go silent" while terminated. The hand-over: C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back. | § 3.1 | RAM 0 · code ≈ 10 B · cycles: one read-modify-write of DCTL on the controller's AHB slave (a few hclk; the controller is not on APB, A2.20.01 F.022001-1) per hand-over · battery 0 | host reset loops; the device disabled by the host | SETTLED (forced by F.010406-3, F.010406-4) |
 | R.010406-2 | HS amplitude never above the stock trim; stock pre-emphasis and bias kept (4 mV of amplitude margin, 41 % of the unit interval in the switch). The setting: C9.01.01 USB at the wire: connector, signalling consequences, the 7227 switch, the UART0 bypass, [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md). | § 3.2-3.4 | RAM 0 · code 0 · cycles 0 · battery 0 | eye-mask failure, link errors | SETTLED (forced by F.010406-3, F.010406-5) |
-| R.010406-3 | The UART0 bypass drives D− into a possible host driver and exposes a console on the connector: it is allowed only with VBUS absent and GPIO0_14 = 1, must be left within 100 ms of VBUS appearing, and only in a build marked development-only (never in a product image). The marking and the check: C9.01.01 USB at the wire: connector, signalling consequences, the 7227 switch, the UART0 bypass. | § 3.7; F.010406-11, F.010406-12 | RAM 0 · code ≈ 60 B (VBUS check + exit path) [D] · cycles: one VBUS check per poll · battery 0 | pad fight of tens of mA with a host's driver; a console open on a product | OPEN C-57 |
+| R.010406-3 | The UART0 bypass drives D− into a possible host driver and exposes a console on the connector: it is allowed only with VBUS absent and GPIO0_14 = 1, must be left within 100 ms of VBUS appearing, and only in a build marked development-only (never in a product image). The marking and the check: C9.01.01 USB at the wire: connector, signalling consequences, the 7227 switch, the UART0 bypass, C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module. | § 3.7; F.010406-11, F.010406-12 | RAM 0 · code ≈ 60 B (VBUS check + exit path) [D] · cycles: one VBUS check per poll · battery 0 | pad fight of tens of mA with a host's driver; a console open on a product | OPEN C-57 |
 | R.010406-4 | There is no 5 V output and no CC controller: the host role is a board question first; no kernel work on it until the board tests answer. | F.010406-8, F.010406-9 | RAM 0 · code 0 · cycles 0 · battery 0 | effort on an impossible feature | SETTLED (forced by F.010406-9) |
 | R.010406-5 | Every USB state is re-enterable from "detached"; a bus reset is accepted at any moment, mid-transfer. The state machine: C9.02.05 USB controller states and their invariants: OFF in bounded time, reset at any time, no storage on EP0, clocks up, quiesce before a chip reset. | § 3.8 | RAM 0 · code ≈ 0 (a state-machine property) · cycles 0 · battery 0 | a stuck class state after ESD or a glitch | SETTLED (forced by F.010406-10) |
 | R.010406-6 | The USB interrupt need not be hard real-time (§ 3.5); EP0 data never waits on storage (500 ms per packet). The priority: C3.01.01 The priority table (one table for both cores). | § 3.5-3.6 | RAM ≈ 64 B (EP0 data from RAM) [D] · code 0 · cycles 0 · battery 0 | audio deadline misses for no integrity gain; a failed control transfer | SETTLED (forced by F.010406-10 + § 3.5) |
@@ -123,14 +123,20 @@ from "detached" [D].
 | C.010406-2 | data the host thinks stored | software drops an OUT packet after the ACK | none on the wire | none | never ACK before storing; the write-through question in C9.03.04 Host writes: write-through (WCE = 0) or write-back, and what can be torn |
 | C.010406-3 | enumeration state | a spurious bus reset mid-transfer | the controller's reset interrupt | class back to its default state | R.010406-5 |
 
-## 8. Open questions
+## 8. Protection and security
+
+The USB cable is an attack surface (C11.03.08 USB host as a hostile input (and the player as a hostile device)): every byte from the host is hostile. Electrically: the UART0 bypass exposes a console on
+the connector (R.010406-3, C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module); the vendor reboot command is a protocol matter (C11.01.04 The vendor reboot CDB: K4 → K6 escalation without a button). The switch gives no isolation once
+GPIO0_14 points at the RKNanoD. Residual: none at this layer beyond physical access. Persistence: none in the electrical layer.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Are both D± pairs wired? | T.01.415-D: enumerate in both plug orientations | works both ways | only one | the weight of R.010406-7 |
 | Does the board present Rd on CC? | T.01.416-D: plug a C-to-C charger / a computer's C port | charges and enumerates | 0 V, nothing | user-facing text; charging with C-to-C |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.03 Signal integrity: when a wire is a transmission line, and which AP30 buses are margin-limited](03-signal-integrity.md) — the rise-time sum and reflection through the switch; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) — pad
   drivers and pulls.
@@ -139,7 +145,7 @@ from "detached" [D].
   bits; [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md) — the switch chip's datasheet facts.
 - **Sideways:** [A1.04.05 UART electrical: oversampling tolerance, idle level, and framing by silence](05-uart-electrical.md) — the UART the bypass carries; [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../05-esd-latchup-emc/01-esd.md) — ESD at the connector.
 
-## 10. Sources
+## 11. Sources
 
 - Universal Serial Bus Specification Revision 2.0 (2000-04-27) § 7.1.1.3, 7.1.2, 7.1.5, 7.1.5.1, 7.1.7.2-7.1.7.7, 7.1.11, 8.4.6, 8.5, 8.5.3,
   9.2.6.2-9.2.6.4, t7-3, t7-8; USB Type-C Cable and Connector Specification 2.x § 4.5.1.2, 4.11, 4.11.3 (not held: [S]).

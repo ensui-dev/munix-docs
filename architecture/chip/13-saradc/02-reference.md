@@ -26,7 +26,7 @@ Status: facts SETTLED; the reference identity OPEN (C-12).
 | F.021302-8 | A full cell reads 4.29-4.30 V with that formula on one unit | [M REC: charge/rundown log] | charge log |
 | F.021302-9 | The vendor's evaluation board divides the battery by 200 kΩ / 200 kΩ; the AP30's divider values are unknown | [S EVK] + [U] | EVK schematic; test T.01.615-C |
 | F.021302-10 | Today's ADC driver never writes `GRF_VREF_CON` (inherits the loader's 0x57) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/adc/adc.c |
-| F.021302-11 | `GRF_VREF_CON` survives SYSRESETREQ, the CRU global soft reset and the watchdog reset (the GRF is kept across all three, measured) and is reset by power-on | [M REC:T40, A2.06.01 F.020601-12, -13 GRF kept] + [V RK-TRM-1.0 ch3.4] | A2.06.01 F.020601-12, -13; RK-TRM-1.0 ch3.4; REC:T40 |
+| F.021302-11 | `GRF_VREF_CON` survives SYSRESETREQ, the CRU global soft reset and the watchdog reset (the GRF is kept across all three, measured) and is reset by power-on | [M REC:T34, REC:T40, A2.06.01 F.020601-12, -13 GRF kept] + [V RK-TRM-1.0 ch3.4] | A2.06.01 F.020601-12, -13; RK-TRM-1.0 ch3.4; REC:T34; REC:T40 |
 | F.021302-12 | The wording "internal 2.5 V source" found in earlier project notes is not established; VREF_CON bit 0 is "reference power down" by the TRM text (correction FC-4) | [V RK-TRM-1.0 ch17] | R1.05.01 FC-4 |
 | F.A21302-1 | Today's battery service already has a rail-independent rule: power off when the mean has been below 3560 mV for 8 minutes "whatever the reading says by then", because "the reading would then stop at about 3450 mV" if the reference follows the 3.3 V supply; cut-off 3450 mV for 20 s, floor 3350 mV for 2 s, no flash write below 3400 mV | [V munix@8e4d7b4] | MUNIX@8e4d7b4 services/power/include/munix/battery.h |
 | F.A21302-2 | Charger candidate (identity of the AP30's part [U]): constant-voltage float 4.35 V ± 1 % (variant B), termination at ICC/10, STAT open-drain low while charging | [V SC70562x DS for the candidate] + [U identity] | SC70562x DS (© 2022, distributor copy, sha256 537ae924…); A3.12.01 |
@@ -109,8 +109,15 @@ reading at rest.
 | C.021302-2 | reference off or shifted | stray store to `ref_pwd` / `adc_vbg_sel` | battery and the ladder's idle level (≈ 1023 with no key) both move | rewrite | GRF single owner |
 | C.021302-3 | the stored calibration word | bad end-of-charge detection | bound the correction, median filter | reset to 1.0 | R.021302-5 clamps |
 | C.021302-4 | battery state | wrong reference | plausibility window + consecutive-sample rule (A2.13.03) | recompute after reboot | R.021302-1/-2 |
+## 8. Protection and security
+A write to `GRF_VREF_CON` fakes a dying battery (forced shutdown, denial of service) or a healthy one (run into brown-out), and shifts
+key decoding (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Reach: anyone who can store to the GRF (no MPU [M REC:T0, REC:M3]; no block refused an unprivileged read on the device [M REC:T34]). Containment: the GRF is kernel-only in the checker
+(C5.03.01); re-assertion (R.021302-2); plausibility rules. Cost: a few APB writes per decision. A late power-off is the dangerous
+direction (brown-out during a write, C10.01.01); the time guard (R.021302-4) bounds it. Weakest path: kernel bugs and core-B code.
+Persistence: the field survives SYSRESETREQ [F.021302-11], so a planted trim outlives the image that wrote it until R.021302-1
+re-writes it. Security consequences: C11.03.10 Bytes from the other chips: I2C answers, SD responses, ADC values.
 
-## 8. Open questions
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021302-1 | T.03.024-W (device, read-only image, cable out): read ch0 (average of 64) and ch1 with a key held at `vref_trim` 0, 4, 7 | R1: the code at trim 0 ≈ 8 % higher than at trim 7 (∝ 1/V_ref) | no change: the reference is the supply or external (R2/R3) | C-12, R.021302-3 |
@@ -119,17 +126,17 @@ reading at rest.
 | Q.021302-4 | T.A2.512-D (device logging): charge and rundown log with the STAT edge | a calibration point, gain within ±3 % | outside: the chain or the charger assumption is wrong | R.021302-5 |
 | Q.A21302-1 | T.A2.513-D (device, read-only row in the next test image): read `GRF_VREF_CON` at image entry after a loader start, and after a start that skipped the loader's ADC init if one is available | 0x57 after the loader; 0x18 (or 0x19) otherwise | another value | F.021302-3's conflict; E.021302-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.13.01 SARADC block, clock and conversion timing](01-block-and-timing.md) — converter, clock, timing; [A2.06.01 GRF: register map and write masks](../06-grf/01-registers.md) — the GRF block that holds `GRF_VREF_CON`; [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) — what survives which reset.
 - Up (physics): [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — reference and ratiometric behaviour.
 - Down: [A2.13.03 SARADC channels: battery, key ladder, spare inputs](03-channels.md) — battery divider and key ladder; C4.04.01 Battery cut-off and the write fence — the thresholds and the time guard; C4.04.03 The player cannot measure its own consumption — per-device calibration; C10.01.01 Brown-out — what a late cut-off risks; [B0.00.02 The state the reset, the ROM and the stock loader leave: the start stage's input](../../startup/00-front/02-state-left-by-rom-and-loader.md) — the loader's 0x57 and 10 ms wait.
 - Sideways: [A3.12.01 Charger: identity and behaviour](../../board/12-charger/01-identity-and-behaviour.md) — V_float and STAT for the calibration point; R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — the conflict.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch17.1, fig. 17-1, p. 314 (`GRF_VREF_CON`); ch4 GRF register summary and field table; ch3.4.
 - RK-DS-1.8 tables 2-2, 3-2, 3-6 ([V prelim]).
 - SC70562x DS (© 2022, distributor copy; sha256 537ae924…) — for the candidate charger only.
 - MUNIX@8e4d7b4: soc/rknanod/adc/adc.c, services/power/include/munix/battery.h.
-- STOCK-V1.7.8; REC:T0, REC:M3 (no MPU on either core); REC:T40 (GRF survival, 2027-01-01); the charge/rundown log.
+- STOCK-V1.7.8; REC:T0, REC:M3 (no MPU on either core); REC:T34 (every block read without privilege; munix docs/t34.md); REC:T40 (GRF survival, 2027-01-01); the charge/rundown log.

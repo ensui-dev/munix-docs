@@ -130,7 +130,12 @@ stays usable while the load correction must grow.
 | C.010801-1 | a flash write in progress; settings; library index | the loaded voltage sags below the regulators' dropout during a commit (cold or old cell, coincident peaks) → brown-out ([A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](04-regulators.md)) | boot without the clean-shutdown mark; record CRCs | discard invalid records | R.010801-1/3; no commit below the write fence (C4.04.04 Current peaks on a low or cold cell); staggered peaks |
 | C.010801-2 | the owner's decisions based on the shown level | wrong curve class or an unrelaxed reading | — | — | R.010801-2/4 |
 
-## 8. Open questions
+## 8. Protection and security
+
+None specific to the cell physics: no software path writes to the cell or its protection board, whose own circuit guards
+over-discharge ([A3.13.02 Battery: the protection PCB](../../board/13-battery-and-protection/02-protection-pcb.md)); a drain attack is an energy-accounting matter (C4.03.07 Per-task energy accounting and drain throttling).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -138,7 +143,7 @@ stays usable while the load correction must grow.
 | How long does the cell relax after unplugging? | **T.03.253-W**: unplug at ~60 % while charging, screen off, log for 40 min at rest load | mV falls another 15-50 mV after the first 3 s, most of it in 10 min; the displayed number never rises | flat within 5 mV after 3 s | R.010801-4 |
 | What is the battery ADC referenced to, and what is the divider ratio? | T.03.024-W (C-12; with [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../06-analog-and-audio-physics/07-sar-adcs.md) / [A2.13.02 SARADC reference: what the converter measures against](../../chip/13-saradc/02-reference.md)); divider by continuity (T.01.615-C) | ∓ 4 % shift with the reference trim; a traced 2:1 | no change (the rail is the reference); another ratio | C-12; F.010801-11 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.13.01 Battery: the cell and its charge curve](../../board/13-battery-and-protection/01-cell-and-percent-curve.md) — the cell, its label and the percent curve in use; [A3.13.02 Battery: the protection PCB](../../board/13-battery-and-protection/02-protection-pcb.md) — the protection board that guards
   over-discharge; [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../06-analog-and-audio-physics/07-sar-adcs.md) — SAR ADC settling, ratiometry and the reference trap behind the battery reading.
@@ -150,7 +155,7 @@ stays usable while the load correction must grow.
   current behind the 0.15-0.20 Ω estimate; [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](04-regulators.md) — regulator dropout and the 2.97 V IO floor; [A3.14.01 Regulators and rails](../../board/14-regulators-and-rails/01-ldo-and-rails.md) — the one
   minimum-battery-voltage formula and margin table; R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — conflict C-12 on the thresholds.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD DS V1.8 t3-6 (SARADC, preliminary); TI battery-impedance application material (SLYP819); Fernando & Dubarry, relaxation of
   commercial Li-ion cells, HNEI 2023; public device-tree battery tables of three phones (4.35 V / 4.40 V cells); general Li-ion

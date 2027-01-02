@@ -24,7 +24,7 @@ conflict about the converter's reference and input ceiling (F.031001-14).
 | F.031001-6 | Board parts: RN1 = logical ladder block (resistors not identified); SW2-SW9 tact switches; 0402 parts R4-R11 along the ladder chain (R or C not told apart); D18 TVS ("88") at the SW4 ladder node; R1 0 Ω by SW6 | [M photo] | `BOARD:recon` |
 | F.031001-7 | The converter the ladder uses (block facts: A2.13.01): 10-bit, 8 single-ended channels (all bonded on LFBGA121), single-sample mode START → EOC → DATA; ≤ 100 kS/s at ≤ 1 MHz (TRM) vs Fs 200 kHz with a clock > 11 × Fs and a main clock ≤ 2.2 MHz, data latency 10 clocks (DS): TRM / datasheet conflict on the clock limit | [V TRM:RKNANOD-1.0 § 17.1.1 p. 312, § 17.3; V DS:RKNANOD-1.8 § 1.2.13 p. 11, Table 3-6 p. 37] | `TRM:RKNANOD-1.0` · `DS:RKNANOD-1.8` |
 | F.031001-8 | Accuracy: DNL < 1 LSB, INL < 2 LSB; SINAD 61.49 dB, ENOB 9.92 bits (10 kHz input); input capacitance 1 pF; input range 0.01-0.99 × SAR_AVDD33; absolute maximum analog input 2.75 V; supply currents 278 µA analog, 10 µA digital, 55 µA reference | [V prelim DS:RKNANOD-1.8 § 1.2.13 p. 11, Table 3-1 p. 35, Table 3-6 pp. 37-38] | `DS:RKNANOD-1.8` |
-| F.031001-9 | Reference: the TRM says the supply is the reference (fig 17-1 REFP = VDDA_SARADC); the DS has separate balls ADC_REF_OUT (G9, "reference voltage output") and ADC_VREF (H9, "reference voltage input") and an internal 2.5 V source (GRF_VREF_CON trim 2.4-2.6 V, reset 100b); stock's start code sets trim 3 (≈ 2.486 V), band-gap select 5 and bit 0 = 1, which the TRM names "ref_pwd: when high the block is power down" | [V TRM:RKNANOD-1.0 § 17.2 fig 17-1 p. 312, GRF_VREF_CON § 17.4 p. 314; V DS:RKNANOD-1.8 Table 2-2 p. 22, Table 2-7 p. 32; V stock V1.7.8] | `TRM:RKNANOD-1.0` · `DS:RKNANOD-1.8` · `STOCK:V1.7.8` |
+| F.031001-9 | Reference: the TRM says the supply is the reference (fig 17-1 REFP = VDDA_SARADC); the DS has separate balls ADC_REF_OUT (G9, "reference voltage output") and ADC_VREF (H9, "reference voltage input") and an internal 2.5 V source (GRF_VREF_CON trim 2.4-2.6 V, reset 100b); stock's start code sets trim 3 (≈ 2.486 V), band-gap select 5 and bit 0 = 1, which the TRM names "ref_pwd: when high the block is power down"; MUNIX never writes GRF_VREF_CON (it keeps what the loader left) | [V TRM:RKNANOD-1.0 § 17.2 fig 17-1 p. 312, GRF_VREF_CON § 17.4 p. 314; V DS:RKNANOD-1.8 Table 2-2 p. 22, Table 2-7 p. 32; V stock V1.7.8; V munix@8e4d7b4 (no write: soc/rknanod/include/rknanod/grf.h defines GRF_VREF_CON only)] | `TRM:RKNANOD-1.0` · `DS:RKNANOD-1.8` · `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
 | F.031001-10 | ADC clock: stock and MUNIX 24 MHz / 24 = 1 MHz (divider 23); reset divider 0x1f → 750 kHz; a conversion ≈ 13.3 µs at 750 kHz, ≈ 10-13 µs at 1 MHz (10 clocks + start) | [V stock V1.7.8; V munix@8e4d7b4:soc/rknanod/adc/adc.c rk_adc_init; V TRM:RKNANOD-1.0 CRU_CLKSEL6_CON p. 33; D] | `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` · `TRM:RKNANOD-1.0` |
 | F.031001-11 | ADC1 is an analogue-only ball (H5); the PMU wakes from its low-power mode by GPIO2 only | [V DS:RKNANOD-1.8 Table 2-2 p. 22 (H5 ADC1, type A); V TRM:RKNANOD-1.0 § 5.3.3 p. 103] | `DS:RKNANOD-1.8` · `TRM:RKNANOD-1.0` |
 | F.031001-12 | Released ladder reads 1023 | [M REC:M5 2026-11-29 R1/R2] | `REC:M5` |
@@ -92,7 +92,14 @@ Against margins ≥ 15 codes noise is irrelevant for classification [D].
 | C.031001-1 | Key identity | rail / reference drift, resistor ageing, dirty contact (higher R_c) | settled code more than M from its calibrated value | count; lengthen the decision time; "button needs cleaning" | C8.03.02 Key-ladder thresholds: borders just below the higher key, margins sized for drift |
 | C.031001-2 | All key codes scaled | VREF trim corrupted by a stray write | GRF shadow compare | rewrite | R.031001-4 |
 
-## 8. Open questions
+## 8. Protection and security
+Input only: a program cannot fake a physical key except by writing the input service's state (code with the input service's rights; attacker class K3).
+The hardware fact is which slot the Function key is on (F.031001-15) and that it shares the ladder, so a stuck lower key hides it. Who receives
+Function, whether the interface app may remap it (C-56) and the trusted path are policy and kernel mechanism:
+C5.06.07 The Function key and UI trust: the trusted key path, C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over,
+D3.00.02 The system sheet: what Function opens over a running app, what it shows, and how it confirms. Nothing persists. Cost: none here.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Ratiometric pull-up / battery reference (F.031001-14) | T.03.024-W | codes unchanged at VREF trim 2.4 vs 2.6 V (ratiometric to the internal source) | codes shift ~4 %: non-ratiometric, margins ~40 codes; no change and the battery scaled: reading 2 | R.031001-3, R.031001-6, C-12 |
@@ -101,7 +108,7 @@ Against margins ≥ 15 codes noise is irrelevant for classification [D].
 | Channel-switch disturbance | T.03.241-W | battery reading after a ladder conversion equal within 2 codes | systematic offset: discard the first conversion after switching | § 3.5 |
 | ADC clock 2 MHz | T.03.242-W | same codes at divider 23 and 11 | errors at 2 MHz | O.031001-2, R.031001-5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](../../physics/07-electromechanics-and-perception/03-resistor-ladder-keypads.md) — the ladder physics.
 - [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — why ratiometry matters.
 - [A2.13.01 SARADC block, clock and conversion timing](../../chip/13-saradc/01-block-and-timing.md) — the converter block.
@@ -117,7 +124,7 @@ Against margins ≥ 15 codes noise is irrelevant for classification [D].
 - R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — the reference question.
 - R1.01.56 C-56 Remapping the Function key vs Function as the secure attention key — who gets Function.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

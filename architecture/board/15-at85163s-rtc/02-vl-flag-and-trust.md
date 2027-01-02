@@ -6,9 +6,10 @@
 **Question:** when is the RTC's time valid, and what can anything built on this board use it for?
 **Answer:** the RTC loses the time when its supply falls below about 0.9 V (battery empty or cut off by its protection, if the RTC sits on
 the cell side; or at every power-off, if it sits on a switched rail) and then sets its voltage-low flag VL (seconds register bit 7), which
-stays until software writes the seconds. The time can be set to any value. So the hardware offers a
-time that is neither monotonic nor authentic: it can serve as a display and a file-date hint, never as the order of records. With VL set the time is unknown.
-**Status:** SETTLED as a constraint (forced by the register behaviour); VL behaviour on this exact part is a
+stays until software writes the seconds. Anyone who sets the clock, and any native code, can also write any time (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). So the hardware offers a
+time that is neither monotonic nor authentic: it can serve as a display and a file-date hint, never as the order of records or the basis of
+a security decision. With VL set the time is unknown.
+**Status:** SETTLED as a constraint (forced by the register behaviour and the open write access); VL behaviour on this exact part is a
 relative's until T.03.257-W.
 
 ## 2. Facts
@@ -20,16 +21,18 @@ relative's until T.03.257-W.
 | F.031502-4 | After a protection trip (over-discharge) the RTC loses power if it is on the cell side, so VL is set | [D from F.031502-1, F.031502-3] | `NOTES:research` |
 | F.031502-5 | Stock masks VL and can show a wrong time after an empty battery; the family's Linux driver refuses the time while VL is set | [V stock V1.7.8; V SRC:linux-rtc-pcf8563] | `STOCK:V1.7.8` · `SRC:linux-rtc-pcf8563` |
 | F.031502-6 | FAT timestamps a computer writes are local time with 2 s resolution (no time zone) | [S FAT on-disk format, as described in the storage notes] | `NOTES:spec-storage` |
-| F.031502-11 | The RTC's registers are plain I²C registers with no lock or write protection: the registers can be written at any time; the time survives power-off while the supply holds | [S rel DS:PCF8563-R11.1 § 8 p. 10 (no protection feature); D] | `DS:PCF8563-R11.1(rel)` |
+| F.031502-11 | The RTC's registers are plain I²C registers with no lock or write protection: any code that can drive I2C0A can set any time, and the time survives power-off while the supply holds (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | [S rel DS:PCF8563-R11.1 § 8 p. 10 (no protection feature); D] | `DS:PCF8563-R11.1(rel)` |
 
-The design rules that follow (records ordered by sequence number; an "unknown time" state) live in C6.06.06 Versions, migration and ordering
+The design rules that follow (records ordered by sequence number; no security decision on the RTC; an "unknown time" state) live in C6.06.06 Versions, migration and ordering,
+C11.04.06 Manifest and rollback: the security floor and the downgrade prompt (version floors by number, not date)
 and C3.03.06 Wall clock: RTC chip anchor plus TIMER interval; nothing ordered or secured by time.
 
 ## 3. Derivation
-**D1. The time is not monotonic.** Two independent ways break it: (a) a VL event resets or freezes it (F.031502-1, -4); (b) whoever sets
-the clock can move it backwards (time zones, mistakes) [D]. Sequence numbers held with the
+**D1. The time is not monotonic.** Three independent ways break it: (a) a VL event resets or freezes it (F.031502-1, -4); (b) whoever sets
+the clock can move it backwards (time zones, mistakes); (c) any native code can write it (F.031502-11) (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) [D]. Sequence numbers held with the
 records themselves are monotonic by construction, so the order of records must come from them [D].
-**D2. The time is not authentic.** It can be set by whoever sets the clock, so it is a display value, not proof of the real date [D from
+**D2. The time is not authentic.** Whoever can write it controls it (a writable register, a settings entry): a time-based rule (licence expiry,
+"updates older than X") is bypassed by setting the clock, so it is a display value, not proof of the real date [D from
 F.031502-11].
 **D3. Drift.** A 32.768 kHz tuning-fork crystal drifts by tens of ppm at room temperature and more at the temperature extremes (a
 parabolic curve around its turnover point) [S general crystal data]; 20 ppm is ≈ 1.7 s per day [D]. The SoC's 24 MHz crystal can measure
@@ -38,13 +41,13 @@ it while running (T.03.259-W); correcting it is a convenience, not a constraint.
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.031502-1 | Nothing that needs a monotonic order (records, logs, "newest wins") can take it from the RTC; file times can only be compared for equality (the design rule: C6.06.06) | D1 | 0 · 0 · 0 · 0 | the newest record lost after a clock change | SETTLED (forced by F.031502-1, F.031502-11) |
-| R.031502-2 | Nothing may treat the RTC's time as proof of the real date | D2 | 0 · 0 · 0 · 0 | a wrong date believed | SETTLED (forced by F.031502-11) |
-| R.031502-3 | VL is read at every start; with VL = 1 the time is unknown (what the player shows and which dates files get is C3.03.06's and D's) | F.031502-1 | 0 · ~10 B [E] (part of the read, A3.15.01 R.031501-1) · 0 · 0 | a wrong time shown as right (stock's fault) | SETTLED (forced by F.031502-1) |
+| R.031502-1 | Nothing that needs a monotonic order (records, logs, "newest wins") can take it from the RTC; file times can only be compared for equality (the design rule: C6.06.06; former fact rows F.031502-7, -9 restated here) | D1 | 0 · 0 · 0 · 0 | the newest record lost after a clock change | SETTLED (forced by F.031502-1, F.031502-11) |
+| R.031502-2 | No security decision can rest on the RTC (the design rule: C11.04.06; former fact row F.031502-8) | D2 | 0 · 0 · 0 · 0 | a bypass by setting the clock | SETTLED (forced by F.031502-11) |
+| R.031502-3 | VL is read at every start; with VL = 1 the time is unknown (what the player shows and which dates files get is C3.03.06's and D's; former fact row F.031502-10) | F.031502-1 | 0 · ~10 B [E] (part of the read, A3.15.01 R.031501-1) · 0 · 0 | a wrong time shown as right (stock's fault) | SETTLED (forced by F.031502-1) |
 | R.031502-4 | VL is cleared only by writing a time someone confirmed (the seconds write clears it) | F.031502-1 | 0 · 0 · 0 · 0 | a "valid" flag on a garbage time | SETTLED (forced by F.031502-1) |
 
-F.031502-7 to -10 were design statements under a fact id and are withdrawn as
-facts (successors: R.031502-1..-3 here and the rules in C6.06.06 and C3.03.06).
+F.031502-7 to -10 were design statements under a fact id (F.031502-8: no security decision depends on the RTC) and are withdrawn as
+facts (successors: R.031502-1..-3 here and the rules in C6.06.06, C11.04.06 and C3.03.06).
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -60,22 +63,28 @@ None: the constraints make time irrelevant to correctness; there is nothing to o
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
 |---|---|---|---|---|---|
-| C.031502-1 | displayed time and file dates | supply loss or a mistaken setting | VL; range checks | the time is set again | R.031502-3 |
+| C.031502-1 | displayed time and file dates | supply loss, hostile or mistaken writes (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | VL; range checks | the time is set again | R.031502-3 |
 
-## 8. Open questions
+## 8. Protection and security
+Attacker class K3 (native code) or whoever sets the clock can write any time, and it **persists** across power-off while the supply holds.
+Because neither ordering nor security may depend on it (R.031502-1, -2), the worst effect is a wrong date on a written file. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | VL behaviour and the supply side | T.03.257-W | VL = 0 after 1 h off on battery, time ± 2 s | VL = 1 or a reset date | E.031502-2, F.031502-3 |
 | Drift | T.03.259-W | tens of ppm | > 100 ppm | D3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.15.01 AT85163S RTC: identity and registers](01-identity-and-registers.md) — the chip, its bus and its register map.
 - [A3.13.02 Battery: the protection PCB](../13-battery-and-protection/02-protection-pcb.md) — the protection trip that may cut the RTC's supply.
 - C6.06.06 Versions, migration and ordering — records ordered by sequence numbers.
 - C6.06.01 The settings store: the kernel's small whole-image store and its instances — the settings ring's sequence numbers.
 - C3.03.06 Wall clock: RTC chip anchor plus TIMER interval; nothing ordered or secured by time — the "time unknown" state and the display.
+- C11.03.10 Bytes from the other chips: I2C answers, SD responses, ADC values — bytes from other chips are untrusted input.
+- C11.04.06 Manifest and rollback: the security floor and the downgrade prompt — version floors by number, not by date.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

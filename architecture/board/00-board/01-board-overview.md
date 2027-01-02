@@ -91,7 +91,18 @@ None at this level: the board's corruption modes as a circuit are in A3.00.05 (p
 (resets and safe states: undefined lines during reset), A3.00.09 (signal integrity: storage and panel bus errors), A3.00.11
 (ESD, connectors and EMC) and A3.00.12 (hot-plug events).
 
-## 8. Open questions
+## 8. Protection and security
+The board offers no security hardware (no secure element, no OTP, no tamper switch) [M photo; the SoC side in
+[A2.28.01 What the chip lacks for security](../../chip/28-absent-security-hardware/01-what-the-chip-lacks.md)]. Physical
+access (attacker class K3 and up) reaches: the SWD/JTAG pads shared with power and panel pins, the UART1A line (TX test pad
+candidate TP4), the storage clock test pad (TP1, a MaskROM-entry candidate), the I2C test pads TP9-TP11. None of this is
+persistent by itself; a write through any of them persists in flash. Threat analysis:
+C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins (what the debug pads give an attacker),
+C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module (what the UART line gives),
+C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence (what the loader and
+MaskROM entries give).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Analog route and C-2 | T.03.032-C | U7 between ALC5686/CS43198 and RT6863; mute position settled | another topology | the diagram, A3.00.15, A3.02.02, A3.17.02 |
@@ -99,7 +110,7 @@ None at this level: the board's corruption modes as a circuit are in A3.00.05 (p
 | Rail mapping | T.03.035-C | each LDO / switcher mapped to a rail | — | A3.00.05 |
 | IO domain voltage | T.03.004-B | every SoC IO domain at 3.3 V | a domain at 1.8 V | D1, A3.00.08 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../../chip/00-overview/01-soc-overview.md) — the SoC this board is built around, block by block.
 - [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](../../chip/06-grf/03-pin-ownership-56-pins.md) — the 56 bonded pins and who owns each.
 - A0.00.02 SoC and board at a glance: one line per chip and per block — a one-line description of every chip.
@@ -130,7 +141,7 @@ None at this level: the board's corruption modes as a circuit are in A3.00.05 (p
 - [A3.00.05 Power tree](05-power-tree.md) — the rails, the latch and the cut.
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](15-analog-audio-chain.md) — the audio path end to end.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

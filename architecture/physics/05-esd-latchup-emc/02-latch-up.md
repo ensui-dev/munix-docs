@@ -22,7 +22,7 @@ legal) and detection (a chip that stops answering; gross abnormal drain) followe
 | F.010502-3 | The CS43198 states that ± 100 mA transients on analogue inputs do not latch it. (home: [A3.01.01 CS43198 DAC: identity and role on the board](../../board/01-cs43198-dac/01-identity-and-role.md)) | [V] | CS43198 DS1156F2 t3-3 note |
 | F.010502-4 | CS43198 VL-domain pins: VL ± 0.3 V is the **recommended** operating range (t3-2, where functional operation is guaranteed); the absolute maximum table (t3-3) gives ± 10 mA input current per pin and supplies ≤ 2.33 V. (home: [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md)) | [V] | CS43198 DS1156F2 t3-2 p. 12, t3-3 p. 13 |
 | F.010502-5 | Typical small-CMOS absolute-maximum injection is 5-10 mA per pin; the AC6956C's value is not published in its sheet. | [S] / [U] | typical CMOS datasheets; AC6956C V1.1 (no injection rating) |
-| F.010502-6 | The RKNanoD has no brown-out detector and no reset-cause register. | [V absence: TRM V1.0 ch. 3, 5] | RKNanoD TRM V1.0 ch. 3, 5 |
+| F.010502-6 | The RKNanoD has no brown-out detector and no reset-cause register. (home: [A2.28.01 What the chip lacks for security](../../chip/28-absent-security-hardware/01-what-the-chip-lacks.md)) | [V absence: TRM V1.0 ch. 3, 5] | RKNanoD TRM V1.0 ch. 3, 5 |
 | F.010502-7 | Back-powered chips can sit half-reset, ignore RESET or produce garbage; latch-up at worst ([A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../04-buses-and-signals/09-back-powering.md)). | [S] | mixed-supply design notes |
 | F.A10502-8 | Switchable supplies seen from the SoC: the DAC (GPIO2_2, if it switches its supplies [U]) and the Bluetooth module (GPIO2_7); the SoC itself, the SD NAND (no known switch) and the panel have none. (homes: [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md), [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](../../board/04-ac6956c-bluetooth/01-identity.md)) | [V stock code] / [M] / [U] | stock firmware pin use; [A3.00.05 Power tree](../../board/00-board/05-power-tree.md) |
 
@@ -80,21 +80,27 @@ None: latch-up handling has no performance trade-off; the constraints cost nothi
 | C.010502-1 | the latched chip's function (and its silicon if prolonged) | parasitic SCR on | no answer; abnormal drain | supply removal | R.010502-1 |
 | C.010502-2 | data being written when the system is powered off to clear a latch | a forced power-off mid-write | the torn-write model | C6.05.01 The persistence model: prefix, subset, bounded window, and where the durability point can move | write fences (C6.01.08 Write admission and fences) before a deliberate power-off |
 
-## 8. Open questions
+## 8. Protection and security
+
+Software self-harm (driving a pin beyond rails) is the reachable trigger; only the kernel may configure pins (C1.01.04 Pins: functions, pulls and routes (GRF)). An attacker with physical
+access can inject current directly, outside what software can defend (C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter). A hostile program cannot reach pin configuration without
+native code (C5.00.01 What the silicon enforces).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does the 8 s Power-hold cut remove the VBUS-fed rails with USB connected? | **T.01.504-B**: meter on a main rail (e.g. the 3.3 V decoupling next to VCC_PMU) while holding Power 8 s with USB in (device test) | the rail stays up (only the SoC resets) | the rail drops to 0 | whether a latch can be cleared without unplugging (E.010502-1) |
 | Latch-up ratings of the AC6956C, RT6863 and panel | none (datasheet reading; the RT6863 and panel ratings are not published) | ratings found | not published | injection limits per chip |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../04-buses-and-signals/09-back-powering.md) — back-powering through protection diodes, the usual trigger; [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](01-esd.md) — ESD transients, the other trigger.
 - **Down:** [A3.00.08 Voltage domains, level translation and back-powering](../../board/00-board/08-voltage-domains.md) — voltage domains and the level-translator question; C10.06.01 ESD while running — ESD and latch-up while running; C10.01.01 Brown-out — the
   brown-out and power-off path; C10.05.02 Faults of the other chips, each on its own — chip faults and power cycles; C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off — the Bluetooth module's power order.
-- **Sideways:** [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../08-energy-storage-and-heat/05-heat.md) — no temperature sensor to see a latched chip heat — battery and power traps as physical harm.
+- **Sideways:** [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../08-energy-storage-and-heat/05-heat.md) — no temperature sensor to see a latched chip heat; C11.05.02 Battery and power traps: drain, one-store power-off, charge safety outside software — battery and power traps as physical harm.
 
-## 10. Sources
+## 11. Sources
 
 - JESD78 (latch-up test, [S]); Weste & Harris, *CMOS VLSI Design* ([S]); CS43198 DS1156F2 t3-2, t3-3; EVK schematic p. 8 ([S EVK]); AC6956C V1.1;
   RKNanoD TRM V1.0 ch. 3, 5; REC:M5.

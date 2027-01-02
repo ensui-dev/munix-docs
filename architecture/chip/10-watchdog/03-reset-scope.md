@@ -6,16 +6,16 @@
 **Question:** how strong is a watchdog reset — which state does it reset, which does it keep? **Answer:** by the TRM's reset figure the
 watchdog's reset (`soc_wdt_rstn`) joins the chain **after** the chip-reset counter: it is ANDed (through sync logic) with chiprstn — the
 stage that generates the CRU's output clocks after PLL lock — and drives the IP reset counter and rstn_pre ("power on reset of all IP"). So
-IP logic is reset, but the chiprstn / PLL-lock stage is not re-run: whether CRU registers and the PLL configuration return to reset values is
+IP logic is reset (measured: the peripheral blocks cleared, core B held, REC:T39), but the chiprstn / PLL-lock stage is not re-run: whether CRU registers and the PLL configuration return to reset values is
 **[U]**. Measured on one unit: PMU-SRAM, PMU_SYS_REG0-2, the GRF (pin functions included) and GPIO2's output levels are **kept**, as stock's
-handler, which clears `noc_remap` just before the bite, assumed; so POWERHOLD (GPIO2) stays driven through it. GPIO0/1 levels, SYS_REG3
-and the other PMU registers were not read. The reset pulse is stretched by the CRU (256 or 512 cycles: a TRM conflict); there is no
+handler, which clears `noc_remap` just before the bite, assumed; so POWERHOLD (GPIO2) stays driven through it. Of GPIO0 one register was read, its interrupt polarity: kept, like the GRF's spare field,
+while every other peripheral block's register tried came back changed; GPIO0/1 levels, SYS_REG3 and the other PMU registers were not read. The reset pulse is stretched by the CRU (256 or 512 cycles: a TRM conflict); there is no
 reset-cause latch. Consequences: everything is still rewritten at start (kept is not known), remap is cleared before every reset, records
 may use PMU-SRAM and SYS_REG0-2, the built-in pull stays on driven safety pins of GPIO0/1. The other way round, a reset request
 (SYSRESETREQ) does **not** reset the watchdog: a running watchdog keeps counting over it, and since the loader never kicks it, a loader
 entered by software was cut off after ≈ 1.9 s; a pulse on the watchdog's own soft reset just before the reset request stops it (the loader
 then stayed 62 s), so every software entry into loader mode stops the watchdog that way first (F.021003-14, R.021003-6).
-**Status:** PMU-SRAM, SYS_REG0-2, GRF, GPIO2 kept SETTLED [M]; CRU/PLL, GPIO0/1 **[U]**, test T.02.010-W; the watchdog keeps running over a
+**Status:** PMU-SRAM, SYS_REG0-2, GRF, GPIO2 kept SETTLED [M]; peripheral blocks cleared, core B held SETTLED [M REC:T39]; CRU/PLL, GPIO0/1 levels **[U]**, test T.02.010-W; the watchdog keeps running over a
 reset request SETTLED [M REC:M13a].
 
 
@@ -34,14 +34,16 @@ reset request SETTLED [M REC:M13a].
 | F.021003-10 | After the reset the WDT returns to its reset values (disabled: CR 0x0A, EN 0; pclk_wdt gated by the CRU defaults) | [V] [D] | TRM-RKNanoD-1.0 ch20.4 |
 | F.021003-14 | A reset request (SYSRESETREQ, core A's local reset) does **not** reset the watchdog: a running watchdog keeps counting across it into the next program. The loader never kicks it, so a loader entered by software (a reset request with the loader marker) was cut off by a watchdog reset after **≈ 1.9 s** (2 of 2 runs). A pulse on the watchdog's own soft reset (SOFTRST1 bit 15, [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) § 2.1, class S) just before the reset request stops it (back at its reset values, disabled, F.021003-10): the loader then stayed **62 s** (one run) | [M REC:M13a runs R5 (2/2) and R6 (one run), 2027-01-01, one unit] / [V] (soft-reset bit) | REC:M13a · TRM-RKNanoD-1.0 ch3.7, ch20.4 |
 | F.021003-11 | The dangerous combination GRF kept + GPIO reset: outputs become inputs with whatever pulls software left; if a safety pin's pull was switched off (to save the ≈ 80 µA pull-fight current), it floats. The GRF is kept and GPIO2 keeps its levels (F.021003-13), so POWERHOLD and the other GPIO2 pins stay driven; GPIO0/1 were not read, so the combination remains possible there: mute + amp enable (amp state undefined: pop or unmuted noise during the reboot if it has no internal pull-down [U]), GPIO0_14 (USB switch selects a random side) | [D] / [M REC:T40] (GRF, GPIO2) / [U] (GPIO0/1) | REC:T40 · T.02.010-W |
-| F.021003-13 | Measured across a watchdog reset: the GRF (pin functions included), GPIO2's output levels and PMU_SYS_REG0-2 are **kept**; the same held across every other restart tried in that run (the CRU global soft reset and MUNIX's reset request). Everything measured as kept (these and PMU-SRAM, F.021003-3) lies in PD_PMU, the always-on domain; the TRM figure's "power on reset of all IP" (F.021003-1) does not reach it | [M REC:T40 2027-01-01, one unit] / [V] (domains) / [D] | REC:T40 · TRM-RKNanoD-1.0 ch5.2 table 5-1 |
+| F.021003-13 | Measured across a watchdog reset: the GRF (pin functions included), GPIO2's output levels and PMU_SYS_REG0-2 are **kept**; the same held across every other restart tried in that run (the CRU global soft reset and MUNIX's reset request). Everything measured as kept in that run (these and PMU-SRAM, F.021003-3) lies in PD_PMU, the always-on domain; the TRM figure's "power on reset of all IP" (F.021003-1) does not reach it (a later run found one PD_LOGIC register kept as well, GPIO0's interrupt polarity: F.021003-15) | [M REC:T40 2027-01-01, one unit] / [V] (domains) / [D] | REC:T40 · TRM-RKNanoD-1.0 ch5.2 table 5-1 |
 | F.021003-12 | GPIO2 keeps its output levels over a watchdog reset (F.021003-13), so POWERHOLD stays driven high through the bite, and the loader sets GPIO2_A6 high again in any case; the board is expected to reboot, not to switch off, on battery too (the board-level confirmation is T.02.007-W) | [M REC:T40] / [V] (loader) / [D] | REC:T40 · NOTES:loader · T.02.007-W |
+| F.021003-15 | Measured across a watchdog reset, with the same result across the CRU global soft reset (one register in each of twelve blocks, a harmless test value written before): **kept**: the GRF's spare field and GPIO0's interrupt polarity (GPIO0 lies in PD_LOGIC); **changed**: I2C0, UART0, SPI0, PWM1, TIMER0, the mailbox, VOP timing, a DMAC1 channel, USB (I2S1 never took its test value, so it says nothing); core B **held**, the DMA off. The DMA and timer rows show what the boot ROM and the loader left, not the reset alone | [M REC:T39, one unit] | REC:T39 |
+| F.021003-16 | The watchdog counts on evenly over MUNIX's planned restart, at 24 MHz, and its second period, without a restart, is as long as the first | [M REC:T39, one unit] | REC:T39 |
 
 
 
 ## 3. Derivation
 **D1. What can be relied on.** Kept (measured): PMU-SRAM, SYS_REG0-2, the GRF and GPIO2's levels (F.021003-3, -4, -13); back at reset
-values: the WDT itself (F.021003-10). Kept is not known: they hold whatever the image left at the bite, which may be the state that caused it;
+values: the WDT itself (F.021003-10); changed: the registers of the other peripheral blocks tried, core B held (F.021003-15). Kept is not known: they hold whatever the image left at the bite, which may be the state that caused it;
 the CRU and GPIO0/1 are still either reset or kept. So boot code must (a) rewrite every register it relies on (true for every reset kind,
 [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) R.020012-1) and (b) make the *interval* between the reset and the rewrite safe in both cases.
 
@@ -57,8 +59,9 @@ not a measurement. If the GRF were reset the store would be redundant; if it is 
 store for the same reason ([A2.00.11 Init and teardown orders the hardware forces](../00-overview/11-init-and-teardown-orders.md) § 5-6), which is correct in both cases. The
 measurement (F.021003-13) has since settled it: the GRF survives, so the store is needed, not redundant.
 
-**D4. A pattern for the unmeasured rest.** Every item measured as kept lies in PD_PMU (F.021003-13); the watchdog's IP reset reaches the
-PD_LOGIC blocks. Prediction [D]: SYS_REG3 and PMU_PWRDN_CON (PD_PMU) kept; GPIO0/1 and the CRU (PD_LOGIC) not decided by the pattern, since
+**D4. A pattern for the unmeasured rest.** Every item the first run measured as kept lies in PD_PMU (F.021003-13); the watchdog's IP reset reaches the
+PD_LOGIC blocks (their registers measured changed, F.021003-15), with one exception found since: GPIO0's interrupt polarity (PD_LOGIC) was kept,
+as the global soft reset's "all logic except GRF and all GPIOs" would have it, so the domain alone does not decide for the GPIO blocks. Prediction [D]: SYS_REG3 and PMU_PWRDN_CON (PD_PMU) kept; GPIO0/1 and the CRU (PD_LOGIC) not decided by the pattern, since
 the global soft reset, which also resets "all logic except GRF and all GPIOs", keeps GPIO0/1 by its definition while the watchdog path has no
 such exception. T.02.010-W tests the prediction; a PD_PMU mark lost refutes it.
 
@@ -94,8 +97,8 @@ Forced by the facts above; no design choices. Each row names the document that a
 | E.021003-1 | Watchdog reset on battery, no USB | GPIO2 keeps its levels (F.021003-13), so POWERHOLD stays high: the player is expected to reboot, not to turn off; the board-level result is still T.02.007-W | T.02.007-W (RS1) |
 | E.021003-2 | Repeated watchdog resets on battery | each bite is expected to reboot (E.021003-1), so the battery does not end a boot loop: the boot-loop breaker stops after N with the amp off | T.02.007-W |
 | E.021003-3 | Watchdog reset during an I2C read of the battery-backed RTC | slave may hold SDA low | [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../15-i2c/03-bus-recovery.md) |
-| E.021003-4 | Watchdog reset while core B runs | core B held in reset by the CRU reset value; HIGHRAM kept if PD_HIGH stays on | — |
-| E.021003-5 | Loader requested by software (reset request with the loader marker) while the watchdog runs | stop the watchdog by its own soft reset just before the reset request (R.021003-6); otherwise a watchdog reset ends the loader after ≈ 1.9 s (measured) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | REC:M13a |
+| E.021003-4 | Watchdog reset while core B runs | core B held in reset (measured, F.021003-15), as the CRU reset value has it; HIGHRAM kept if PD_HIGH stays on | REC:T39 |
+| E.021003-5 | Loader requested by software (reset request with the loader marker) while the watchdog runs | stop the watchdog by its own soft reset just before the reset request (R.021003-6); otherwise a watchdog reset ends the loader after ≈ 1.9 s (measured) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | REC:M13a · REC:T39 · REC:T43 · REC:T44 · REC:T45 |
 
 
 
@@ -112,19 +115,25 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.021003-1 | boot path | remap left at 1 across a watchdog reset (the GRF survives, F.021003-13) | boot from PMU-SRAM instead of the ROM | 8 s cut | R.021003-4 |
 | C.021003-2 | external-chip state | floating enables during the reset | audible pop; wedged DAC | chip reset at init | R.021003-3 |
 
-## 8. Open questions
+## 8. Protection and security
+A forced watchdog reset (TORR = 0 + kick from any native code) is a way to make the chip act on a planted PMU_SYS_REG3 marker (if SYS_REG3
+survives it — unknown) or on a surviving remap bit (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: SYS_REG3 and INTER_CON0 audited and cleared at entry; records validated.
+
+> ⚠ **Can make the player unusable until reset:** the marker decides what the next reset starts (loader USB mode, FW2 again, or MaskROM USB). Holding Power for about 8 s clears it and starts FW1; with D-pad Right held it lands in loader USB mode.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| What is left after the GRF, GPIO2 and SYS_REG0-2 were measured kept (F.021003-13): marks in one spare CRU divider and a non-reset APLL setting, one GPIO0 and one GPIO1 output, SYS_REG3 and PMU_PWRDN_CON; fire the watchdog; read at entry | T.02.010-W (narrowed) | SYS_REG3 and PWRDN_CON kept (PD_PMU, D4); CRU and GPIO0/1: no prediction | a PD_PMU mark lost (D4 fails) | R.021003-1's CRU part; R.021003-3 and O.021003-1 for GPIO0/1 |
+| What is left after the GRF, GPIO2 and SYS_REG0-2 were measured kept (F.021003-13) and GPIO0's interrupt polarity too (F.021003-15): marks in one spare CRU divider and a non-reset APLL setting, one GPIO0 and one GPIO1 output, SYS_REG3 and PMU_PWRDN_CON; fire the watchdog; read at entry | T.02.010-W (narrowed) | SYS_REG3 and PWRDN_CON kept (PD_PMU, D4); CRU and GPIO0/1 levels: no prediction | a PD_PMU mark lost (D4 fails) | R.021003-1's CRU part; R.021003-3 and O.021003-1 for GPIO0/1 |
 | RS1: on battery, does a watchdog bite power the player off? | T.02.007-W | player reboots | player turns off | the power design's reaction to a watchdog bite |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset survival matrix), [A2.03.05 PMU-SRAM: the RAM that survives resets](../03-sram-and-boot-rom/05-pmu-sram.md) (PMU-SRAM), [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../06-grf/04-inter-con0.md) (INTER_CON0).
 - Down: [B6.00.02 Reading the evidence and classifying the last reset](../../startup/08-boot-choice/02-classification.md) (classification), C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM (breadcrumb record), C10.04.02 Watchdog pre-warning duties and re-arming (pre-warning duties).
 - Sideways: [A2.10.01 Watchdog: registers and modes](01-registers-and-modes.md), [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md) (SYS_REG3), R1.05.01 Fact-level corrections (fact-level corrections).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M2, REC:M13a, REC:T40, stock-V1.7.8.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M2, REC:M13a, REC:T40, REC:T39, REC:T43, REC:T44, REC:T45, stock-V1.7.8.

@@ -93,7 +93,15 @@ a cold cell reaches the loaded cut-off earlier with charge left; this is correct
 | C.031304-2 | computation (no brown-out detector) | the IO rail below 2.97 V while the core runs: weaker outputs, shifted thresholds, SD CRC errors | a rising CRC error rate near the cut-off | power off | R.031304-1, R.031304-3 |
 | C.031304-3 | DAC registers | VD dips below the DAC's power-on reset (0.95 V falling): reset values (muted, −60 dB) | read-back at the next level change | re-initialise | safe direction (A3.01.04) |
 
-## 8. Open questions
+## 8. Protection and security
+A wrong battery reading can only move the power-off early or late; late is the dangerous direction (a brown-out during a write) [D]. A stray
+write to the SARADC reference register shifts readings by up to ± 4 % (the 2.4-2.6 V trim) or turns the reference off (A2.13.02):
+re-asserting the ADC configuration before each decision closes that (today the ADC driver never writes it; **MUNIX, not fixed**). Voltage glitching by a
+physical attacker is possible (no brown-out detector; **hardware** (no software can fix it)) and is weighed in
+C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter. No persistence. Cost: a few APB writes per
+decision.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | ADC reference R1 vs R2 | T.03.024-W | readings shift ∓ 4 % with the trim and change with bit 0 (R1) | no change (R2: the trap is real) | R.031304-3, C-12 |
@@ -105,7 +113,7 @@ a cold cell reaches the loaded cut-off earlier with charge left; this is correct
 | Where VP sits | T.03.014-C | VP on VSYS | a fixed rail (then § 3.2 does not bind) | § 3.2 |
 | R_path behind every figure here | T.03.249-B | charge current 0.6-0.8 A with a 125-140 mV lift | see A3.13.01's open questions | F.031304-5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.14.01 Regulators and rails](../14-regulators-and-rails/01-ldo-and-rails.md) — the one formula and margin table for the IO rail at the cut-off.
 - [A3.14.02 Hold-up time and the missing brown-out detector](../14-regulators-and-rails/02-hold-up-and-no-bod.md) — what a sag does with no detector.
 - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../../physics/08-energy-storage-and-heat/04-regulators.md) — dropout and hold-up laws.
@@ -121,7 +129,7 @@ a cold cell reaches the loaded cut-off earlier with charge left; this is correct
 - C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce — the VBUS edges that start the blackout.
 - R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — the conflict over the thresholds and the ADC reference.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

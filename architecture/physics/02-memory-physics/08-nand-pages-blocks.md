@@ -22,13 +22,14 @@ must survive each other lie in different erase groups (and AUs), small writes ar
 | F.010208-2 | Internal SD NAND: SD 2.0, standard capacity, **CCS = 0 (byte addressing)**, 983,040 sectors (480 MiB); the sheet: "1Gb-4Gb capacity only supports a clock of 50MHz and is an SD2.0 interface", sectors of 512 bytes (home: A3.05.01 identity and geometry) | [M] + [V] | REC:M6a 2026-11-30, one unit; TM3FxxxUXX DS V1.5 § 2 note p. 1, § 8 p. 9 |
 | F.010208-3 | Its CSD (CSD 1.0) decoded: TAAC 80 ms; TRAN 25 MHz (high speed via CMD6 [M]); READ_BL_LEN = WRITE_BL_LEN = 1024; READ_PARTIAL 1, WRITE_PARTIAL 0, misalign 0; SECTOR_SIZE 127 → **erase unit 128 × 1 KiB = 128 KiB**; ERASE_BLK_EN = 1; WP_GRP_ENABLE 0; R2W ×32; VDD_W_CURR max code 6 = 80 mA | [M] | CSD `007F0032 535A80EF EEBBFF9F 168000BF`, REC:M6a 2026-11-30, one unit; field layout [S SD301] § 5.3.2, same slices in TM3FxxxUXX DS V1.5 CSD table p. 12 |
 | F.010208-4 | CCC = 0x535: command classes 0, 2, 4, 5, 8, 10; **no class 6 (write protect), no class 7 (lock)** | [M] | CSD decode, REC:M6a |
-| F.010208-5 | 512-byte writes with WRITE_BL_LEN 1024 and WRITE_PARTIAL 0 are allowed: "Block Length set by CMD16 shall be 512 bytes regardless of WRITE_BL_LEN"; start address n × 512. Single-sector writes are untested on this chip | [S SD301] | SD Physical Layer Simplified Spec 3.01 § 4.3.4, Table 4-4 (not held) |
+| F.010208-5 | 512-byte writes with WRITE_BL_LEN 1024 and WRITE_PARTIAL 0 are allowed: "Block Length set by CMD16 shall be 512 bytes regardless of WRITE_BL_LEN"; start address n × 512. Single-sector writes are untested on this chip | [S SD301] | SD Physical Layer Simplified Spec 3.01 § 4.3.4, Table 4-4 (not read first-hand) |
 | F.010208-6 | That the physical NAND block is also 128 KiB is an estimate; 2 KiB pages are usual for SLC with 128 KiB blocks; the program unit is not stated by the vendor | [D] + [V absence] | TM3FxxxUXX DS V1.5 § 8 p. 9 |
 | F.010208-7 | The ~95 ms pause (1 commit in 19) read as the controller copying valid pages and erasing one 128 KiB block: 95 ms / 64 pages ≈ 1.5 ms per 2 KiB page; plausible, not proved | [M] + [D] | REC:M12b 2026-12-23, one unit |
 | F.010208-8 | AU_SIZE (SD Status, ACMD13, a read): 16 KiB … 64 MiB; maximum 4 MiB for cards up to 32 GB, 64 MiB up to 2 TB | [S SD301] | SD301 § 4.10.2, Tables 4-41 / 4-42 |
 | F.010208-9 | Cards are optimised for sequential writes inside an AU; how many places are written at once matters more than size: one SDHC card kept one 4 MB segment open, two written in turn fell to 33 KB/s; better cards keep five or more | [S] | A. Bergmann, "Optimizing Linux with cheap flash drives", LWN 428584 |
 | F.010208-10 | Class 7 (lock) except CMD40 is mandatory for SDHC and SDXC (so every microSD over 2 GB can be locked by a stray CMD42); our internal chip is standard capacity and its CCC has no class 7 | [S SD301] + [M] | SD301 § 4.7.3; F.010208-4 |
 | F.010208-11 | Damage radius of a write: the sector (512 B = 16 FAT32 directory entries, 128 FAT32 FAT entries, 4,096 exFAT bitmap bits), the page (controller read-modify-write, size [U]), the MLC/TLC cell group (cards), the erase block / AU (merge in progress), the controller's tables (whole card) | [D] | § 3.1 |
+| F.010208-12 | In the v1 layout the 32 settings slots span 32 KiB, so they share one 128 KiB erase group (group 0) (**MUNIX, not fixed**); both favourites halves share erase group 1 (**MUNIX, not fixed**) | [M] + [S] | CSD (REC:M6a); our area layout notes at the v1 snapshot |
 | F.010208-13 | Longest single writes: internal chip 95 ms; a 512 GB exFAT TLC-class microSD card 26.2 ms in ~2,000 single sectors, 10.5 ms for 64 KiB; published cards 10-250 ms, some cheap cards > 300 ms | [M] + [S] | REC:M12b 2026-12-23; REC:T25 2026-12-27 run 1 (one unit each); PJRC forum 54241, Arduino forum 620172; Linux commit 3bdc9ba892d6 |
 | F.010208-14 | 1.7 ms for 1 sector, 7.0 ms for 128 sectors on the card (64 KiB pieces wear and stall less per byte than single sectors) | [M] | REC:T25 2026-12-27, one unit |
 
@@ -55,7 +56,8 @@ what must be shared gets a pre-image (C6.01.02, C6.02.03).
 **Proof.** A merge on a per-block log acts on one erase group at a time (§ 3.1); if both copies are in the same 128 KiB group one torn merge can
 destroy both; if they are in different groups a single merge can reach at most one. ∎ **Condition:** per-block log association; under a shared
 log, copies written back to back can sit in one open log block, so they must also not be written back to back into the same log (A1.02.09
-§ 3.5). The choice of layout is C6.06.01 and C6.03.03 (C-10: a second settings ring in another group, mirrored).
+§ 3.5). The v1 layout violates the placement twice (F.010208-12): the settings ring protects against a torn slot, not against a lost group (**MUNIX, not fixed**), and
+the favourites halves share a group (**MUNIX, not fixed**). The choice of layout is C6.06.01 and C6.03.03 (C-10: a second settings ring in another group, mirrored).
 
 ### 3.3 Sequential inside an AU; few open streams
 
@@ -70,7 +72,7 @@ library's "few parts, each front to back, in turn" is that pattern.
 **Statement.** The internal chip may be written in 512-byte sectors at 512-byte-aligned addresses even though its CSD says WRITE_BL_LEN 1024,
 WRITE_PARTIAL 0.
 **Proof.** SD301 § 4.3.4 and Table 4-4: for SD memory cards the block length set by CMD16 "shall be 512 bytes regardless of WRITE_BL_LEN";
-addresses are n × 512 in byte-addressed (CCS 0) cards. ∎ **Condition:** the SD spec is [S SD301] (not held); the sheet's "sector size … is
+addresses are n × 512 in byte-addressed (CCS 0) cards. ∎ **Condition:** the SD spec is [S SD301] (not read first-hand); the sheet's "sector size … is
 512-byte" agrees [V]. Untested on this chip (T.01.219-D step "1 SECTOR"): an ADDRESS_ERROR or BLOCK_LEN_ERROR would refute it.
 
 ## 4. Hardware constraints (forced by facts; no choices)
@@ -88,7 +90,7 @@ addresses are n × 512 in byte-addressed (CCS 0) cards. ∎ **Condition:** the S
 | --- | --- | --- | --- |
 | E.010208-1 | 1-sector write on the internal chip (WRITE_BL_LEN 1024) | legal by Table 4-4 | T.01.219-D |
 | E.010208-2 | A card whose AU is 1-4 MiB or undefined (AU_SIZE 0) | use 4 MiB (or the reported value) for alignment; if the internal chip's AU is 1-4 MiB, put the mirror ring and journal B in another AU | T.03.207-W / T.03.208-W |
-| E.010208-3 | Both copies of a structure in one erase group | move one copy to another group | — |
+| E.010208-3 | Both copies of a structure in one erase group (the v1 settings ring: **MUNIX, not fixed**; the favourites halves: **MUNIX, not fixed**) | move one copy to another group | — |
 | E.010208-4 | A write that crosses an internal erase-group border | two blocks open at once: up to 500 ms busy each by the SD rule for two blocks across a physical border | — |
 | E.010208-5 | The internal chip's pause pattern comes from alternating places, not from the count | then the library must fill one part after the other | T.01.219-D |
 
@@ -106,14 +108,22 @@ addresses are n × 512 in byte-addressed (CCS 0) cards. ∎ **Condition:** the S
 | C.010208-1 | every page of an erase group, including data not being written | cut during a merge / garbage collection of that group | our CRCs (own data only) | the copy in another group | R.010208-1 |
 | C.010208-2 | neighbours sharing a sector (127 FAT entries, 15 directory entries, 4,095 bitmap bits) | torn sector write | FAT1 ≠ FAT2, exFAT SetChecksum, intent log CRCs | pre-image (FAT2 / intent log) | C6.02.01 FAT32 order proof; C6.02.03 intent log |
 
-## 8. Open questions
+## 8. Protection and security
+
+The erase-group and AU structure gives no access control. It matters for security only through lasting harm: a hostile writer chooses the
+worst pattern (small scattered writes across many AUs) to maximise merges and wear (A1.02.07 § 3.4). Class 7 (lock) is absent on the internal
+chip (F.010208-4), so a stray CMD42 cannot lock it; every SDHC/SDXC microSD has class 7 (F.010208-10), so the weakest path to a locked card is
+any code that can send CMD42, and the command allow-list matters for the card (C6.01.03, C11.03.13). **Persistence:** a lock persists until the
+password is supplied; wear is permanent.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Internal page size, merge period, and whether 512-byte writes are accepted | T.01.219-D — write 1, 8, 32, 128 sectors, in 1, 2, 5 places, same sector, with 20 ms rests, twice; read all back (REC:T28 procedure) | `ALL READ BACK OK`; longest write 90-100 ms; 1 sector: min 0.5-1 ms, average 3-8 ms, a 95 ms pause every 15-40 writes; 8/32 sectors same pause length, fewer per KiB; 128 sectors 6-10 ms without a pause (CPU copy 5.4 ms, 10 MB/s → 6.5); 2/5 places average ≤ 3× one place; rests change nothing; second run within 20 % | > 250 ms busy; no pauses at all (they come from alternating slots); pause length growing with size; every write near 95 ms with 2 places (one open block only); ADDRESS_ERROR / BLOCK_LEN_ERROR on 1 sector | § 3.1 model; E.010208-1, -5; A1.02.09 merge type |
 | AU and erase size of the internal chip and of the test card | T.03.207-W / T.03.208-W — ACMD13 (read only) on both, log AU_SIZE, ERASE_SIZE, ERASE_TIMEOUT | internal AU ≤ 512 KiB; card AU 4 MiB or larger | internal AU of 1-4 MiB → mirror ring and journal B in another AU; card 0 → use 4 MiB | R.010208-1, -2 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.06 NAND cells: charge storage, program and erase](06-nand-cells.md) — why the page is the program unit and the block the erase unit.
@@ -126,11 +136,11 @@ addresses are n × 512 in byte-addressed (CCS 0) cards. ∎ **Condition:** the S
   - C6.06.01 The settings store: the kernel's small whole-image store and its instances — the settings rings and where their copies live.
   - R1.01.10 C-10 The settings' second ring: alternated or mirrored — the second ring in another group, mirrored.
 - **Sideways:**
-  - A1.02.07 NAND wear, retention and read disturb — wear per erase block.
+  - [A1.02.07 NAND wear, retention and read disturb](07-nand-wear-retention-disturb.md) — wear per erase block.
   - [A1.02.09 Flash translation layers: mapping, merges, write amplification](09-ftl-theory.md) — log blocks, merge types and their association.
   - [A1.02.10 Torn-write physics: what a power cut or reset does to a write in flight](10-torn-write-physics.md) — what a cut in a merge destroys.
 
-## 10. Sources
+## 11. Sources
 
 - SD Physical Layer Simplified Specification 3.01 §§ 4.3.4, 4.7.3, 4.10.2, 5.3.2, Tables 4-4, 4-41, 4-42 (not held: [S SD301]).
 - Titan Micro TM3FxxxUXX SD NAND datasheet V1.5 § 2 p. 1, § 8 p. 9, CSD table p. 12.

@@ -26,6 +26,7 @@ owner in the kernel. Status: WORKING.
 | F.B50117-4 | The amplifier must be the last line on and the first off, with ≈ 5 ms settles around the DAC's ramp; GPIO1_4 low is the measured silencer of the wired path | [V] [M] | MUNIX@8e4d7b4; REC:M7b |
 | F.B50117-5 | Today the fault path (`soc/rknanod/system/system.c` `end`) switches the amplifier off, notes the cause, then requests the reset; the watchdog's warning interrupt deliberately does not switch the amplifier off | [V] | MUNIX@8e4d7b4 |
 | F.B50117-6 | The watchdog is kicked on every idle pass and from the timer path while every critical task is on time | [V] | MUNIX@8e4d7b4 |
+| F.B50117-2 | Today the DMA pause used around a divider switch does not wait for the FIFO to drain (**MUNIX, not fixed**) | [V] | MUNIX@8e4d7b4 |
 
 ## 3. Derivation
 **Claim 1: the cost line.** An operation whose own work is a few register accesses (one to four APB stores at ≈ 94 ns at pclk 36) and
@@ -77,13 +78,17 @@ None: this page is a boundary, not a mechanism; its gains are the per-call cycle
 |---|---|---|---|---|---|
 | C.B50117-1 | a shared register's state | the two writers interleave (e.g. a kick while ops 1/2 re-arm) | read-back in the door op; the kernel's audit | rewrite | the clock lock and the pair list (R.B50117-10) |
 
-## 8. Open questions
+## 8. Protection and security
+Keeping hot paths in the kernel keeps the door small, which keeps its CRC audit cheap and its attack surface small; keeping the panic path
+inline keeps silence independent of the door. Neither is isolation (no MPU).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | No handler reaches a door entry (call graph from the vector table) | T.B5.184-H | build check passes | a path found | R.B50117-9 |
 | Fault with the door block corrupted: silence and reset still happen in the emulator | T.B5.185-E | amplifier low, DMAC1 idle, core B held, reset | a door call or a hang | R.B50117-8 |
 
-## 9. Cross-links
+## 10. Cross-links
 - C1.01.38 Door client: the kernel's only way to the set-up door — how the kernel calls the door.
 - C10.00.02 Silence first — the inline fault path.
 - [B5.00.02 Decision in C, mechanics in B: the pattern for every hardware resource managed at run time](../06-setup-door/02-decision-in-c-mechanics-in-b.md) — the pattern this page bounds.
@@ -91,6 +96,6 @@ None: this page is a boundary, not a mechanism; its gains are the per-call cycle
 - [B5.01.15 Reset prepare: teardown before a planned reboot or a loader request (door operation 15)](15-reset-prepare.md) — the planned-reboot twin of the panic path.
 - [B5.01.18 SAR-ADC block start, restart and stop (door operation 17)](18-saradc-block.md) — the converter's set-up, used by the start-up and to restart a silent converter; conversions stay here.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 CM3-TRM-r2p0-DDI0337 · MUNIX@8e4d7b4 · REC:M7b

@@ -26,22 +26,24 @@ the call and are the kernel's. Resident, per-operation CRC. Status: WORKING.
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
-| F.B50115-1 | SYSRESETREQ restarts core A; the CRU, the GRF, GPIO, the peripherals and the DMA controllers are not reset by it (the GRF, pin functions, GPIO2's levels and PMU_SYS_REG0-2 measured kept) | [V] [M] | CM3-TRM-r2p0-DDI0337 ch8 AIRCR pp. 8-24/8-25; REC:M13a; REC:T40 |
+| F.B50115-1 | SYSRESETREQ restarts core A; the GRF, GPIO, the peripheral blocks and the DMA controllers are not reset by it, and core B and a DMAC1 channel run on, 417 ms until the next start (measured: one register in each of twelve blocks kept, REC:T39; the GRF, pin functions, GPIO2's levels and PMU_SYS_REG0-2, REC:T40); the CRU's own registers are taken as not reset [D from REC:M13a] | [V] [M] [D] | CM3-TRM-r2p0-DDI0337 ch8 AIRCR pp. 8-24/8-25; REC:M13a; REC:T40; REC:T39 |
 | F.B50115-2 | AIRCR: write VECTKEY 0x05FA with SYSRESETREQ (bit 2); asserting VECTRESET at the same time may clear SYSRESETREQ; PRIGROUP is in the same register | [V] | CM3-TRM-r2p0-DDI0337 pp. 8-24/8-25; ARMV7M-ARM-DDI0403E B3.2.6 |
 | F.B50115-3 | Loader markers in PMU_SYS_REG3 (the low 16 bits, which the loader reads masked; the register is plain 32-bit data with no write mask, bits 31:0 RW, so the 0xFFFF that the loader and the stock firmware write in the upper half is data, not a write-enable, A2.05.04 F.020504-11): 0x18AF = loader USB mode requested, 0x18DF = FW1, 0x18CF = FW2; 0x18EF = one extra loader-mode boot (written by the loader) | [V; V TRM-RKNANOD-V1.0 ch5 PMU_SYS_REG3] | AP30-LOADER-STUDY; TRM-RKNANOD-V1.0 |
 | F.B50115-4 | After a USB session stopped with the PHY suspended under GRF control, a 0x18AF reboot left the loader invisible on USB (REC:M13a R1). Restoring the TRM's reset values (UOC_CON1/2 = 0, USBPHY_CON6 bit 2) did not fix it (R2): UOC_CON2 = 0 clears `utmi_idpullup`, which is 1 after a power-on, and the controller then takes itself for the host, the loader's too, until a power cut. Restoring the **power-on values** (USBPHY_CON0 0x8518, CON1 0xE007, CON2 0x02A7, CON3 0x0200, CON6 0x0005, UOC_CON1 0, UOC_CON2 0x0008; four differ from the TRM) did: USB answered after each of five restarts and the loader came up without buttons 3/3; a software loader entry also needs the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [M] | REC:M13a; REC:T40 |
 | F.B50115-5 | Both boot-ROM MaskROM paths release core B's reset with every clock on; the stock reboot sets all GPIO ports to input before its exits, which on its MaskROM path leaves POWERHOLD to its pull (power lost on battery) | [V] | AP30-LOADER-STUDY, AP30-STOCK-FW |
 | F.B50115-6 | After a reset nobody prepared, the loader runs ≈ 0.4 s with the pins as the old image left them (the amplifier may stay on) | [V] [D] | AP30-LOADER-STUDY; § 3 Claim 1 |
-| F.B50115-7 | Today `rk_reboot` (`soc/rknanod/include/rknanod/pmu.h`): interrupts off, SysTick off, NVIC disabled and un-pended; slow mode, core ÷1, APB ÷2; GRF_INTER_CON0 bits 6, 8, 12-15 cleared; USB PHY GRF restored; all gates on; all soft resets released except core B's; ≈ 0.2 ms spin; VTOR 0; marker; `cpu_system_reset` (SYSRESETREQ alone, PRIGROUP kept) | [V] | MUNIX@8e4d7b4 |
-| F.B50115-14 | After the switch from 200 MHz to the crystal, the next three GRF stores were lost; a DSB and a short wait before them fixed it (the wait's minimum and the other PD_PMU blocks are open: T.A2.910-W) | [M] | REC:T40 |
+| F.B50115-7 | Today `rk_reboot` (`soc/rknanod/include/rknanod/pmu.h`): interrupts off, SysTick off, NVIC disabled and un-pended; slow mode, core ÷1, APB ÷2; GRF_INTER_CON0 bits 6, 8, 12-15 cleared; USB PHY GRF to the TRM's reset values (UOC_CON1/2 = 0, USBPHY_CON6 = bit 2: clears the ID pull-up, F.B50115-4; **MUNIX, fixed in main (f475d31; M-205, M-209)**) (⚠ **Can make the player unusable until reset:** with this set, USB, loader USB mode included, stays dead until the 8 s Power hold cuts power); the GRF stores follow the slow-mode switch, a DSB, a short spin and two CRU stores, with no barrier of their own (F.B50115-14); all gates on; all soft resets released except core B's; ≈ 0.2 ms spin; VTOR 0; marker; `cpu_system_reset` (SYSRESETREQ alone, PRIGROUP kept) | [V] | MUNIX@8e4d7b4 |
+| F.B50115-8 | Today `rk_reboot` asserts only core B's reset (SOFTRST3 bit 2) and releases every other soft reset (DMAC2 included); it stops no DMAC1 channel, does not pulse the DMAC1 reset, does not stop I2S, does not power PD_HIGH off, does not reset the watchdog and reads nothing back; the caller is expected to stop what it started; the fault path does not touch core B. Since e578cf4 `rk_reboot` and the fault path stop core B and both DMA controllers (**MUNIX, fixed in main (e578cf4; M-215)**), and since f475d31 a loader request stops the watchdog (**MUNIX, fixed in main (f475d31; M-205, M-209)**); the amplifier, storage and Bluetooth are still the caller's (**MUNIX, not fixed**) | [V] | MUNIX@8e4d7b4 |
+| F.B50115-13 | Today's slow-mode store in `rk_reboot` is RK_MASKED(0x3F01, 0): it clears MODE_CON bit 0 and leaves bit 5 (the ACODEC PLL select) alone, although the code comment at munix@8e4d7b4 says the audio clock returns to the crystal too; the comment is corrected in a later version (by f475d31) (machine code unchanged) | [V] | MUNIX@8e4d7b4 |
+| F.B50115-14 | After the switch from 200 MHz to the crystal, the next three GRF stores were lost; a DSB and a short wait before them fixed it; stores are lost only at 0 µs after a change of the APB divider, in the GRF, CRU, GPIO, TIMER and I2C, with a DSB too; none from 1 µs on and none upward; MUNIX waits 2 µs after each step ([A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md) F.020406-13, -14); PMU and GPIO2 stores still open (T.A2.910-W) | [M] | REC:T40; REC:T39; REC:T45 |
 | F.B50115-9 | The DMAC1 reset pulse clears channels, descriptors and enables; a held DMAC2 reset clears its channels | [V] [D] | TRM-RKNANOD-V1.0 ch8 |
-| F.B50115-10 | Whether a DMAC1 channel keeps running across SYSRESETREQ is untested. The watchdog stays armed across it: a loader entered by software was cut off after ≈ 1.9 s (2 of 2 runs); with a pulse on the watchdog's own soft reset just before the request (Claim 2 step 3) the loader stayed 62 s (one run); home [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14 | [U] (DMAC1) / [M REC:M13a 2027-01-01, one unit] (watchdog) | T.12.010-W; REC:M13a |
+| F.B50115-10 | A DMAC1 channel keeps running across SYSRESETREQ (its copy ran on until the next start); MUNIX's own restart stops it and core B first (core B held, the channel off, 396 ms; the copy that was cut off most likely left one wrong word at its destination) (REC:T39). The watchdog stays armed across it: a loader entered by software was cut off after ≈ 1.9 s (2 of 2 runs); with a pulse on the watchdog's own soft reset just before the request (Claim 2 step 3) the loader stayed 62 s (one run); home [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14 | [M REC:T39] (DMAC1) / [M REC:M13a 2027-01-01, one unit] (watchdog) | REC:T39; REC:M13a |
 | F.B50115-11 | The watchdog is a pclk peripheral with its own soft reset (SOFTRST1 bit 15); neither the ROM nor the loader touches it; once enabled only a reset stops it | [V] | TRM-RKNANOD-V1.0 ch20, ch3.7; AP30-LOADER-STUDY |
 | F.B50115-12 | A store to PD_HIGH while it is off is lost silently and a read returns 0; a store to an APB block with its pclk gated is lost; with PD_HIGH on and the core-B bus clock gated an older run saw a stall, a case the later runs did not test (C-71): op 15 therefore never touches core-B memory or the mailbox after gating `hclk_cal_core` | [M] | REC:T35; REC:T22; REC:M3 |
 
 ## 3. Derivation
 **Claim 1: the reset request does not stop anything but core A, so the teardown must.** From F.B50115-1, whatever runs at the request
-keeps running through the ROM and the ≈ 0.4 s of the loader: an I2S ring keeps clocking RAM into the DAC, a card DMA keeps writing RAM the
+keeps running through the ROM and the loader (417 ms from the reset request to the next start, core B and a DMAC1 channel measured running, REC:T39): an I2S ring keeps clocking RAM into the DAC, a card DMA keeps writing RAM the
 loader is about to load into, core B keeps decoding. The only code that can stop them is the code that causes the reset [D].
 
 **Claim 2: order.** (1) Safe levels first (silence, then the Bluetooth module off with its pads low, backlight off), because they matter
@@ -91,13 +93,13 @@ attempt data to its breadcrumb, then calls op 15 [D].
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.B50115-1 | Planned reboot with the I2S ring running | stopped before SYSRESETREQ | T.12.010-W |
-| E.B50115-2 | Loader request after a USB session | PHY GRF restored to its power-on values (UOC_CON2 = 0x0008) and read back; the loader enumerates ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | T.B5.137-D; REC:T40 |
+| E.B50115-2 | Loader request after a USB session | PHY GRF restored to its power-on values (UOC_CON2 = 0x0008) and read back; the loader enumerates. With other values the loader stays invisible on USB ⚠ **Can make the player unusable until reset:** holding Power for about 8 s cuts the power and restarts the player. | T.B5.137-D; REC:T40 |
 | E.B50115-3 | Watchdog armed (TORR 9 ≈ 2.7 s to reset) at a loader request | watchdog reset pulse before the request, so the loader's USB mode is not ended by a bite (without it the loader was cut off after ≈ 1.9 s, with it it stayed 62 s: F.B50115-10) | T.12.011-W: answered (REC:M13a) |
-| E.B50115-4 | Core B running when the boot ROM enters MaskROM by itself after a reset (op 15 never writes the MaskROM marker, R.B50115-1) | PD_HIGH off first in every teardown (PWRDN_ST read back), so the ROM's release starts nothing ⚠ **Can make the player unusable:** a wrong download or a loader upgrade can overwrite the loader area. | T.B5.174-E |
+| E.B50115-4 | Core B running when the boot ROM enters MaskROM by itself after a reset (op 15 never writes the MaskROM marker, R.B50115-1) | PD_HIGH off first in every teardown (PWRDN_ST read back), so the ROM's release starts nothing | T.B5.174-E |
 | E.B50115-5 | A DMAC1 channel does not stop | the reset pulse clears it without waiting on it | T.B5.174-E |
 | E.B50115-6 | A read-back is 0 where a non-zero value was written (block gated: the store was lost) | record in the breadcrumb's spare field, reset anyway | T.B5.174-E |
 | E.B50115-8 | GRF stores issued right after the switch to the crystal | lost without an error (F.B50115-14): DSB + short wait first, then the stores, then the read-back of R.B50115-3 | REC:T40; T.A2.910-W |
-| E.B50115-7 | Give-up path of the start stage (K failed attempts in each slot) with USB present | no op 15 and no loader marker: the named end state STOPPED_SILENT (B4.00.03, B6.00.04 give_up), POWERHOLD dropped, dark or the fixed recovery screen until the cable goes; on battery: off ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | T.B5.175-E |
+| E.B50115-7 | Give-up path of the start stage (K failed attempts in each slot) with USB present | no op 15 and no loader marker: the named end state STOPPED_SILENT (B4.00.03, B6.00.04 give_up), POWERHOLD dropped, dark or the fixed recovery screen until the cable goes; on battery: off | T.B5.175-E |
 
 ## 6. Optimisations
 None: the operation runs once per reboot; its cost (< 1 ms) is dominated by the loader's ≈ 0.4 s.
@@ -109,16 +111,21 @@ None: the operation runs once per reboot; its cost (< 1 ms) is dominated by the 
 | C.B50115-2 | the listener's ears and the speaker | amplifier left on with the DAC fed garbage during the loader | — | — | R.B50115-2 safe levels first |
 | C.B50115-3 | the loader's behaviour | CRU/GRF left in MUNIX's state (response bits, remap, PHY suspend), the ID pull-up written 0 by a TRM-value restore, or restores lost right after the clock switch | loader invisible or hangs | the 8 s power cut | R.B50115-2, -3 |
 
-## 8. Open questions
+## 8. Protection and security
+A loader request gives any computer on the cable the whole flash through the loader's USB mode; whether a computer may request it (the
+vendor reboot command) is an open decision, not this operation's. Op 15 performs the request only for the kernel. No persistence
+beyond the marker and the breadcrumb note.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
-| DMAC1 channel across SYSRESETREQ | T.12.010-W | still enabled | off | urgency of the reset pulse |
+| DMAC1 channel across SYSRESETREQ. **Answered (REC:T39):** still running (F.B50115-10) | T.12.010-W: answered | still enabled (observed) | — | the reset pulse: needed |
 | Watchdog across SYSRESETREQ. **Answered (REC:M13a):** still enabled; it cut the loader off after ≈ 1.9 s, the pulse stopped it (F.B50115-10) | T.12.011-W: answered | still enabled (observed) | — | the watchdog reset pulse (E.B50115-3): confirmed |
 | Full teardown trace in the emulator: order, read-backs, final CRU values equal the reset table and GRF values the power-on table (F.B50115-4; B0.00.02 F.B00002-10); core B stopped; DMAC1 idle | T.B5.174-E | as R.B50115-2/-3 | any difference | R.B50115-2, -3 |
 | Give-up path with and without VBUS | T.B5.175-E | loader mode with VBUS; power off without | a loop or a powered hang | E.B50115-7 |
-| Core B across SYSRESETREQ | T.S1-07 | frozen | running | how much op 4's stop matters here |
+| Core B across SYSRESETREQ. **Answered (REC:T39):** running until the next start | T.S1-07: answered | frozen | running (observed) | op 4's stop: needed |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B3.02.11 Teardown before every planned reboot: silence, masters stopped, core B parked, storage quiet, CRU/GRF restored, marker, reset](../04-first-set-up/11-planned-reboot-teardown.md) — the teardown as a start-up duty; this page is its operation.
 - C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM — the end reason the kernel writes before calling.
 - C10.00.02 Silence first — the fault path's inline silence, which does not use the door.
@@ -128,6 +135,6 @@ None: the operation runs once per reboot; its cost (< 1 ms) is dominated by the 
 - [B5.01.06 USB controller and PHY start and stop (door operation 6)](06-usb-core-and-phy.md) — the session stop the kernel does before calling.
 - C6.01.11 The power-off rule: last write finished, then 100 ms with the clock running — storage writes finished before any reset.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-CM3-TRM-r2p0-DDI0337 · ARMV7M-ARM-DDI0403E · TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · AP30-LOADER-STUDY · REC:M13a · REC:T22 · REC:T35 · REC:M3 · REC:T40
+CM3-TRM-r2p0-DDI0337 · ARMV7M-ARM-DDI0403E · TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · AP30-LOADER-STUDY · REC:M13a · REC:T22 · REC:T35 · REC:M3 · REC:T40 · REC:T39 · REC:T45

@@ -11,7 +11,7 @@ loads stages to 0x03000000 and keeps its variables at 0x03050000-0x0305005F; the
 power loss, HIGHRAM while PD_HIGH is powered, PMU-SRAM deliberately. The start-up therefore **zeroes every SYSRAM range the builder marks
 "handed out"** (arenas, stacks, buffers), *after* all masters are stopped, **leaves PMU-SRAM alone** (each owner validates its own region),
 gates unused macros from the build map through DOOR-11, and reports in the record which of the 18 SYSRAM macros are zeroed. Cost ≈ 1 ms at
-144 MHz for ≈ 450 KiB. Status: WORKING.
+144 MHz for ≈ 450 KiB. Status: WORKING; today only loaded sections and bss are defined.
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
@@ -70,6 +70,7 @@ operation the kernel's memory give-back later uses) [D].
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
+| E.B30203-1 | The loader's USB-mode overflow wrote into PMU-SRAM (**original Hidizs firmware**) | every PMU-SRAM region fails its own CRC and is rebuilt by its owner | T.B4.002-E |
 | E.B30203-2 | Power-on: PMU-SRAM random | the attempt pair counted fresh only with force_jtag = 1 (B4.00.03 Claim 4); the breadcrumb's copies fail their CRCs → POWER_ON (B6.00.02) | T.S1-05 |
 | E.B30203-3 | A range the builder forgot to mark handed out | the memory manager zeroes it (soft, logged, B4.00.02 step 13) | T.B3.003-E |
 
@@ -85,21 +86,25 @@ operation the kernel's memory give-back later uses) [D].
 | C.B30203-1 | zeroed ranges | a master still running | none | reboot | masters stopped first (R.B30203-1) |
 | C.B30203-2 | the attempt pair or a breadcrumb copy | wild store, stale | magic + CRC per copy, generation | the other copy; both bad → counted as K unless power-on (B4.00.03) | R.B30203-2 |
 
-## 8. Open questions
+## 8. Protection and security
+Every RAM answers both cores and every master (no SRAM firewall). Zeroing at start is the only residue defence that does not depend on
+every allocator being right.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Is a ROM held in reset unreadable? | T.B3.004-D | a bus fault or garbage | ROM words | whether holding the ROM in reset is possible (B1.00.03) |
 | Which SYSRAM0 macros share a gate (8 gates, 10 macros)? | T.B3.005-D | the gate map per TRM | other | O.B30203-2 |
 | A forgotten handed-out range is caught | T.B3.003-E | the memory manager zeroes and logs it | residue reaches an allocation | R.B30203-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - C2.00.05 Lifetimes against survival (BM-16) — what each bank keeps across which reset, from the memory manager's side.
 - [B5.01.11 RAM macro clock gate (door operation 11)](../07-door-operations/11-ram-gate.md) — the operation that gates a macro.
 - C4.02.12 RAM bank gating: when given-back memory lets a RAM macro be gated — the kernel's run-time gating decisions.
 - [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](05-bus-masters-and-dma.md) — masters stopped before zeroing.
 - [B1.00.03 Rule: MUNIX calls no ROM routine at run time until six questions are answered](../01-mask-rom/03-no-rom-calls-at-run-time.md) — the ROM's variables over the kernel's code base.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (table 12-1, ch12, GRF_INTER_CON0); CM3-TRM-r2p0-DDI0337 ch6; AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:M2, REC:M3,
 REC:M5b, REC:T10); AP30-STOCK-FW; MUNIX@8e4d7b4.

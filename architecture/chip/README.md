@@ -17,6 +17,7 @@ unknown. What runs on the chip before the firmware is in [Start-up](../startup/R
 | [DMA request lines](00-overview/07-dma-request-lines.md) | Which peripherals can pace a DMA transfer, on which controller, and how does the handshake work? |
 | [Holes, aliases and false "accesses" in the map](00-overview/08-holes-and-aliases.md) | What lies between the documented blocks, what does an access there do, and which addresses that stock "touches" are not peripherals? |
 | [Reach table: which master and core can reach each block](00-overview/09-reach-table.md) | Which core and which bus master can reach each SoC block and memory, and what does that reach force? |
+| [Dangerous registers: the whole-chip catalogue](00-overview/10-dangerous-registers.md) | Which registers or fields do lasting harm with one stray store (a kernel bug, a wild pointer, a hostile app that escapes confinement, a hostile module, a mis-programmed DMA), what exactly happens, and what defends against it? |
 | [Init and teardown orders the hardware forces](00-overview/11-init-and-teardown-orders.md) | Which orders between blocks does the hardware force when they are started, stopped and reset, and why? |
 | [Reset survival matrix](00-overview/12-reset-survival-matrix.md) | After each kind of reset (power-on or the 8 s cut, watchdog, CRU global soft reset, SYSRESETREQ, block soft resets, core-B reset, PD_HIGH off, the sleep-flow VD_LOGIC cut), which state survives — RAM cells, PMU registers, GRF, CRU, GPIO, peripheral registers, DMA, the cores' debug units, core B, external chips? |
 | [What stock V1.7.8 does with each block](00-overview/14-stock-behaviour-per-block.md) | How does the stock Hidizs firmware V1.7.8 drive each SoC block, and which of its habits are bugs or hazards a kernel must not copy? |
@@ -121,6 +122,7 @@ unknown. What runs on the chip before the firmware is in [Start-up](../startup/R
 | [Channel priority, bus hold and the worst wait of the I2S channel](08-dmac/04-priority-and-hold.md) | How does DMAC1 decide between channels, how long can one channel hold a master, and what is the worst wait of the audio channel? |
 | [What each DMA controller reaches](08-dmac/05-reachability.md) | Which memories and registers can each DMA controller read and write, and what does that force on placement and protection? |
 | [DMA after a CPU reset: stop the masters first](08-dmac/07-dma-after-cpu-reset.md) | What happens to running DMA channels when a core is reset, and what must the next code do about it? |
+| [DMAC quirks, TRM errors, stock bugs and MUNIX findings](08-dmac/08-quirks-and-stock-bugs.md) | Where do the TRM, the stock firmware and today's MUNIX code get the DMACs wrong or odd, and what follows? |
 
 ## Mailbox between the cores
 
@@ -203,6 +205,7 @@ unknown. What runs on the chip before the firmware is in [Start-up](../startup/R
 | [MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](18-mshc/05-interrupts-and-errors.md) | What does each host raise, how are the events cleared, and what must follow each error so that neither the host nor the card is left waiting? |
 | [EMMC host (0x6003_0000): the internal SD NAND's controller](18-mshc/06-emmc-host.md) | What is specific to the host that drives the internal storage? |
 | [SDMMC host (0x6002_0000): the microSD slot's controller](18-mshc/07-sdmmc-host.md) | What is specific to the host that drives the microSD card? |
+| [MSHC stray stores and dangerous commands](18-mshc/08-stray-stores-and-dangerous-commands.md) | What can one wrong store to a storage host do, and what stops it? |
 | [Known DesignWare MSHC faults and their covers](18-mshc/09-known-dw-faults.md) | Which faults of the DesignWare host family (as Rockchip uses it) must a driver assume, and which constraint covers each? |
 
 ## Flash controller (SFC)
@@ -273,3 +276,9 @@ unknown. What runs on the chip before the firmware is in [Start-up](../startup/R
 | Page | What it answers |
 |---|---|
 | [SYNTH: the MP3 polyphase-synthesis accelerator](27-synth/01-synth-block.md) | What does the MP3 synthesis block compute, how is it fed, and what would using it save? |
+
+## Absent security hardware
+
+| Page | What it answers |
+|---|---|
+| [What the chip lacks for security](28-absent-security-hardware/01-what-the-chip-lacks.md) | Which security hardware does the RKNanoD not have, how sure are we, and what follows? |

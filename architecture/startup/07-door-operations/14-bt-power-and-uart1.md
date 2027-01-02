@@ -82,14 +82,19 @@ returned as STEP, the second is the link's own wait for the first `CKKK` [D].
 |---|---|---|---|---|---|
 | C.B50114-1 | module state | back-powered through RX, or loader text parsed as commands | the module answers wrongly or not at all | power cycle (op 8 table) | R.B50114-1, -2; an own loader |
 
-## 8. Open questions
+## 8. Protection and security
+The module is a separate radio computer with its own closed firmware; MUNIX sends it only its own commands and parses its answers at a
+boundary the link owns. Op 14 adds no data path. The loader's text reaches the module's parser at every boot; only an own loader removes
+it. No persistence in the SoC; the module keeps its own pairing memory.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Power-on/off order in the emulator's GPIO trace: no pad high while the supply is low | T.B5.170-E | no such sample | a sample | R.B50114-1, -2 |
 | On the device (trial image): op 14 on, then the first `CKKK`; ten on/off cycles | T.B5.171-W | `CKKK` each time within ≈ 1.3 s + 110 ms | no answer, or a stuck module | R.B50114-1 |
 | Presses under ~1 s apart and a connection the module makes by itself (not tried in REC:T37C) | C9.05.02's test | the toggle count holds | a wrong state | the link's gate model (not op 14) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](../../board/04-ac6956c-bluetooth/07-power-and-back-powering.md) — the module's power facts.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../../board/04-ac6956c-bluetooth/05-timeouts-and-audio-input.md) — the analog input behind the amplifier line.
 - [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md) — the UART block.
@@ -99,7 +104,7 @@ returned as STEP, the second is the link's own wait for the first `CKKK` [D].
 - D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the listener's volume acts — the firmware's level choices (a reference workload, not a reason for this rule).
 - [B5.01.10 Pin function changes with an owner check (door operation 10)](10-pin-function.md) — the pad mux.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · DS-RKNANOD-V1.8 · AC6956C-V1.1 · MUNIX@8e4d7b4 · AP30-STOCK-FW · AP30-LOADER-STUDY · REC:T27 · REC:T36 · REC:T37 · · REC:T22 · REC:T35
 REC:T37B · REC:T37C

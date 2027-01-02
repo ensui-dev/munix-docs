@@ -128,7 +128,11 @@ compares (SP, VTOR, the door's block) ≈ 10 instructions. Cost of the zeroing: 
 | C.B40002-1 | a set-up register between producer and kernel | stray write by the producer's bug | steps 5, 8, 9 read-back | counted reset | one owner per register (B5.00.03) |
 | C.B40002-2 | the door block | wild store, DMA left running | step 10 CRC | counted reset; the next start-up reloads the door | masters stopped before load (B3.02.05) |
 
-## 8. Open questions
+## 8. Protection and security
+Detection of accidents and of stale or foreign producers, not of a party (B4.00.01 § 8). The checks close one real hole of today's code:
+the kernel checks only the system record's magic, so a random PMU-SRAM at power-on can be taken for a valid system record.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Each hard case refused in the emulator (stale, foreign, bad clock, random RAM, running DMA channel, wild r0) | T.S1-05, T.B4.009-E | counted reset, bounded | accepted or loop | R.B40002-3 |
@@ -140,7 +144,7 @@ compares (SP, VTOR, the door's block) ≈ 10 instructions. Cost of the zeroing: 
 | Start-stage RAM zeroing skipped or trimmed when the stack, VTOR's table or the door lies in it; never before step 1 passed (emulator) | T.B4.011-E | no store into a live range; no zeroing before the CRC check | a store into a live range | R.B40002-7 |
 | Time to zero the start stage's ≈ 24 KiB at 144 MHz (device, TIMER1) | T.B4.012-M | ≈ 45 µs | > 100 µs | the [E] figure of Claim 5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B4.00.01 The hand-over record: layout, and why each field crosses](01-record-layout.md) — every field and why it crosses.
 - [B4.00.03 A missing or wrong hand-over: counted reset, and the named end state that cannot loop](03-failure-policy-and-end-state.md) — what a hard mismatch leads to, and why it cannot loop.
 - [B5.00.06 Versioning and discovery of the door: header, major/minor, probe, refusal](../06-setup-door/06-versioning-and-discovery.md) — step 10's door checks.
@@ -150,7 +154,7 @@ compares (SP, VTOR, the door's block) ≈ 10 instructions. Cost of the zeroing: 
 - C6.01.05 Recovery from an uncertain card state — the storage driver's identification used on the soft path.
 - [A2.03.02 SRAM response-cycle control](../../chip/03-sram-and-boot-rom/02-response-cycle-control.md) — why the response bits are checked with the clock.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch1 bus, ch3.7 CRU, ch12.3.1 response cycle, watchdog and timer chapters); SD-PLS-3.01 § 4.10.1 ([S], not read first-hand);
 MUNIX@8e4d7b4; AP30-INTEGRITY-NOTES.

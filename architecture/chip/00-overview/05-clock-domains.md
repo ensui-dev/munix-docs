@@ -108,7 +108,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020005-1 | SRAM contents | core clock raised past 150 MHz before the response cycle is set | none (no ECC) | none | [A2.04.06 Frequency-change procedure](../04-cru/06-frequency-change-procedure.md), [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) |
 | C.020005-2 | a byte on the Bluetooth link / an SD block | UART or SD host on the PLL select during a frequency change | framing error / CRC error | retry | R.020005-1 |
 
-## 8. Open questions
+## 8. Protection and security
+The CRU is one store away for any native code (class C "clock death" and G "silent corruption", [A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md)): clock registers are
+as security-relevant as memory. Defence: one clock manager owns the CRU and refuses the dangerous ids ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)); idle audit
+against shadows. Residual: detection only.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Is the PD_PMU APB slower than the PD_LOGIC APB? | T.02.185-W (home [A2.05.01 PMU registers, owners and status](../05-pmu/01-registers.md)) | GPIO2_EXT_PORT and GPIO0_EXT_PORT loads within 20 % at 48 MHz | GPIO2 much slower | whether PD_PMU accesses need their own cost figure |
@@ -117,11 +122,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) (crystals), [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](../../physics/03-clocks-and-oscillators/02-plls.md) (PLLs), [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../../physics/03-clocks-and-oscillators/03-clock-trees-and-dividers.md) (clock trees and dividers).
 - Down: C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen (clock-change notification), C7.00.02 Clock domains in the sound path (audio clock domains), C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back (clock regime), [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) (register detail), [A2.04.06 Frequency-change procedure](../04-cru/06-frequency-change-procedure.md) (procedure).
 - Sideways: [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](04-power-domains.md) (power domains), [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../24-acodec/02-audio-pll.md) (audio PLL), [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](../11-timers/02-time-base-facts.md) (time base).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, DS-CS43198-DS1156F2, REC:M7b, ARM-DDI0337H, REC:T10, munix@8e4d7b4.

@@ -54,18 +54,21 @@ None: one extra read, on the failure path only.
 |---|---|---|---|---|---|
 | C.120404-1 | a blob in one slot | rot, read disturb | CRC-32 at load; scrub | the other slot's copy; scrub repair | two copies in different erase groups (Claim 3) |
 
-## 8. Open questions
+## 8. Protection and security
+None: accidents only; a hostile writer edits both slots.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Emulator: corrupt one blob in the running slot, then in both, then during an update | T.12.024-E | the other copy loads and is reported; both bad → visible failure; during an update → no substitution | a silent wrong blob | R.120404-1/2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - C6.06.09 Scrub: reading both firmware slots before rot wins, under either update order — the repair rules.
 - C6.10.03 The update envelope and the one manifest — the build id.
 - [B7.00.02 Allowed slot pairs](02-allowed-pairs.md) — which update order keeps two same-build slots.
 - [B7.00.03 Slot write order](03-slot-write-order.md) — how a repair writes.
 - C6.04.02 One check per use: CRC-32/IEEE for records, SHA-256 only for identity, no MAC assumed — the per-blob check.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX@8e4d7b4 (services/res/res.c: per-blob CRC, no fallback); the tree's documents named above.

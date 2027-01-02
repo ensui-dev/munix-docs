@@ -151,7 +151,19 @@ Rules that apply this law (home elsewhere):
 | C.010105-2 | everything outside PMU-SRAM and PMU_SYS_REG0-3 | VD_LOGIC loses power in the low-power mode | `pwrmode_wakeup_status` at boot | resume as a reboot | E.010105-5 |
 | C.010105-3 | data read after a power cycle | random power-up contents or remanence taken as valid data | record CRC + sequence + typed magic | discard | R.010105-2; C6.05.01 persistence model |
 
-## 8. Open questions
+## 8. Protection and security
+
+- PMU_PWRDN_CON is reachable by any native code or DMA (no MPU): powering PD_HIGH off under core B is a denial of service and may
+  hang core A. Defence: the PMU is kernel-only and one quiescing function is its only writer (A2.05.02 pd high switching, C4.06.02
+  security). Weakest path: any native code that runs can write the register; the effect ends at the next reset (not persistent) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+> ⚠ **Can make the player unusable until reset:** native code that powers PD_HIGH off under core B can hang core A. Holding Power for about 8 s cuts the power and restarts the player.
+
+- Power-up SRAM state of never-touched HIGHRAM1 is an entropy source and a fingerprint (A1.02.05 sram power up state and
+  remanence, C11.04.02 entropy sources); remanence after short cuts is a covert-channel / data-leak path for an attacker with
+  physical access (C11.01.08 covert channels and remanence). Detection only.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -161,7 +173,7 @@ Rules that apply this law (home elsewhere):
 | Value of bank gates | **T.01.107-B** | banks 0-1.5 mA | < 0.05 mA | dynamic part of bank gating |
 | In-rush energy C_dom·VDD² | None: 1.4-14 nJ is ≤ 1 % of the smallest reload (1.3 µJ), so its value decides nothing | — | — | — |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../../chip/00-overview/04-power-domains.md) — the three domains and what each holds;
   [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../../chip/05-pmu/02-pd-high-switching.md) — the PWRDN request, status poll and clock order;
@@ -178,10 +190,10 @@ Rules that apply this law (home elsewhere):
   crash record in PMU-SRAM.
 - **Sideways:** [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](02-leakage-and-temperature.md) — what PD_HIGH off saves (20-100 µW);
   [A1.01.04 Clock gating: what stopping a clock does physically, what it keeps, what it cannot save](04-clock-gating.md) — what gating saves instead; [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](03-fixed-vdd-no-dvfs.md)
-  — Theorem 2, the same break-even for a racing schedule; A1.02.05 SRAM power-up state and data remanence
+  — Theorem 2, the same break-even for a racing schedule; [A1.02.05 SRAM power-up state and data remanence](../02-memory-physics/05-sram-power-up-state-and-remanence.md)
   — random power-up contents and remanence after short cuts.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 t5-1, t5-2, t12-1, §§ 5.3-5.6, § 1.1, § 3.7, fig. 1-1, fig. 3-4; RKNanoD datasheet V1.8 pin table.
 - [S] Rabaey, Chandrakasan, Nikolić, *Digital Integrated Circuits* 2nd ed. ch. 10, 12.

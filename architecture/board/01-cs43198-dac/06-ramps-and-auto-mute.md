@@ -95,7 +95,11 @@ there is no crossing at all [D]. Mute and SZC share 0x090003, so one write can s
 | C.030106-1 | silence state | a mute written in mode 11 on silence never lands | read-back shows the mute bits set while the output is still audible (not detectable in software) | rewrite with mode 10 | R.030106-1 |
 | C.030106-2 | idle noise floor | dither or limit cycles keep auto-mute released | none (audible hiss only) | zero the filter state | R.030106-4 |
 
-## 8. Open questions
+## 8. Protection and security
+None specific beyond [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md): ramp mode is not a safety register (it changes how fast, not
+how loud). A hostile stream can defeat auto-mute (non-static ±1 LSB noise): harmless, nothing persists.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Mode 11 softer than 10? | T.03.100-W | 440 Hz, level 20, single detents: mode 11 clearly softer | no difference → DRE off in the same image; still none → core-B ramp | R.030106-1 |
@@ -105,7 +109,7 @@ there is no crossing at all [D]. Mute and SZC share 0x090003, so one write can s
 | Ramp speed per rate (answered from −40 dB by F.A30106-1: 48-family incl. 176.4 kHz 1.0 dB/ms, 44.1 kHz 0.91; the 176.4 kHz part answered (REC:T22 second run): the first run's 0.32 dB/ms was the I2S clock at twice the rate) | T.03.102-W (left: from −20 dB at rates other than 48 kHz) | ≈ 1 dB/ms (0.91 at 44.1 kHz) | a rate-dependent figure from −20 dB | D1 timings |
 | HPF corner (F.030106-8) | T.03.111-W (same image: a DC step) | a few Hz | > 20 Hz | bass loss at the HPF |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](../../physics/06-analog-and-audio-physics/03-steps-clicks-pops.md) — the physics of a gain step.
 - [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md) — the 0x090003 register and its bits.
 - C7.06.01 Ramps: no step without a ramp, no ramp inside music — the chosen ramp modes.
@@ -116,7 +120,7 @@ there is no crossing at all [D]. Mute and SZC share 0x090003, so one write can s
 - [A3.01.09 CS43198: errata and known behaviour (DRE, NOS pop, reserved codes)](09-errata.md) — DRE as a possible click cause.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../04-ac6956c-bluetooth/05-timeouts-and-audio-input.md) — the module that hears the same clicks.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

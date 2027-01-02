@@ -66,14 +66,19 @@ None: the rules follow from the profiles; the energy choice between `CY0 00` and
 ## 7. Corruption modes
 None of its own: the damaged item is the stream-state agreement, C.030403-1 in [A3.04.03 Bluetooth module: what it does with the speaker's keys](03-key-forwarding.md).
 
-## 8. Open questions
+## 8. Protection and security
+Profile behaviour is inside the module; the player's exposure is only the words it receives (the parser boundary,
+[A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md)). A sink (or a device spoofing the
+paired speaker) can start and stop the stream at will: it can start or stop the user's music on the speaker, nothing more. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Unprompted suspends / reports on the board's module | T.03.155-W | none in 10 s idle | one arrives | R.030404-2, D2's condition |
 | Does `CY0 00` suspend the radio stream, or only mute it? | T.03.162-B (module current: stream open with the gate closed, against after a counted `CC00`) | the current drops only after `CC00` | equal currents → `CY0 00` suspends too | R.030404-1, F.A30404-2 |
 | The connection burst | T.03.150-W | with the gate closed at once after `CLOK`, no audible burst | a burst anyway → the module streams before `CLOK` | E.A30404-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — the two gates and the counting rule.
 - [A3.04.03 Bluetooth module: what it does with the speaker's keys](03-key-forwarding.md) — the alternating words and what they mean.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](05-timeouts-and-audio-input.md) — the example's timeouts and the analog input.
@@ -81,7 +86,7 @@ None of its own: the damaged item is the stream-state agreement, C.030403-1 in [
 - C9.05.03 The player's state is the source of truth; the stream is counted, module key words are presses with hold-off windows — whose state counts, and what a pause closes.
 - F1.00.14 Bluetooth playback — the journey from pairing to the speaker's sound.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

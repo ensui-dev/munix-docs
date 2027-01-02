@@ -90,8 +90,14 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.020303-1 | progress (hang) or read data (silent zeros / stale data, the worse case) | a master accesses a gated bank | watchdog and step mark for a hang; none for garbage (read-back of a known value only) | reboot | builder-proven unused banks only (R.020303-1); guard in the memory manager |
+| C.020303-2 | running code's RAM controller | SYSRAM reset (SOFTRST0 11/12) or PMU-SRAM reset (PMU_SOFTRST_CON 0) asserted by a stray write (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | watchdog | watchdog reset | never written; CRU owner refuses them |
 
-## 8. Open questions
+## 8. Protection and security
+A stray or hostile store to CLKGATE3-7 can gate the bank holding running code, the stack or the vector table: an immediate hang (denial of service) or,
+if gated reads return garbage (T.02.131-W refuting case), silent wrong execution (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Only the kernel's CRU owner forms these writes ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)); an idle
+audit of the gate registers against their shadow detects strays. No data is exposed by gating (contents stay inside).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | CR2 / SR1 / B2: from code in SYSRAM1, gate `iram0..7` one at a time, probe each 32 KiB of SYSRAM0 for a stall (WDT armed, step mark), then ungate and check the contents | T.02.130-W (also T.01.110-W, T.01.208-W, T.11.052-W) | contents intact after ungating; one or two gates cover two blocks (or blocks 8-9 ungateable) | any changed word (gating loses data); each gate covers exactly one 40 KiB range (blocks are not 32 KiB) | D3, R.020303-3 |
@@ -100,11 +106,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.01.05 Power gating and retention: domain switch-off, state loss, in-rush; SRAM retention gated vs powered off](../../physics/01-cmos-and-logic/05-power-gating-and-retention.md) (power gating and retention), [A2.03.01 The five RAMs and their ports](01-five-rams-and-ports.md) (the five RAMs), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) (gate ids), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) (hang on a gated target).
 - Down: C2.01.07 Aligning rarely live regions to 32 KiB sub-blocks (sub-block alignment), C4.02.07 Gate masks (gate masks), C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag (core-B power), C2.03.01 The planner's algorithm (planner).
 - Sideways: [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md) (CRU guard and owner), [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md) (PD_HIGH switching), C1.01.21 Unused blocks: the keep-off policy and the reasons (unused blocks).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M3, stock-V1.7.8, munix@8e4d7b4, REC:T35, REC:T22.

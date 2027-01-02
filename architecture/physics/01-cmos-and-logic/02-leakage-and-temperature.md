@@ -137,13 +137,19 @@ None: leakage does not disturb stored state. An SRAM cell keeps its bit as long 
 below the operating minimum, whatever the leakage (A1.02.01 sram cell and array, A1.01.05 power gating and retention); state loss
 comes only from power gating (intended) or supply collapse (A1.08.04 regulators).
 
-## 8. Open questions
+## 8. Protection and security
+
+None at this layer: no program can change leakage except by the power states it is allowed to request, which the kernel owns
+(C4.06.02 security). Heat as an attack (keeping the device hot to drain it) is a drain problem handled by accounting (C4.03.07 per
+task energy); the effect does not persist once the load stops and the case cools.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | What is the soft-standby floor, and how does it move with temperature? Can the PMU cut VD_LOGIC? | **T.01.103-B**: USB meter; enter the soft-standby state (C4.03.03) for 60 s at room temperature and again after 30 min in a warm pocket; optional experimental TRM sleep-mode entry | 0.3-2.2 mA battery-equivalent at room temperature; warm ≤ ×2 higher; a further drop only if a VD_LOGIC cut path exists | > 4 mA (an unidentified consumer; bisect by peer chip and gate) or warm > ×4 (leakage far above § 3.3) | § 3.3-3.4; R.010102-2; E.010102-4; F.010102-14 (bounds the per-macro figure only as part of the sum) |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../../chip/00-overview/04-power-domains.md) — which blocks sit in PD_PMU, PD_LOGIC and PD_HIGH
   and which can be cut; [A2.03.01 The five RAMs and their ports](../../chip/03-sram-and-boot-rom/01-five-rams-and-ports.md) — RAM sizes, 32
@@ -160,7 +166,7 @@ comes only from power gating (intended) or supply collapse (A1.08.04 regulators)
   [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — the PVTM count as a relative
   speed and temperature indicator.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 t5-1, §§ 5.3-5.6, § 12.1 t12-1; RKNanoD datasheet V1.8 t3-1, t3-2 (notes ① ②, preliminary), t3-5, t3-7.
 - [S] Rabaey, Chandrakasan, Nikolić, *Digital Integrated Circuits* 2nd ed. ch. 3; Roy, Mukhopadhyay, Mahmoodi-Meimand, Proc. IEEE

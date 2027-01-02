@@ -208,7 +208,13 @@ Rules that apply this law (home elsewhere):
 |---|---|---|---|---|---|
 | C.010103-1 | any SRAM read (code, data, DMA buffers) | raising the clock above ~150 MHz before the response cycle is set (or clearing it before lowering): the energy policy's own transition corrupts silently | none reliable | reset; CRC of code regions after a change catches code damage | one function owns the order (A2.03.02 response cycle control; door operation B5.01.01); law A1.01.06 timing limits of synchronous logic |
 
-## 8. Open questions
+## 8. Protection and security
+
+None specific: this is an optimisation law. The clock registers it acts through are kernel-only; an app that could reach them could
+over-clock the SRAMs into silent corruption (A2.04.05 clock death ids, C4.06.02 security). Weakest path: any native code that runs
+can reach the CRU (no MPU); the effect lasts until the next clock write or reset (not persistent) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -219,7 +225,7 @@ Rules that apply this law (home elsewhere):
 | Which rails are buck and which LDO? | **T.01.811-C** (rail continuity trace) | the 1.2 V core rail on a buck or LDO | — | the battery-side percentages of § 3.7 |
 | Does the deep state (24 MHz, PLL off) keep up with FLAC 16/44.1? | **T.11.025-W** | HIFIACC LPC keeps load ≤ 70 % at 24 MHz | load > 100 % | the best row of § 3.7; O.010103-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](01-switching-energy.md) — per-cycle energies (busy, idle, stall); [A1.01.02 leakage and
   temperature](02-leakage-and-temperature.md) — the floor P_0; [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](06-timing-limits-of-synchronous-logic.md)
@@ -239,7 +245,7 @@ Rules that apply this law (home elsewhere):
   scheduling](../09-mathematics/08-real-time-scheduling.md) — the utilisation bound u_max; R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it
   — the closed conflict.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 § 12.3.1, § 3.8, ch. 3-5; RKNanoD datasheet V1.8 t3-1, t3-2 (notes ① ②, preliminary), t3-5 (notes ② ③).
 - CS43198 DS1156F2 t3-2, t3-17; JD9853 Preliminary V1.01 § 10.3.1; TM3FxxxUXX SD NAND DS V1.5 § 8.3; RKNanoD EVK schematic p. 8.

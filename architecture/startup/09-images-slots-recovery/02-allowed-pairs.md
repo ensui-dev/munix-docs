@@ -84,14 +84,17 @@ past ≈ 14 MiB or if T.B7.003-D shows header damage is negligible.
 |---|---|---|---|---|---|
 | C.120402-1 | the meaning of FW1's bytes for a stock image booted from FW2 | a (MUNIX, stock) pair | stock crashes or shows garbage | restore stock to both slots | R.120402-1/2 |
 
-## 8. Open questions
+## 8. Protection and security
+None: a consistency rule. A party that can write slots (K3, K6) can create any pair; the rule protects against accidents and tool mistakes.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | The recovery tool writing both slots passes the player retest | T.12.014-W (after the tool change) | restores both in ≈ 160 s, boots | failure | the recovery-tool decision |
 | Stock booted from FW2 under a MUNIX FW1, in the emulator running stock | T.B7.002-E | crash or garbage (it reads FW1) | stock runs normally (then the pair is only transitional-bad) | R.120402-1's "never" |
 | How often does a slot's header pair go bad on this flash? | T.B7.003-D: read both header pairs and the stale-magic window at every device session and log differences (read-only) | no change over months | any change | Claim 3, the update-order decision |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — the fallback rule.
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](../02-loader/02-fw2-search-and-stale-header.md) — whether FW2 is found at all.
 - [B6.00.04 The start stage's attempt counter and slot switch (with a termination proof)](../08-boot-choice/04-attempt-counter-and-slot-switch.md) — never switches into a stock FW2.
@@ -101,7 +104,7 @@ past ≈ 14 MiB or if T.B7.003-D shows header damage is negligible.
 - C6.10.02 The install service: official stock from MUNIX, FW1 first — the transitional (stock, MUNIX) pair.
 - C6.05.04 Proofs: two copies with the header last, and the firmware slots under a loader that checks only the header — the crash proofs.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-STOCK-FW (resource reads, date check); AP30-LOADER-STUDY (slot choice); AP30-RECOVERY-RECORDS (test 14); AP30-RECOVERY-TOOL (restore);
 MUNIX@8e4d7b4 (soc/rknanod/first/first.c, services/inflash/inflash.c).

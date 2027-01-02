@@ -12,7 +12,7 @@ crosstalk remain. What limits the buses is load capacitance, pull-up strength an
 50 MHz: ≈ **2 ns** of margin and no sample-phase tuning on this host, so heat or a low battery can turn it into CRC errors (detected by the
 SD protocol). I2S has ≈ 25 ns. The panel bus is guaranteed only inside its datasheet minima, which hold at 25 °C and IOVCC 1.8 V; its 8
 data lines switching together can bounce ground by ≈ 0.16 V [D, inputs U].
-**Status:** WORKING (board values [U]; SD numbers [S SD301], spec not held).
+**Status:** WORKING (board values [U]; SD numbers [S SD301], spec not read first-hand).
 
 ## 2. Facts
 
@@ -23,7 +23,7 @@ data lines switching together can bounce ground by ≈ 0.16 V [D, inputs U].
 | F.010403-3 | The RKNanoD pads have **no drive-strength or slew-rate register**; pad rise time is not stated (≈ 1 ns assumed). (home: [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md)) | [V absence] / [U] t_r | RKNanoD TRM V1.0 ch. 4 (GRF); RKNanoD DS V1.8 t3-3 |
 | F.010403-4 | SD host: a DesignWare-class MSHC with no sample/drive phase registers and no tuning; no UHS (no 1.8 V signalling, no CMD11). High Speed = 50 MHz card clock with divider 0. (home: [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../../chip/18-mshc/04-clocking-and-low-power.md)) | [V absence] / [S] (IP class) | RKNanoD TRM V1.0 ch. 10 (SDMMC), ch. 11 (EMMC) register maps |
 | F.010403-5 | Internal SD NAND read 19.8 MB/s by DMA, above the 12.5 MB/s ceiling of a 25 MHz 4-bit bus, so it runs at 50 MHz. | [M REC:M6b 2026-11-30, one unit] + [D] | REC:M6b |
-| F.010403-6 | SD High Speed (≤ 50 MHz): card output delay t_ODLY ≤ 14 ns, output hold t_OH ≥ 2.5 ns; card input set-up t_ISU ≥ 6 ns, hold t_IH ≥ 2 ns; bus capacitance per line ≤ 40 pF; pull-ups on CMD and DAT0-3 of 10-100 kΩ; card VDD 2.7-3.6 V. Default Speed ≤ 25 MHz. | [S SD301] (not held) | SD Physical Layer Simplified Specification 3.01 § 6.7 |
+| F.010403-6 | SD High Speed (≤ 50 MHz): card output delay t_ODLY ≤ 14 ns, output hold t_OH ≥ 2.5 ns; card input set-up t_ISU ≥ 6 ns, hold t_IH ≥ 2 ns; bus capacitance per line ≤ 40 pF; pull-ups on CMD and DAT0-3 of 10-100 kΩ; card VDD 2.7-3.6 V. Default Speed ≤ 25 MHz. | [S SD301] (not read first-hand) | SD Physical Layer Simplified Specification 3.01 § 6.7 |
 | F.010403-7 | SDMMC and eMMC CMD/DAT pads have built-in pull-ups 33-62 kΩ at 3.3 V (inside the SD spec's 10-100 kΩ window). | [V prelim] | RKNanoD DS V1.8 t2-2, t3-3 |
 | F.010403-8 | CMOS gate delay grows ≈ 0.3 %/°C. (home: [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md)) | [S] | N. Weste, D. Harris, *CMOS VLSI Design* 4th ed. § 7.5 |
 | F.010403-9 | CS43198 serial port (slave): SCLK ≤ 24.58 MHz, high and low ≥ 16 ns each; SDIN and LRCK set-up ≥ 10 ns, hold ≥ 5 ns; stated at TA = +25 °C, CL = 60 pF, VL = 1.8 V ("parameters can vary with VL"). Stock inverts the SCLK polarity in the DAC. (home: [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md)) | [V] / [V stock V1.7.8 code] | CS43198 DS1156F2 t3-18 p. 21; stock firmware (analysed) |
@@ -112,7 +112,13 @@ budget ([A1.04.05 UART electrical: oversampling tolerance, idle level, and frami
 | C.010403-3 | a DAC or RTC register | a corrupted I2C byte: I2C has no error detection (only ACK) [S UM10204] | read-back ([A3.01.03 CS43198: registers used, and the safety registers](../../board/01-cs43198-dac/03-registers-used-and-safety-registers.md)) | rewrite | [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](04-open-drain-and-i2c.md) constraints |
 | C.010403-4 | panel registers (orientation, gamma, sleep) or an image | a corrupted command byte on the i8080 bus (no detection, no read-back line wired [U]) | none | periodic re-assert (C10.05.03 Configuration scrubbing) | R.010403-3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+A free-running clock or bus is an emitter: a probe or nearby receiver sees activity patterns (when the card is read, not what); judged in
+C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM. Signal-integrity faults are accidents, not attacks; an attacker with a probe on the board already has full physical access
+(C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix). Nothing here is a security boundary. Persistence: none (a corrupted transfer is detected or lasts until rewritten).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -121,7 +127,7 @@ budget ([A1.04.05 UART electrical: oversampling tolerance, idle level, and frami
 | The panel's IOVCC (which rail, which voltage) | T.01.413-B (DC voltage on the IO-domain decoupling capacitors, panel rail included) | 1.8 V or 3.3 V ≤ 3.3 V | > 3.3 V: outside the JD9853 range | which timing column applies; the IOVCC limit |
 | Pad rise time and board capacitances | none direct (needs a scope) | — | — | scales § 3.1, § 3.5 and [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](10-dynamic-io-power.md) |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) — the pad facts: no drive-strength or slew control, the pull values; [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](../01-cmos-and-logic/06-timing-limits-of-synchronous-logic.md) — set-up and hold at corners;
   [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) — how delay moves with process, voltage and temperature.
@@ -130,7 +136,7 @@ budget ([A1.04.05 UART electrical: oversampling tolerance, idle level, and frami
 - **Sideways:** [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](04-open-drain-and-i2c.md) — pull-up rise times on the I2C bus; [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](06-usb-hs-fs-signalling.md) — the USB eye through the switch; [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](07-i8080-parallel-bus.md) — legal strobe
   fields per hclk; [A1.09.04 Error-detection codes: CRC algebra, Hamming distance, and why a CRC is no integrity check](../09-mathematics/04-error-detection-codes.md) — what CRC7 and CRC16 detect.
 
-## 10. Sources
+## 11. Sources
 
 - H. Johnson, M. Graham, *High-Speed Digital Design* (Prentice Hall, 1993); N. Weste, D. Harris, *CMOS VLSI Design* 4th ed.
 - SD Association, *SD Physical Layer Simplified Specification* 3.01 § 6.7 (not held: [S SD301]).

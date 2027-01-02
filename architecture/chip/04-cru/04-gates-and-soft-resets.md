@@ -5,7 +5,7 @@
 ## 1. Summary
 Every clock gate and soft-reset bit of the CRU, the block each one serves, and the order in which a kernel must use them. Answer: ten
 gate registers (ids 0x00-0x98, id = register × 16 + bit, 1 = clock off) and four soft-reset registers (ids 0x00-0x37, 1 = held in reset),
-all write-masked; PD_PMU's own resets (PMU-SRAM, GPIO2, GRF, PVTM) live in the PMU ([A2.05.05 PMU_SOFTRST_CON: the PD_PMU soft resets](../05-pmu/05-pd-pmu-soft-resets.md)). A gated block keeps its state but
+all write-masked; PD_PMU's own resets (PMU-SRAM, GPIO2, GRF, PVTM) live in the PMU ([A2.05.05 PMU_SOFTRST_CON: the one-store power-off and the other PD_PMU resets](../05-pmu/05-pd-pmu-soft-resets.md)). A gated block keeps its state but
 **cannot answer a bus access**: with the core-B side powered and its clock gated the access may stall (REC:M3 run 2; possible, open), a gated APB block loses the store silently and returns the old value (REC:T22), and PD_HIGH-off accesses return 0 (REC:T35) [U]; a reset block holds its flip-flops at reset values while SRAM cells keep their contents. Order at
 boot: needed clocks on → needed resets released → unused resets asserted → unused clocks off, then read back; per block: clock on, wait,
 release reset; close: quiesce, assert reset, gate. The TRM contradicts itself on several gate numbers (use the register table) and on two
@@ -19,16 +19,16 @@ reset bits (tests). Facts SETTLED for the table, [U] for the contradicted rows; 
 | F.020404-1 | A clock gate is an integrated clock-gating cell (latch + AND) that stops clock edges reaching a block; the block keeps its state (flip-flops hold, SRAM cells hold) but cannot respond, so a gated slave cannot answer; what the bus then does is [U]: a possible stall, open (PD_HIGH on, `hclk_cal_core` gated, REC:M3 run 2; T35 did not test it), one silent loss seen (a gated APB store lost, the read returning the old value, REC:T22 2027-01-01) | [S] [M] | REC:M3 run 2 · REC:T22 2027-01-01 |
 | F.020404-2 | A soft reset holds the block's flip-flops at their reset values while the bit is 1; SRAM cell contents are not part of the reset (SRAM macros have no reset input; TRM fig. 12-1 shows none) | [V] [D] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-3 | Gate id = register × 16 + bit, CLKGATEn at 0x80 + 4n; reset value 0 = all clocks on | [V] | TRM-RKNanoD-1.0 ch3.7 |
-| F.020404-4 | **G0**: 0 (0x00) clk_sys_core, 1 (0x01) hclk_sys_core, 2 (0x02) hclk_cal_core, 3 (0x03) hclk_logic, 4 (0x04) pclk_logic, 6 (0x06) hclk_pmu, 7 (0x07) clk_usbphy, 8 (0x08) clk_sfc, 10 (0x0A) clk_saradc, 11 (0x0B) clk_timer0, 12 (0x0C) clk_timer1, 13 (0x0D) pclk_pmu (PD_PMU APB), 14 (0x0E) clk_acodec | [V] | TRM-RKNanoD-1.0 ch3.7 |
+| F.020404-4 | **G0**: 0 (0x00) **clk_sys_core**, 1 (0x01) **hclk_sys_core**, 2 (0x02) hclk_cal_core, 3 (0x03) **hclk_logic**, 4 (0x04) **pclk_logic**, 6 (0x06) hclk_pmu, 7 (0x07) clk_usbphy, 8 (0x08) clk_sfc, 10 (0x0A) clk_saradc, 11 (0x0B) clk_timer0, 12 (0x0C) clk_timer1, 13 (0x0D) **pclk_pmu** (PD_PMU APB), 14 (0x0E) clk_acodec | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-5 | **G1** (0x10-0x1F): 0 clk_i2s1_src, 1 clk_i2s1_frac_src, 2 clk_i2s1_out, 3 clk_i2s1, 4 clk_i2s0_src, 5 clk_i2s(0)_frac_src, 6 clk_i2s(0), 7 dclk_ebc_src, 8 clk_sdmmc, 9 clk_emmc, 10 clk_spi0, 11 clk_spi1, 12 clk_uart0, 13 clk_uart1, 14 clk_uart2, 15 clk_test | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-6 | **G2**: 0-2 clk_uart3..5 (0x20-0x22) | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-7 | **G3**: 0-7 hdram0-7 = HIGHRAM1 32 KiB blocks (0x30-0x37), 8 hdram interface (0x38), 9 hclk_hifi (0x39) | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-8 | **G4**: 0-3 hiram0-3 = HIGHRAM0 blocks (0x40-0x43), 8 hiram interface (0x48), 9 hclk_high (0x49), 10 hclk_high_matrix (0x4A), 11 hclk_high_dma = DMAC2 (0x4B), 12 hclk_async_brg (0x4C) | [V] | TRM-RKNanoD-1.0 ch3.7 |
-| F.020404-9 | **G5**: 0 pclk_pmu (PMU APB bus) (0x50), 3 pclk_grf (0x53), 4 pclk_gpio2 (0x54), 5 clk24m (0x55), 6 pmu_ram interface (0x56), 7 pmu_ram0 (0x57), 8 pmu_ram1 (0x58), 10 clk_pvtm (0x5A) | [V] | TRM-RKNanoD-1.0 ch3.7 |
-| F.020404-10 | **G6**: 0-7 dram0-7 = SYSRAM1 blocks (0x60-0x67), 8 dram interface (0x68), 9 hclk_apb_brg (0x69), 10 hclk_usbc (0x6A), 11 hclk_sdmmc (0x6B), 12 hclk_emmc (0x6C), 13 hclk_ebc (0x6D), 14 hclk_synth (0x6E), 15 hclk_sfc (0x6F) | [V] | TRM-RKNanoD-1.0 ch3.7 |
-| F.020404-11 | **G7**: 0-7 iram0-7 = SYSRAM0 gates (0x70-0x77), 8 iram interface (0x78), 9 hclk_bootrom (0x79), 10 hclk_bus_matrix (0x7A), 11 hclk_ahb_brg (0x7B), 12 hclk_1tom_brg (0x7C), 13 hclk_dma = DMAC1 (0x7D), 14 hclk_imdct (0x7E), 15 hclk_lcdc (0x7F) | [V] | TRM-RKNanoD-1.0 ch3.7 |
-| F.020404-12 | **G8**: 0 hclk_pmu_apb_brg (0x80), 1 pclk_i2s0, 2 pclk_i2s1, 3-5 pclk_i2c0-2, 6-7 pclk_spi0/1, 8-13 pclk_uart0-5, 14 pclk_timer (0x8E), 15 pclk_wdt (0x8F) | [V] | TRM-RKNanoD-1.0 ch3.7 |
-| F.020404-13 | **G9**: 0 pclk_pwm0 (0x90), 1 pclk_pwm1, 2 pclk_mailbox (0x92), 3 pclk_saradc, 4 pclk_gpio0, 5 pclk_gpio1, 6 pclk_acodec (0x96), 7 pclk_async_brg (0x97), 8 pclk_lgc_matrix (0x98). | [V] | TRM-RKNanoD-1.0 ch3.7 |
+| F.020404-9 | **G5**: 0 **pclk_pmu** (PMU APB bus) (0x50), 3 **pclk_grf** (0x53), 4 **pclk_gpio2** (0x54), 5 **clk24m** (0x55), 6 pmu_ram interface (0x56), 7 pmu_ram0 (0x57), 8 pmu_ram1 (0x58), 10 clk_pvtm (0x5A) | [V] | TRM-RKNanoD-1.0 ch3.7 |
+| F.020404-10 | **G6**: 0-7 dram0-7 = SYSRAM1 blocks (0x60-0x67), 8 dram interface (0x68), 9 **hclk_apb_brg** (0x69), 10 hclk_usbc (0x6A), 11 hclk_sdmmc (0x6B), 12 hclk_emmc (0x6C), 13 hclk_ebc (0x6D), 14 hclk_synth (0x6E), 15 hclk_sfc (0x6F) | [V] | TRM-RKNanoD-1.0 ch3.7 |
+| F.020404-11 | **G7**: 0-7 iram0-7 = SYSRAM0 gates (0x70-0x77), 8 iram interface (0x78), 9 hclk_bootrom (0x79), 10 **hclk_bus_matrix** (0x7A), 11 **hclk_ahb_brg** (0x7B), 12 **hclk_1tom_brg** (0x7C), 13 hclk_dma = DMAC1 (0x7D), 14 hclk_imdct (0x7E), 15 hclk_lcdc (0x7F) | [V] | TRM-RKNanoD-1.0 ch3.7 |
+| F.020404-12 | **G8**: 0 **hclk_pmu_apb_brg** (0x80), 1 pclk_i2s0, 2 pclk_i2s1, 3-5 pclk_i2c0-2, 6-7 pclk_spi0/1, 8-13 pclk_uart0-5, 14 pclk_timer (0x8E), 15 **pclk_wdt** (0x8F) | [V] | TRM-RKNanoD-1.0 ch3.7 |
+| F.020404-13 | **G9**: 0 pclk_pwm0 (0x90), 1 pclk_pwm1, 2 pclk_mailbox (0x92), 3 pclk_saradc, 4 pclk_gpio0, 5 pclk_gpio1, 6 pclk_acodec (0x96), 7 pclk_async_brg (0x97), 8 **pclk_lgc_matrix** (0x98). Bold ids in F.020404-4..-13 are those whose closing severs core A from its code, its bus, the PMU bus or the watchdog ([A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md)) | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-14 | Reset id = register × 16 + bit, SOFTRSTn at 0xC0 + 4n; reset values 0, 0, 0, 0x4 (core B held) | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-15 | **R0** (0x00-0x0F): 0 usbotg, 1 usbphy, 2 usbglb, 3 i2s0, 4 i2s1, 5 spi0, 6 spi1, 7 uart0, 8 uart1, 9 uart2, 10 bootrom, 11 **sysram1**, 12 **sysram0**, 13 lcdc, 14 imdct, 15 synth | [V] | TRM-RKNanoD-1.0 ch3.7 |
 | F.020404-16 | **R1** (0x10-0x1F): 0 sysdma (DMAC1), 1 sdmmc, 2 sdio, 3 **sysmatrix**, 4 timer0, 5 timer1, 6 saradc, 7 pwm0, 8 pwm1, 9 sfc, 10-12 i2c0-2, 13 ebc, 14 mailbox, 15 **wdt** | [V] | TRM-RKNanoD-1.0 ch3.7 |
@@ -70,7 +70,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020404-3 | A block needs its clock running for ≥ 10 cycles of its slowest clock around a reset change (gate on → wait → release; quiesce → assert reset → gate off); a reset asserted or a clock cut mid-transfer freezes the block or leaves it half-configured | § 3.1, § 3.2 | ≈ 10 slow-clock cycles per open or close (≤ 0.4 µs at 24 MHz; longer for 32 kHz-class clocks) · code ≈ 8 B per sequence [D] | reset not taken; block frozen mid-transfer | SETTLED (forced by F.020404-1..-3, § 3.1-3.3) | B5.00.03 (every door operation that opens or closes a block) |
 | R.020404-4 | A DMA channel waiting on a block's request line waits forever once the block is held in reset: the channel must be stopped before the block's reset is asserted | F.020404-2 | one channel-disable write + its drain wait before the reset (≤ one burst) [D] | the DMAC waits forever for a request that never comes | SETTLED (forced by F.020404-1..-3, § 3.1-3.3) | B5.01.05/06/07/13 (host, USB, VOP, I2S operations); C1.01.06 DMAC1 service |
 | R.020404-5 | A gated RAM block cannot answer: an access to it may stall (REC:M3 run 2; open) or returns nothing useful (REC:T35: zeros, stores lost) [U]; either way a fetch of code or vectors from it fails; the banks holding the vector table and the stacks must never be gated while an exception can occur | F.020404-1 | 0 as a fact; the gating that respects it is C4.02.12's (a DMA-ownership check per gate change) [D] | DMA stalls on the bank; the next exception's vector fetch fails (stall or garbage) | SETTLED (forced by F.020404-1..-3, § 3.1-3.3) | C4.02.12 RAM bank gating; B5.01.11 door op 11 RAM gate; C2.01.07 |
-| R.020404-6 | The CRU has no privilege check, so core A performs core B's gate and reset changes on request; stock's core B writes the CRU itself | stock's core B writes CRU (its gate routine) [V stock-V1.7.8]; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md) | core A serves core B's HIFI/DMA2 toggles by request: ≈ one mailbox round trip (≈ 43 µs measured cross-core) per toggle [D] | two writers on the CRU | SETTLED (forced by F.020401-33) | B5.01.04 door op 4 core-B start/stop/hold; C1.01.07 DMAC2 and HIFIACC |
+| R.020404-6 | No privilege check guards the CRU: core B (which runs the hostile-file decoders) can write every gate and reset if its code stores there (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**), so core A performs core B's gate and reset changes on request; stock's core B writes the CRU itself | stock's core B writes CRU (its gate routine) [V stock-V1.7.8]; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md) | core A serves core B's HIFI/DMA2 toggles by request: ≈ one mailbox round trip (≈ 43 µs measured cross-core) per toggle [D] | core B (hostile-file decoders) reaches every gate; two writers on the CRU | SETTLED (forced by F.020401-33) | B5.01.04 door op 4 core-B start/stop/hold; C1.01.07 DMAC2 and HIFIACC |
 
 E-GATE (builder-generated boot gate mask, drivers gate in close) is an energy rule with its home in C4.02.07 Gate masks; this document gives the
 ids and the order it uses.
@@ -94,7 +94,7 @@ ids and the order it uses.
 |---|---|---|---|---|---|---|
 | O.020404-1 | Gate every unused block at boot from the builder's driver list (stock does, with its own masks) | 0.2-2 mW for the unused set [D/U]; a stray access is lost or may stall instead of acting | an owner table in the clock manager | medium (T.01.107-B measures it) | [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md) owner table | adopted by B3.02.05 (held in reset from start) and C4.02.07 gate masks |
 | O.020404-2 | Gate RAM blocks the build map leaves unused | SRAM clock power per 32 KiB block (0.01-0.5 mW each, wide [U]) | needs the SYSRAM0 gate map settled ([A2.03.03 Sub-block (32 KiB) clock gating](../03-sram-and-boot-rom/03-sub-block-gating.md)) | low until measured | R.020404-5 | pending in C4.02.12 RAM bank gating (needs the SYSRAM0 gate map, A2.03.03) |
-| O.020404-3 | Gate hclk_bootrom and hold the bootrom reset after boot (stock holds the reset; its clock stays on) | small power; the ROM is no longer readable at run time | null reads may stall (E.020404-5); the DWT null-store watch still works | medium | E.020404-5 covered | pending in C4.02.07 gate masks (null reads then may stall: E.020404-5; DWT null-store guard C2) |
+| O.020404-3 | Gate hclk_bootrom and hold the bootrom reset after boot (stock holds the reset; its clock stays on) | small power; the ROM is no longer readable at run time, which removes it as a readable gadget for an attacker | null reads may stall (E.020404-5); the DWT null-store watch still works | medium | E.020404-5 covered | pending in C4.02.07 gate masks (null reads then may stall: E.020404-5; DWT null-store guard C2) |
 
 
 
@@ -104,7 +104,15 @@ ids and the order it uses.
 | C.020404-1 | buffers half-written; a DMA channel left enabled waiting for a handshake | block reset while its DMA runs | channel never completes (timeout) | abort the channel | R.020404-3, -4 |
 | C.020404-2 | the bus (stall) | a RAM bank or slave gated while still in use | watchdog reset [M] | reset | R.020404-5 |
 
-## 8. Open questions
+## 8. Protection and security
+Any store to CLKGATEn/SOFTRSTn by K3 code or a DMA descriptor can gate a RAM block, a bridge or the watchdog (bus death or silent
+protection loss, [A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md)) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defence: owner table and never-ids in the clock manager ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md)), CRU window excluded from DMA
+targets ([A2.04.01 CRU registers and write-mask semantics](01-registers.md) R.020401-4), read-back audit (detection). Gating and resetting the boot ROM after boot makes the ROM unreadable
+and so removes a readable gadget (O.020404-3).
+
+> ⚠ **Can make the player unusable until reset:** a gated watchdog clock or bus clock leaves a hung player that no watchdog reset ends. Holding Power for about 8 s cuts the power and restarts the player.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | What does SOFTRST3 bit 5 reset? | T.02.152-W | after writing a mark to PMU_SYS_REG0 and a known PMU_PWRDN_CON, a 10 µs pulse of bit 5 resets the ACODEC registers and leaves the PMU untouched | PMU registers back to reset values (it is the PMU reset: add to the never set) | the never-touch set; E.020404-6 |
@@ -113,12 +121,12 @@ ids and the order it uses.
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.01.04 Clock gating: what stopping a clock does physically, what it keeps, what it cannot save](../../physics/01-cmos-and-logic/04-clock-gating.md) (clock gating), [A2.04.01 CRU registers and write-mask semantics](01-registers.md) (registers), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) (hang on a gated target).
 - Down: [A2.00.09 Reach table: which master and core can reach each block](../00-overview/09-reach-table.md) (ownership table), [A2.00.11 Init and teardown orders the hardware forces](../00-overview/11-init-and-teardown-orders.md) (init and teardown orders), C1.01.21 Unused blocks: the keep-off policy and the reasons (unused-blocks policy), C4.02.07 Gate masks (gate masks),
   C2.01.07 Aligning rarely live regions to 32 KiB sub-blocks (sub-block alignment), [A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md), [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md).
-- Sideways: [A2.03.03 Sub-block (32 KiB) clock gating](../03-sram-and-boot-rom/03-sub-block-gating.md) (sub-block gating), [A2.05.05 PMU_SOFTRST_CON: the PD_PMU soft resets](../05-pmu/05-pd-pmu-soft-resets.md) (PMU resets), [A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../18-mshc/06-emmc-host.md), [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) (MSHC hosts), [A2.10.01 Watchdog: registers and modes](../10-watchdog/01-registers-and-modes.md) (watchdog).
+- Sideways: [A2.03.03 Sub-block (32 KiB) clock gating](../03-sram-and-boot-rom/03-sub-block-gating.md) (sub-block gating), [A2.05.05 PMU_SOFTRST_CON: the one-store power-off and the other PD_PMU resets](../05-pmu/05-pd-pmu-soft-resets.md) (PMU resets), [A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../18-mshc/06-emmc-host.md), [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) (MSHC hosts), [A2.10.01 Watchdog: registers and modes](../10-watchdog/01-registers-and-modes.md) (watchdog).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:M3, TRM-RKNanoD-1.0, REC:M6a, stock-V1.7.8, REC:T22 2027-01-01, REC:T35 2027-01-01, REC:T40 2027-01-01.

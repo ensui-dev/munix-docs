@@ -12,7 +12,7 @@ verified by an op 0x14 read-back (RG-2); an interrupted slot is never taken for 
 time-limited, ≤ 16 sectors (RG-5); files checked before writing, including the SHA-256 of four official releases (RG-6); backups verifiable
 (RG-7). **Seven gaps:** 28 MiB slots (RX-1), the stale header left in place (RX-2), restores to FW1 only (RX-3, RX-4), the old header copy not
 invalidated (RX-5), no read-only health check (RX-6), a test simulator without the FW2 search (RX-7). And one rule for every host tool: bytes from
-a player are parsed with bounded parsers (RG-8). The tool passed its player test on 2026-12-29; any change  and a player retest (open decision on the changes).
+a player are hostile input (RG-8). The tool passed its player test on 2026-12-29; any change needs approval and a player retest (an open decision on the changes).
 Status: guarantees WORKING (code read plus one device run); changes an open decision.
 
 ## 2. Facts
@@ -22,20 +22,20 @@ Status: guarantees WORKING (code read plus one device run); changes an open deci
 | F.120601-2 | After a restore the first restart comes back in the loader, the second starts the firmware (0x18EF) | [M AP30-RECOVERY-RECORDS] | AP30-RECOVERY-RECORDS |
 | F.120601-3 | Stock with the cable in waits at its "USB Mode" picker (descriptor timeouts), then goes to USB storage by itself (≈ 64 s) | [M AP30-RECOVERY-RECORDS] | AP30-RECOVERY-RECORDS |
 | F.120601-4 | The tool asks the owner for D-pad Right + Power with the cable in; it does not use the vendor reboot command | [V AP30-RECOVERY-TOOL] | AP30-RECOVERY-TOOL |
-| F.120601-7 | A software loader entry (a restart with the loader marker) reaches loader USB mode without buttons, 3/3, when the image restores the USB PHY's GRF controls to their power-on values first (ID pull-up on); with the TRM's values it does not, until a power cut. It also needs the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14). The button path needs no cooperation from the image, so it stays the tool's entry (R.120601-4); a software entry is only a convenience when the running image is known to restore those values and stop its watchdog ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [M REC:T40; M REC:M13a (watchdog); D] | REC:T40 · REC:M13a |
+| F.120601-7 | A software loader entry (a restart with the loader marker) reaches loader USB mode without buttons, 3/3, when the image restores the USB PHY's GRF controls to their power-on values first (ID pull-up on); with the TRM's values it does not, until a power cut. It also needs the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14). The button path needs no cooperation from the image, so it stays the tool's entry (R.120601-4); a software entry is only a convenience when the running image is known to restore those values and stop its watchdog. Since those fixes in MUNIX (M-205, M-209) its software entry has worked every time in the device runs (REC:T39, REC:T43, REC:T44, REC:T45) **MUNIX, fixed in main (f475d31; M-205, M-209)**; the official firmware's own vendor command does not (its reboot leaves the USB PHY suspended, a stock defect, V AP30-STOCK-FW + M device V1.8.3, 3 of 3) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [M REC:T40; M REC:M13a (watchdog); M REC:T39, REC:T43, REC:T44, REC:T45 (since the fixes); V AP30-STOCK-FW + M device V1.8.3, 3 of 3 (stock PHY defect); D] | REC:T40 · REC:M13a · REC:T39 · REC:T43 · REC:T44 · REC:T45 |
 | F.120601-5 | Rule since publishing: any change is tested on the player again before it is pushed | [D project rule] | — |
-| F.120601-6 | Loader facts relied on: op 0x14 reports failures and is not answered from the stale buffer (**unconfirmed:** from code reading only, untested); writes always report good; ≥ 62 sectors overwrite the loader's stack ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command.; a broken data phase makes the loader take the next CBW as payload; offsets wrap in 32 bits ⚠ **Can make the player unusable for good:** never write the loader area (the first 0x2000 sectors). | [V AP30-LOADER-STUDY § USB service mode] | AP30-LOADER-STUDY |
+| F.120601-6 | Loader facts relied on: op 0x14 reports failures and is not answered from the stale buffer (**unconfirmed:** from code reading only, untested) (**original Hidizs firmware**); writes always report good; ≥ 62 sectors overwrite the loader's stack (**original Hidizs firmware**) (⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer, about 62 sectors or more, overwrites its live stack and wedges it; holding Power for about 8 s restarts the player; send at most 16 sectors per command); a broken data phase makes the loader take the next CBW as payload (**original Hidizs firmware**); offsets wrap in 32 bits (**original Hidizs firmware**) ⚠ **Can make the player unusable for good:** never write the loader area (the first 0x2000 sectors). | [V AP30-LOADER-STUDY § USB service mode] | AP30-LOADER-STUDY |
 
 ## 3. Derivation
 **RG-1: writes only inside the two slots; no request wraps into the boot area.** The write check accepts a write only if s ≤ lba and lba + count
-≤ s + 0xE000 for s ∈ {0, 0xF000}; reads require 0 ≤ lba and lba + count ≤ 974,848. The loader adds 0x2000 in 32 bits; the largest address the tool
+≤ s + 0xE000 for s ∈ {0, 0xF000}; reads require 0 ≤ lba and lba + count ≤ 974,848. The loader adds 0x2000 in 32 bits (**original Hidizs firmware**); the largest address the tool
 can send is 974,847 + 0x2000 < 2^32, so no request wraps to physical 0-0x1FFF. The only write opcode is 0x15 (reads 0x14); 0x05, 0x06, 0x0B, 0x22,
 0xFE are never sent. ∎ Breaks if a later version adds an opcode or computes an LBA from file contents without the same checks.
 
 > ⚠ **Can make the player unusable:** a bad image in the firmware slots leaves a player that does not start. It recovers: with the cable in, hold D-pad Right and Power for about 8 s to reach loader USB mode, then write a good image (the loader also tries FW2 when FW1's header check fails).
 
 **RG-2: every write is verified by reading it back through op 0x14, and only that counts.** A write returns success only if the status did not say
-"failed" **and** a read of the same range equals the data; op 0x14 is the loader's one read that reports failures and is not answered from the stale buffer (**unconfirmed:** from code reading only, untested). A lost status is resolved by the read-back alone; a broken data phase triggers a
+"failed" **and** a read of the same range equals the data; op 0x14 is the loader's one read that reports failures and is not answered from the stale buffer (**unconfirmed:** from code reading only, untested) (**original Hidizs firmware**). A lost status is resolved by the read-back alone; a broken data phase triggers a
 USB reset first. ∎ It does not prove durability
 against a cut a few ms later (C6.05.01); the following boot is the real test.
 
@@ -47,7 +47,7 @@ the old header copy still matches (RX-5).
 **RG-4: every command can be repeated after any interruption.** Writes are idempotent (same bytes, same sectors); a restore restarts from the
 flipped magic; a backup resumes from what is on disk. ∎
 
-**RG-5: every transfer has a time limit** (3 s); ≤ 16 sectors per command, the proven-safe size (62+ overwrite the loader's stack, 128-sector reads wedged it).
+**RG-5: every transfer has a time limit** (3 s); ≤ 16 sectors per command, the proven-safe size (62+ overwrite the loader's stack, 128-sector reads wedged it) (**original Hidizs firmware**).
 
 **RG-6: files are checked before anything is written:** a firmware header, a plausible size, a length that fits the total (+4), the RKCRC32 when
 the trailer is present, header == copy, and the SHA-256 of the slot bytes against four official releases; anything else needs `--unofficial`.
@@ -56,8 +56,8 @@ RKCRC32 detects every 1-3-bit error and random damage with 2⁻³² in files of 
 **RG-7: backups are verifiable:** `backup --check` reads the player a second time and compares; SHA-256 sums are kept. The boot area is not
 part of a backup; the IDB dumps made separately are (three identical copies).
 
-**RG-8: bytes from a player are input to validate on the computer.** A faulty or non-genuine player can answer Rockusb commands, serve
-MSC content, and hand over any records, manifests and descriptors; the computer is worth more than the player and has a
+**RG-8: bytes from a player are hostile input to the computer.** A compromised or counterfeit player (K3, K8) can answer Rockusb commands, serve
+MSC content, and hand over records, manifests and descriptors chosen by an attacker; the computer is worth more than the player and has a
 network. So every host tool parses every byte from a player with bounded, fuzzed parsers, never loads plugins, scripts or fonts from a device,
 and never acts on device-supplied paths or web addresses. The detection features (record views, descriptor comparison) are themselves such
 parsers [D].
@@ -66,7 +66,7 @@ parsers [D].
 | # | Gap | Consequence | Change | Cost |
 |---|---|---|---|---|
 | RX-1 | 28 MiB slots | an image with header.size ∈ [0x1CFC000, 0x1DFBFFF] (total 30 MiB, copy at 28.98 MiB) is refused as "impossible size" | slots of 0xF000: FW1 = [0, 0xF000), FW2 = [0xF000, 0x1E000); still nothing at or beyond 0x1E000 | 2 constants; RG-1's proof unchanged; a player retest |
-| RX-2 | the stale header at loader LBA 0xE000 stays | stock's forward FW2 fallback broken on affected players; MUNIX images with a search start in 13-28 cannot run a trial (B2.00.02) | `clear-stale`: if 0xE000 holds a magic and its header copy does not validate, write one sector of 0xFF there and read it back (inside FW1's 30 MiB once RX-1 is done) | ≈ 20 lines; a project decision (the stale-header decision) |
+| RX-2 | the stale header at loader LBA 0xE000 stays | stock's forward FW2 fallback broken on affected players; MUNIX images with a search start in 13-28 cannot run a trial (B2.00.02) | `clear-stale`: if 0xE000 holds a magic and its header copy does not validate, write one sector of 0xFF there and read it back (inside FW1's 30 MiB once RX-1 is done) | ≈ 20 lines; the stale-header decision |
 | RX-3 | a restore writes FW1 only by default | an official image in FW1 over MUNIX in FW2 = a transitional pair; over another stock version a mixed pair (B7.00.02) | official files: FW1, then FW2; the slot option stays for developers | one loop; 81 s → ≈ 160 s |
 | RX-4 | a MUNIX image restored into FW1 over stock in FW2 | (MUNIX, stock) is never allowed | MUNIX files: both slots too | same |
 | RX-5 | the old header copy is not invalidated | RG-3 can fail under reordered persistence | flip the magic in the old copy too (one more sector), before the body | one write |
@@ -89,11 +89,11 @@ SHA-256 whatever its name.
 | R-id | Rule | Trace | Cost to follow (RAM B · code B · cycles · battery) | Cost of breaking | Design |
 | --- | --- | --- | --- | --- | --- |
 | R.120601-1 | Keep RG-1..RG-7 true in every version; a new opcode or an LBA computed from file contents needs the same bound checks | RG-1..RG-7 | host only | the tool can damage the boot area | WORKING |
-| R.120601-2 | Apply RX-1..RX-7 only with a project decision and a player retest before pushing | F.120601-5; the recovery-tool decision | host only | a broken public tool | an open decision |
+| R.120601-2 | Apply RX-1..RX-7 only after approval and a player retest before pushing | F.120601-5; the recovery-tool decision | host only | a broken public tool | an open decision |
 | R.120601-3 | Official and MUNIX files are written to both slots (stock: FW1 first) | RX-3, RX-4; B7.00.02 | ≈ 80 s more per restore | a useless or mixed fallback | an open decision |
 | R.120601-4 | The tool never sends the vendor reboot command and never needs it (the button path is the entry) | F.120601-4 | 0 | — | WORKING |
 | R.120601-5 | Backups: three copies of the IDB dumps on two media with SHA-256; owner backups kept off the machine | host-side integrity | host only | the only boot-area copy lost | WORKING |
-| R.B70007-1 | Host tools parse every byte from a player with bounded, fuzzed parsers; never load plugins, scripts or fonts from a device; never act on device-supplied paths or web addresses | RG-8 | host only · fuzz targets for every record, manifest and descriptor parser | malformed device data crash or misdirect the host tool | WORKING |
+| R.B70007-1 | Host tools parse every byte from a player with bounded, fuzzed parsers; never load plugins, scripts or fonts from a device; never act on device-supplied paths or web addresses | RG-8 | host only · fuzz targets for every record, manifest and descriptor parser | a hostile player compromises the owner's computer | WORKING |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
@@ -112,7 +112,12 @@ None beyond the changes: a restore grows from 81 s to ≈ 160 s with both slots 
 | C.120601-1 | a slot during a restore | a cut, a pulled cable | RG-3 (no magic until the end) | repeat (RG-4) | header last |
 | C.120601-2 | a slot under reordered persistence | the flipped magic reverted, the old copy intact | the start stage's checks (MUNIX) / none (stock) | repeat | RX-5 |
 
-## 8. Open questions
+## 8. Protection and security
+The tool is the only protection in loader mode (B2.00.04 Claim 1). It checks files (RG-6) against mislabelled or damaged files; it cannot
+protect against a compromised computer (it runs there). Official images are unsigned; the SHA-256 list proves identity with known releases only.
+RG-8 protects the computer from the player.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | The changed tool passes the player retest | T.12.014-W (after the tool change) | restore both slots, boot, nothing at ≥ 0x1E000 changed | any failure | pushing the tool change |
@@ -120,7 +125,7 @@ None beyond the changes: a restore grows from 81 s to ≈ 160 s with both slots 
 | `check-player` on a player (RX-6) | T.12.018-D (read-only; not run yet) | five identical copies, a stale magic only at 0xE000 | differences | the stale-header decision, health |
 | Fuzzing the tool's parsers of player bytes | T.B7.007-H | no crash, no action on content, bounded time | a crash or an acted-on path | R.B70007-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.04 Loader USB mode and MaskROM USB: what they expose](../02-loader/04-loader-usb-and-maskrom.md) — the loader facts the guarantees rest on.
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](../02-loader/02-fw2-search-and-stale-header.md) — why RX-2 matters.
 - [B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](../02-loader/05-recovery-path.md) — the button entry the tool uses.
@@ -130,7 +135,7 @@ None beyond the changes: a restore grows from 81 s to ≈ 160 s with both slots 
 - [B7.00.08 The install tool](08-install-tool.md) — the checks beyond this tool.
 - C13.09.07 The companion application's role: build, verify, install, restore, device view — the companion application that also reads player bytes.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-RECOVERY-TOOL (the public ap30-recovery tool at its published version); AP30-RECOVERY-RECORDS (§ public recovery tool, the player
-test of 2026-12-29); AP30-LOADER-STUDY (USB service mode); C6.04.03 (RKCRC32); AP30-RECOVERY-RECORDS (REC:T40, REC:M13a).
+test of 2026-12-29); AP30-LOADER-STUDY (USB service mode); C6.04.03 (RKCRC32); AP30-RECOVERY-RECORDS (REC:T40, REC:M13a, REC:T39, REC:T43, REC:T44, REC:T45).

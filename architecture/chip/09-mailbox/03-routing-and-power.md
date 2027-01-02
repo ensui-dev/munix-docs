@@ -77,7 +77,11 @@ None known: the mailbox's power follows PD_HIGH's policy ([A2.00.04 Power domain
 | C.020903-1 | system liveness | unguarded mailbox access with core-B clocks off | WDT reset + step mark | reboot | R.020903-1 |
 | C.020903-2 | protocol state | stale flags/enables from a previous core-B run | unexpected doorbells | mailbox reset | R.020903-3 |
 
-## 8. Open questions
+## 8. Protection and security
+Core B (or any native code) can gate pclk_mailbox or reset the block through the CRU (no privilege check) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**: a denial of service against
+the inter-core protocol, detected by the heartbeat/liveness timeout (C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help) and the CRU audit ([A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md) R.020010-4).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | MB5 (may need the 8 s hold): rebuild the early M3 case with a step number and a boot counter in PMU-SRAM: PD_HIGH on, `hclk_cal_core` gated, one mailbox read; watchdog running and seen counting | T.02.284-W | watchdog reset, counter +1, step reported | no reset in 10 s: really a hang past the watchdog → treat mailbox access without the guard as fatal | severity of an unguarded access |
@@ -85,11 +89,11 @@ None known: the mailbox's power follows PD_HIGH's policy ([A2.00.04 Power domain
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains), [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (lines), [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md) (PD_HIGH switching), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) (hang on a gated target).
 - Down: C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag (core-B power use), C3.06.12 Starting a core: the kernel's half (control block, READY protocol, the start code on core B) (start sequence), C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help (liveness and kill).
 - Sideways: [A2.09.01 Mailbox: registers and semantics](01-registers-and-semantics.md), [A2.10.01 Watchdog: registers and modes](../10-watchdog/01-registers-and-modes.md) (watchdog).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:M3b, TRM-RKNanoD-1.0, REC:M3, stock-V1.7.8, EXT-echo-mini-newfw-ETUDE, REC:T35 2027-01-01.

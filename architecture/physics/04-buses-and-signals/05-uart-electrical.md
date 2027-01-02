@@ -81,7 +81,7 @@ Hex dumps use 0-9A-F, so substrings such as `CA..`, `CC00`, `CF..` occur in them
 | --- | --- | --- | --- | --- | --- |
 | R.010405-1 | A UART TX (or any push-pull output) into a chip that may be unpowered is driven **low** (GPIO output low, pull off) while that chip is off; at boot, right after POWERHOLD, GPIO2_16/17 go to GPIO low (or GPIO2_17 input without pull-up). The order and the module's power: C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off. | § 3.3 | RAM 0 · code ≈ 20 B [D] · cycles ≈ 4 APB stores at boot and per power-down · battery: saves the injection current and ≈ 160 µA of pull fight (O.010405-1) | module half-powered: fails to start, latch-up risk, drain | SETTLED (forced by F.010405-12 + the clamp-diode law of [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](09-back-powering.md)); size PENDING T.03.158-W |
 | R.010405-2 | Power-up order: pins low ≥ 100 ms → UART set up with RX as input → power high → then TX as UART TX. Power-down: TX low first, then power low. The sequence: C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off. | § 3.3; F.010405-8 | RAM 0 · code ≈ 40 B [D] · cycles: a 100 ms wait per module start (sleeping, CPU free) · battery 0 | TX high a few µs before power (harmless in duration; the order should still be TX after power) | WORKING |
-| R.010405-3 | A frame has no checksum and the parser acts on `C` + letter + two digits: nothing but protocol frames may go out on UART1 while the module is powered (a hex dump contains commands). Where fault records go instead and whether a console exists: C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check. | § 3.6 | RAM 0 · code 0 · cycles 0 · battery 0 | a crash dump issues module commands | SETTLED (forced by F.010405-9, F.010405-10) |
+| R.010405-3 | A frame has no checksum and the parser acts on `C` + letter + two digits: nothing but protocol frames may go out on UART1 while the module is powered (a hex dump contains commands). Where fault records go instead and whether a console exists: C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check, C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module. | § 3.6 | RAM 0 · code 0 · cycles 0 · battery 0 | a crash dump issues module commands | SETTLED (forced by F.010405-9, F.010405-10) |
 | R.010405-4 | UART rates from the 24 MHz source are limited to ≤ 115,200 standard rates; a faster link needs a PLL-derived UART clock with its error computed against the 4.6 % budget. The block: [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md). | § 3.1-3.2 | RAM 0 · code 0 · cycles 0 · battery 0 (a PLL-derived clock would keep the PLL running: battery [U]) | framing errors | SETTLED (forced by F.010405-2, F.010405-3) |
 | R.010405-5 | Frame end = silence ≥ g **and** RX FIFO empty; the parser accepts several frames per burst. The parser: C9.05.01 UART1 to the Bluetooth module: tolerance, deadlines, flood bound and frames by idle. | § 3.5 | RAM 0 · code ≈ 20 B · cycles 1 APB read (FIFO level) per decision · battery 0 | bytes lost in the FIFO; merged frames misparsed | SETTLED (forced by F.010405-6, F.010405-9) |
 | R.010405-6 | The sum of higher-priority work and masked sections on core A must stay < 2.08 ms (the RX overrun deadline at trigger 8). The budget: C3.01.01 The priority table (one table for both cores), C9.05.01 UART1 to the Bluetooth module: tolerance, deadlines, flood bound and frames by idle. | § 3.4 | RAM 0 · code 0 · cycles 0 (a bound on others) · battery 0 | overrun, lost bytes | SETTLED (forced by F.010405-3) |
@@ -111,22 +111,29 @@ Hex dumps use 0-9A-F, so substrings such as `CA..`, `CC00`, `CF..` occur in them
 | C.010405-2 | module settings / pairing | hex text interpreted as commands | none | re-configure the module | R.010405-3 |
 | C.010405-3 | a frame | no checksum: a flipped bit (ESD, noise) passes | parser plausibility only | ask again | treat the link as lossy (C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check) |
 
-## 8. Open questions
+## 8. Protection and security
+
+The module is a separate computer with a radio; every byte from it is untrusted ([A3.04.08 Bluetooth module as a closed radio computer: no update path, BrakTooth-class risk](../../board/04-ac6956c-bluetooth/08-closed-radio-computer.md)). Flood: bounded (§ 3.4). Malformed frames:
+parser hardening (C11.03.09 Bytes from the Bluetooth module (UART1)). Physical: the UART1 pads carry the loader banner and, in development builds, a console: an information leak
+to anyone with a probe (C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module). Cost at run time: none. Persistence: the module keeps pairings and settings in its own flash, so a
+command injected by text (C.010405-2) persists across power cycles.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Is the module half-powered by an idle-high TX? | T.03.158-W: module off, measure module VDD (or the current into GPIO2_16) with the pin idle high vs driven low | hundreds of mV to > 1 V on module VDD with idle high; ≈ 0 V when low; ≥ 0.1 mA current difference | ≈ 0 V both ways | the size behind R.010405-1 |
 | Which clock sources can feed UART1 (for > 115,200)? | — (TRM read; no device test needed until a faster link is wanted) | a PLL-derived source exists | only 24 MHz | R.010405-4 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](09-back-powering.md) — the back-powering law: a pin driven above an unpowered chip's rail feeds it through the ESD diode; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) —
   pad output and pull facts; [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../03-clocks-and-oscillators/01-crystal-oscillators.md) — crystal tolerance behind the 24 MHz divisor.
 - **Down:** C9.05.01 UART1 to the Bluetooth module: tolerance, deadlines, flood bound and frames by idle — the UART timing and parser on the link; C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off — the module's power order and pin states; [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md) —
-  UART1 on this chip; [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](../../board/04-ac6956c-bluetooth/01-identity.md) — the Bluetooth chip's identity and crystal — what consoles leak to a probe.
+  UART1 on this chip; [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](../../board/04-ac6956c-bluetooth/01-identity.md) — the Bluetooth chip's identity and crystal; C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module — what consoles leak to a probe.
 - **Sideways:** [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](06-usb-hs-fs-signalling.md) — UART0 over the USB pins, the other serial path.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch. 23 (§ 23.1, § 23.3); AC6956C DS V1.1 t2-1; 16550-type receiver sampling (textbook, [S]).
 - Device records REC:T20, REC:T27 (munix@8e4d7b4 public test notes); REC:T36 (munix test record T36, munix docs/t36.md: no lost byte in its runs).

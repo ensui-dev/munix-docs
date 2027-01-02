@@ -89,7 +89,12 @@ input lock-out protects the charger from a bad adapter, not the other VBUS-fed c
 None known: the charger holds no data; its only failure visible to software is a wrong reading of STAT
 ([A3.12.02 Charger: the STAT pin (GPIO2_3)](02-stat-pin.md)).
 
-## 8. Open questions
+## 8. Protection and security
+Charge safety is enforced outside software ([A3.12.03 Charger: charge safety lives outside software](03-safety-outside-software.md)).
+A hostile USB host or adapter can only supply power; the charger's input loop and over-voltage lock-out (candidate 6.5-7 V) are the
+defence; software would react too slowly anyway. No persistence. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Charge current from ~3.6 V (identity check; also the current behind the charge lift, A3.13.01) | T.03.249-B | USB meter, screen off: 0.6-0.95 A total at the start, rising slightly through CC, falling only in the last half hour | > 1.1 A: a switching charger, not SC70562 | F.031201-2, § 3.1 |
@@ -97,7 +102,7 @@ None known: the charger holds no data; its only failure visible to software is a
 | U11 marking and pins | T.03.251-C | macro photo of the top mark; continuity of pins to BAT+, VBUS, GPIO2_3 (STAT), the NTC pad, an ISET resistor (its value gives I_CC) | pins not matching the SC70562 pinout | F.031201-2, F.031201-3 |
 | Board θ_JA of U11 | T.03.249-B | current at 3.7 V in a 25 °C room ≈ 0.6 A (118 °C/W) | ≈ 0.8 A at once (θ_JA well below 118 °C/W, or a lower ISET setting caps it) | § 3.1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.03 Charging: CC/CV, the linear charger's thermal limit, what the SoC sees and cannot control](../../physics/08-energy-storage-and-heat/03-charging.md) — the physics of CC/CV and of the thermal limit.
 - [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../../physics/08-energy-storage-and-heat/05-heat.md) — why the case temperature sets the charge current.
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — where the charger sits between VBUS, the cell and VSYS; the load-sharing parts.
@@ -112,7 +117,7 @@ None known: the charger holds no data; its only failure visible to software is a
 - [A3.12.03 Charger: charge safety lives outside software](03-safety-outside-software.md) — why no safety function moves into software.
 - [A3.13.01 Battery: the cell and its charge curve](../13-battery-and-protection/01-cell-and-percent-curve.md) — the cell, the charge lift and the CV tail.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

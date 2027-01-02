@@ -8,8 +8,8 @@
 Question: who starts the watchdog and the time base before the kernel, with which period, and what does the kernel take over?
 Answer: neither the ROM nor the stock loader touches the watchdog or the timers, so **nothing guards ROM + loader time** (≈ 0.3-0.4 s;
 only the 8 s Power hold ends a hang there), except that a watchdog the previous image left armed keeps counting across a reset request
-(measured, F.B30208-8) and can bite in the loader. Today the kernel **restarts TIMER1** at its
-entry (which breaks any time stamp the first stage took). **Proposed:** the start-up starts TIMER1 **once**, as
+(measured, F.B30208-8) and can bite in the loader. Today the first stage starts TIMER1 but arms no watchdog, the kernel **restarts TIMER1** at its
+entry (which breaks any time stamp the first stage took) and arms the watchdog last (**MUNIX, not fixed**). **Proposed:** the start-up starts TIMER1 **once**, as
 the time origin of the whole boot (every start-up timeout and the panel's t₀ use it), and arms the watchdog in its first steps with a
 **start-up period** (reset ≈ 5.5-8 s at whatever pclk is in force, longer than the start-up's ≈ 5 s worst case; the pre-warning line left disabled because the start-up has no use for
 it), recording TORR and the pclk. DOOR-1 re-arms the watchdog on every pclk change. The kernel never reloads TIMER1; it re-arms the
@@ -25,7 +25,7 @@ watchdog with its run-time period, enables the pre-warning, and kicks it from it
 | F.B30208-5 | It is called from the first stage and again from the kernel's entry | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:129, soc/rknanod/system/system.c:103] | MUNIX@8e4d7b4 |
 | F.B30208-6 | Today's watchdog start: gate on, reset released, TORR, kick, pulse length 7, interrupt mode, enable; the kernel uses TORR 9 after the firmware has started, with the pre-warning line (IRQ 8) at the highest priority | [V MUNIX@8e4d7b4 soc/rknanod/kport/ktime.c:88-95, soc/rknanod/system/system.c:110-114] | MUNIX@8e4d7b4 |
 | F.B30208-7 | At pclk 25 MHz TORR 9 gives 2^25 / 25 MHz ≈ 1.34 s per timeout, ≈ 2.7 s to the reset; at pclk 36 MHz (T-144, PV-36) ≈ 0.93 s and ≈ 1.9 s | [D from F.B30208-2] | — |
-| F.B30208-8 | The watchdog keeps running across SYSRESETREQ: since nothing in the ROM or the loader kicks it, a loader entered by software was cut off after ≈ 1.9 s; a pulse on its own soft reset just before the request stopped it (loader 62 s, one run; [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14) | [M REC:M13a 2027-01-01] | REC:M13a |
+| F.B30208-8 | After a SYSRESETREQ the timer block keeps its old state [M REC:T34]; the watchdog keeps running across SYSRESETREQ: since nothing in the ROM or the loader kicks it, a loader entered by software was cut off after ≈ 1.9 s; a pulse on its own soft reset just before the request stopped it (loader 62 s, one run; [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14) | [M REC:T34 (timer state); M REC:M13a 2027-01-01] | REC:T34, REC:M13a |
 | F.B30208-9 | Whether a watchdog reset on battery powers the player off (POWERHOLD released) instead of rebooting is not measured | [U] | T.12.008-W |
 | F.B30208-10 | The start-up's worst case: three load tries, each with an ACMD41 budget of up to ≈ 1.5 s, plus reads: ≈ 5 s; typical ≈ 31 ms | [D from MUNIX@8e4d7b4 soc/rknanod/mshc/sdcard.c; E] | MUNIX@8e4d7b4 |
 
@@ -42,9 +42,9 @@ the reset. After DOOR-1 moves pclk to 36 MHz: TORR 11 → ≈ 3.7 s, ≈ 7.5 s. 
 TORR 8 → ≈ 2.8 s, ≈ 5.6 s. DOOR-1 performs the re-arm as part of every pclk change (new TORR, then a kick, because TORR loads only at a
 restart; kick first on a rise so the running count never spans the faster clock) [D from F.B30208-2].
 
-**Claim 3: a second time-base init would restart the time origin.** Reloading TIMER1 with all ones and re-enabling it restarts the time
-at that point, so every time stamp the first stage took (start-up duration, the panel's t₀) becomes meaningless unless the kernel leaves
-TIMER1 alone [D].
+**Claim 3 (finding): the kernel's second time-base init restarts the time origin.** It reloads TIMER1 with all ones and re-enables it
+(F.B30208-4/5), so the time restarts at the kernel's entry. Every time stamp the first stage took (start-up duration, the panel's t₀)
+becomes meaningless unless the kernel leaves TIMER1 alone [V code; D].
 
 **Claim 4: TIMER1 starts once, as the origin.** At entry the start-up first reads TIMER1 (a running counter means a soft reset kept the timer
 block's state; recorded as evidence), then pulses both timers' resets, starts TIMER1 free-running on the 24 MHz select and stops TIMER0.
@@ -81,14 +81,18 @@ None: ≈ 150 B leave the kernel (time init and watchdog start move; the re-arm 
 |---|---|---|---|---|---|
 | C.B30208-1 | the boot timeline | TIMER1 reloaded | the record's t₀ later than now | full panel wait (soft) | R.B30208-1 |
 
-## 8. Open questions
+## 8. Protection and security
+The watchdog is the last line against hangs software cannot end; once armed, no code gates its clock (the clock operations refuse it;
+its pclk is on the never-gate list).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Watchdog across SYSRESETREQ. **Answered (REC:M13a):** still enabled (F.B30208-8) | T.12.011-W: answered | still enabled (observed) | — | R.B30208-5's urgency: needed |
 | Watchdog reset on battery | T.12.008-W | reboots | off | the start-up period on battery |
 | A hung start-up is reset by the watchdog (emulator) | T.B3.013-E | reset within ≈ 5.5-8 s; counted | no reset | R.B30208-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.10.01 Watchdog: registers and modes](../../chip/10-watchdog/01-registers-and-modes.md) — TORR, modes, the one-way enable.
 - [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) — what the watchdog reset resets.
 - [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](../../chip/11-timers/02-time-base-facts.md) — TIMER1 on the crystal select.
@@ -97,6 +101,6 @@ None: ≈ 150 B leave the kernel (time init and watchdog start move; the re-arm 
 - C10.04.01 Watchdog period design — the run-time period.
 - C1.01.10 Timer: the clock and the alarm — TIMER1 never restarted by the kernel.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-TRM-RKNANOD-V1.0 (ch20.3-20.4, fig 3-5, timers); AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:T40, REC:M13a); MUNIX@8e4d7b4.
+TRM-RKNANOD-V1.0 (ch20.3-20.4, fig 3-5, timers); AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:T40, REC:M13a); REC:T34 (device record T34 "T34: what can an app reach without privilege?", run 2026-12-31; munix docs/t34.md @21eced8, public; timer state only); MUNIX@8e4d7b4.

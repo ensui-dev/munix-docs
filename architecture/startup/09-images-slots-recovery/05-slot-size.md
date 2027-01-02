@@ -58,12 +58,15 @@ None beyond the update-order choice (an open decision).
 |---|---|---|---|---|---|
 | C.120405-1 | the SAVE area | a slot write past 0x1E000 | none by stock | stock settings lost | R.120405-1/2 |
 
-## 8. Open questions
+## 8. Protection and security
+None: a layout rule.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | The tool with 30 MiB slots and both-slot writes passes the player retest | T.12.014-W (after the tool change) | restores and boots; nothing at ≥ 0x1E000 changed | any failure | the recovery-tool decision |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.03 The header.size rule: 0x1CFC000, so the first FW2 probe is FW2](../02-loader/03-header-size-rule.md) — why MUNIX images total 30 MiB.
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](../02-loader/02-fw2-search-and-stale-header.md) — the leftover in FW1's tail.
 - [B7.00.02 Allowed slot pairs](02-allowed-pairs.md) — the two update orders and their room.
@@ -71,7 +74,7 @@ None beyond the update-order choice (an open decision).
 - C6.03.02 The internal flash, sector by sector — the map the install service uses.
 - C6.10.01 The install service: MUNIX to MUNIX, step by step, with cut tables and proofs — the roll-back copy.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-RECOVERY-RECORDS (full dump 2026-11-17); AP30-LOADER-STUDY (field names); AP30-STOCK-FW; AP30-RECOVERY-TOOL; MUNIX@8e4d7b4
 (soc/rknanod/soc.toml).

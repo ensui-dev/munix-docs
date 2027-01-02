@@ -42,12 +42,12 @@ software can warn and power off [D]. The battery ADC resolves no better than ≈
 | --- | --- | --- | --- | --- | --- |
 | R.030205-1 | Amplifier off before any DAC change and before every SoC reset path software starts (watchdog pre-warning, reboot, power-off) | D1, F.030205-2 | 0 · ≈ 4 B code (one store) · one GPIO write per reset · 0 | pops at resets | WORKING C-27 |
 | R.030205-2 | Before a planned power loss (power-off, the 4 s Power-hold fence, low-battery cut-off): silence and amplifier off first, before any step longer than the fade ([A3.02.03 RT6863: pops, and its order with the DAC and the mute](03-pops-and-sequencing.md) R.A30203-1) | D1 | 0 · 0 · 0 · 0 | a pop at every power-off, and at every collapse during one | WORKING C-27 |
-| R.030205-3 | With no current sensor on the audio path, an overload can be seen only as a cell-voltage slope beyond the model at a known load; whether and how software acts on it is a choice (choice: C10.05.02 Faults of the other chips, each on its own) | D2, F.030205-3 | ≈ 16 B · ≈ 200 B code [E] · one compare per battery sample · 0 | a shorted output is seen late | WORKING |
+| R.030205-3 | With no current sensor on the audio path, an overload can be seen only as a cell-voltage slope beyond the model at a known load; whether and how software acts on it is a choice (choice: C10.05.02 Faults of the other chips, each on its own) | D2, F.030205-3 | ≈ 16 B · ≈ 200 B code [E] · one compare per battery sample · 0 | a shorted output drains or heats unnoticed | WORKING |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
 | --- | --- | --- | --- |
-| E.030205-1 | Output shorted by a cable or adapter | amplifier protection unknown; the only sign for software is the battery voltage | T.03.121-B |
+| E.030205-1 | Output shorted by a cable or adapter | amplifier protection unknown; software: abnormal-drain check only (**MUNIX, not fixed**) | T.03.121-B |
 | E.030205-2 | Low battery with high gain | HV_EN off at the next pause (DAC side); the amplifier clips first if its rail follows the battery [U] | T.03.122-B |
 | E.030205-3 | Watchdog reset while playing | GPIO2 pins stay (REC:T40); GPIO1_4 falls or stays (C-21, GPIO1 not read); silence must not depend on software | T.03.123-W |
 | E.030205-4 | Plug insertion (ms shorts) | the amplifier's limit protects it [U]; the listener hears a scratch at the current volume | none ([A3.16.01 Headphone detect: the circuit](../16-headphone-detect/01-detect-circuit.md)) |
@@ -59,7 +59,11 @@ None: fault handling here costs only ordering.
 ## 7. Corruption modes
 None: the amplifier keeps no state; a latch-up (F.030205-5) is a fault, cleared by a full power removal (cable out and power off).
 
-## 8. Open questions
+## 8. Protection and security
+K3 can drive a shorted load at full level (heat, drain) only if a short exists; no attacker-created short exists. Nothing persists in the
+amplifier. Residual: none beyond [A3.02.01 RT6863: identity, outputs and the level it can deliver](01-identity-and-outputs.md) § 8.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Short and thermal protection (F.030205-1) | T.03.121-B | listed in the maker's sheet, or a bench current limit | absent → the volume floor matters more | R.030205-3 |
@@ -67,7 +71,7 @@ None: the amplifier keeps no state; a latch-up (F.030205-5) is a fault, cleared 
 | Silence through resets | T.03.123-W | silence until entry hygiene | pop or sound | R.030205-1 |
 | A power collapse at each power-down step | T.03.013-W (extended, as in A3.02.03) | quiet after GPIO1_4 low | a pop after it | R.030205-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](../../physics/05-esd-latchup-emc/02-latch-up.md) — why only a power removal clears it.
 - [A3.00.13 Thermal](../00-board/13-thermal.md) — the board's heat sources.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — what each reset leaves.
@@ -81,7 +85,7 @@ None: the amplifier keeps no state; a latch-up (F.030205-5) is a fault, cleared 
 - [A3.01.10 CS43198: faults, and scrubbing by read-back](../01-cs43198-dac/10-faults-and-scrubbing.md) — the DAC's faults.
 - [A3.02.03 RT6863: pops, and its order with the DAC and the mute](03-pops-and-sequencing.md) — the pop window in a power-off.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

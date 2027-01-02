@@ -68,18 +68,23 @@ None: a run-time ROM read saves ≈ 0.45 s in a rare event and is refused by Cla
 |---|---|---|---|---|---|
 | C.B10003-1 | kernel code at 0x03050000 | a ROM routine's variables | code CRC | reboot | R.B10003-1 |
 
-## 8. Open questions
+## 8. Protection and security
+The ROM's USB download entry hands a running player to whoever is on USB if code can reach it; holding the ROM in reset would close that
+(Claim 4). Its security side is C11.01.03.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Q1-Q6 of Claim 2 | — (a ROM reading; not started) | — | — | whether R.B10003-2 can ever apply |
 | Is a ROM held in reset unreadable? | T.B3.004-D | a bus fault or zeros | ROM words | R.B10003-4 |
 | Builder refuses a ROM call target | T.B1.002-H | build fails | passes | R.B10003-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B1.00.02 The mask ROM as a start-up place: what it can do, what depending on it costs](02-rom-as-a-place.md) — what the ROM holds and what depending on it costs.
+- C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence — the ROM's USB entry as an attack path.
 - [B3.02.03 First set-up of the RAM: what is zeroed, what survives, what is gated](../04-first-set-up/03-ram.md) — the ROM's variables over the kernel's code base.
 - C6.01.05 Recovery from an uncertain card state — the driver's own recovery, with a reboot as the fallback.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (merged ROM notes); AP30-STOCK-FW; MUNIX@8e4d7b4.

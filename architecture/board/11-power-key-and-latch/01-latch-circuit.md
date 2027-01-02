@@ -29,7 +29,7 @@ is expected to reboot the board on battery, not switch it off (board-level test 
 | F.031101-11 | A watchdog reset keeps GPIO2's levels and the GRF (measured; stock's behaviour had implied it); a system reset request (SYSRESETREQ) resets neither GPIO nor GRF ("a restart keeps the pins"; GRF and GPIO2 measured) | [M REC:T40 2027-01-01, one unit]; [V stock V1.7.8; D]; [S project notes; V munix@8e4d7b4:soc/rknanod/system/system.c comment at end (design statement)] | `REC:T40` · `STOCK:V1.7.8` · `NOTES:hardware` · `CODE:munix@8e4d7b4` |
 | F.031101-12 | In loader mode, when VBUS goes, the loader spins with POWERHOLD high: the player stays on, unresponsive, until the 8 s cut | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
 | F.031101-13 | Driving POWERHOLD high against its pad pull-down costs 3.3 V / 42 kΩ ≈ 79 µA typ, 49-100 µA over 68-33 kΩ | [D from F.031101-5] | `DS:RKNANOD-1.8` |
-| F.031101-14 | MUNIX's power-off: backlight off, Bluetooth module off, POWERHOLD low, then a loop that sleeps 50 ms, checks in with the watchdog and restarts only when the key has been seen released and then pressed; a key held since power-on gives no press event and does not count towards the 2 s power-off hold until released | [V munix@8e4d7b4:soc/rknanod/system/system.c:118-133; services/input/input.c:500-502; services/power/pm.c:148-163, pm.h:74] | `CODE:munix@8e4d7b4` |
+| F.031101-14 | MUNIX's power-off: backlight off, Bluetooth module off, POWERHOLD low, then a loop that sleeps 50 ms, checks in with the watchdog and restarts only when the key has been seen released and then pressed; a key held since power-on gives no press event and does not count towards the 2 s power-off hold until released; no 12 s rule exists | [V munix@8e4d7b4:soc/rknanod/system/system.c:118-133; services/input/input.c:500-502; services/power/pm.c:148-163, pm.h:74] | `CODE:munix@8e4d7b4` |
 
 ```
   key (wheel press) ──┬──────────────► GPIO2_5 (PLAYON, input)
@@ -91,7 +91,13 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 | C.031101-1 | Power state | stray write to GPIO2_6's direction, level or mux | GPIO / GRF shadow compare | rewrite; with USB or the key still held the board survives | R.031101-2; scrub |
 | C.031101-2 | Power key dead | stray write to GPIO2_5's mux or direction | shadow compare | rewrite; the 8 s cut still works (outside the SoC) | scrub |
 
-## 8. Open questions
+## 8. Protection and security
+The latch cannot be defeated by software: a press always powers the board and the 8 s cut always removes power (A3.11.02). A hostile USB host can only power
+the player (VBUS), never switch it off [D]. A program cannot keep the board on against the owner except by holding POWERHOLD, and the 8 s cut overrides that.
+Code that can write GPIO2 (attacker class K3) can drop power at will (the design must be safe against a cut anyway) or keep it (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); nothing in the latch persists.
+Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Watchdog reset on battery: reboot or power-off | T.03.011-W | a reboot (§ 3.2); the image counts boots in PMU-SRAM | the player switches off, or a hang with the backlight on > 10 s | R.031101-3, F.031101-10 |
@@ -100,7 +106,7 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 | PLAYON wake latency from sleep | T.03.246-W | first sample 1-4 ms after the press | > 20 ms | C8.04.04 |
 | Push-switch bounce | T.03.245-W | GPIO2_5 sampled at 100 kHz through 50 presses / releases: bursts < 5 ms (typically 0.1-5 ms, outliers > 10 ms); the GPIO hardware debounce (2 pclk ≈ 80 ns) is useless against it | > 10 ms: lengthen the 20 ms software filter | C8.04.01 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — where the latch sits in the supply.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — pin levels across resets.
 - [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../../chip/07-gpio/01-banks.md) — GPIO2's registers.
@@ -114,7 +120,7 @@ pull disabled by software) but GPIO reset: POWERHOLD floats and EN is undefined 
 - [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../../startup/04-first-set-up/04-pins-and-board-lines.md) — who raises POWERHOLD and clears force_jtag.
 - C1.01.32 Power key and power hold (PLAYON, POWERHOLD) — the driver contract.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

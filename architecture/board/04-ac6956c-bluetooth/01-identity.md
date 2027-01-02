@@ -28,7 +28,7 @@ Echo Mini uses the same chip with another firmware version (`CV15` against our `
 | F.030401-10 | Nets: BT_EN from U1 ball C3 (GPIO2_7) to the module (which U17 pin or part is not known; the chip has no EN pin, F.A30401-1); BT_UART_TX from ball D2 (GPIO2_16) → U17 RX; BT_UART_RX ball D3 (GPIO2_17) ← U17 TX; stock sets UART1 route A at 115200 for the module | [V stock V1.7.8; S board nets] | `STOCK:V1.7.8` · `BOARD:recon` |
 | F.030401-11 | Audio reaches it analog: it samples the amplifier-side signal (after GPIO1_4's enable, before GPIO2_1's mute) and encodes SBC itself; no digital audio path to it exists in the RKNanoD's stock firmware (level and the GPIO1_4 leak: A3.04.05) | [M REC:T36 2026-12-31 settings 1-3; V stock V1.7.8, absence] | `REC:T36` · `STOCK:V1.7.8` · `NOTES:spec-audio` |
 | F.030401-12 | Which AMUX pins the board uses is not traced | [U] | `NOTES:hardware` |
-| F.030401-13 | Its firmware lives in its own flash (4 Mbit per the marking); the RKNanoD sees only the UART | [D from F.030401-2, F.030401-10] | `NOTES:research` |
+| F.030401-13 | Its firmware lives in its own flash (4 Mbit per the marking); the RKNanoD cannot verify or repair it (it sees only the UART) (**hardware** (no software can fix it)) | [D from F.030401-2, F.030401-10; U for this part's update path] | `NOTES:research` |
 | F.A30401-1 | The AC6956C's 32 pins include no enable, chip-select or reset pin: power enters at VBAT (pin 10, 2.2-5.5 V), LDO_IN (pin 9, charger input, shared with PB5), BT_AVDD (11) and VDDIO (31, 2.2-3.6 V, "IO power 3.3 V"); pin 14 (PB1, pulled up by default) carries a "Long Press Reset" function and also UART1RXA; UART1 can also sit on PA0 / PA1 (the AMUX0 pins) or on USBDP / USBDM | [V DS:AC6956C-V1.1 Features (p. 2), Table 1-1 (pp. 3-5), Table 2-5 note 1 (p. 7); D reading of the multi-line cells] | `DS:AC6956C-V1.1` |
 
 ## 3. Derivation
@@ -46,7 +46,7 @@ A3.04.07), which fits (a) and (b); the back-powering risk is the same in all thr
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.030401-1 | The RKNanoD reaches the module only through its power line (GPIO2_7), its UART (GPIO2_16 / 17) and the analog level it hears: software must check everything the module sends and can control nothing else in it | F.030401-10, F.030401-11, F.030401-13 | 0 · 0 · 0 · 0 | a wrong state taken from a malformed word | WORKING |
+| R.030401-1 | The RKNanoD reaches the module only through its power line (GPIO2_7), its UART (GPIO2_16 / 17) and the analog level it hears: software must treat everything the module sends as untrusted input and can control nothing else in it | F.030401-10, F.030401-11, F.030401-13 | 0 · 0 · 0 · 0 | a radio gateway trusted by the player | WORKING |
 | R.030401-2 | Findings about the Echo Mini's `CV15` are hypotheses for `CV13` until measured on the board's module | F.030401-6 | 0 · 0 · 0 · 0 | wrong protocol assumptions | WORKING |
 
 ## 5. Edge cases
@@ -60,14 +60,18 @@ None: identity offers no lever; the levers are the power line (A3.04.07) and the
 ## 7. Corruption modes
 None on our side: its flash is unreachable from the RKNanoD.
 
-## 8. Open questions
+## 8. Protection and security
+A compromised module is a radio-side attacker (K5) sitting on UART1; no update path is known (the analysis: [A3.04.08 Bluetooth module as a closed radio computer: no update path, BrakTooth-class risk](08-closed-radio-computer.md)). Persistence: whatever is in its flash stays
+for the device's life.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Which AMUX pins carry our audio, and where in the analog path they tap | T.03.032-C | AMUX0 L/R (28 / 27) to a node after the amplifier enable, before the wired mute | another input or tap point | C-2, the level budget (A3.04.05) |
 | Version and answers of our firmware to the uncharted commands | T.03.161-W | see A3.04.02 | — | E.030401-1 |
 | What GPIO2_7 drives (a load switch, VBAT directly, or a pin function) | T.A3.401-C (new: continuity from ball C3 to U17 pins 10 / 14 or to a load switch, module unpowered) | a load switch or VBAT | PB1 or another pin | D2, A3.04.07, A3.04.09 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.01 Board overview](../00-board/01-board-overview.md) — where U17, Y4 and the antenna sit.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — the parts table with U17's marking and evidence.
 - [A3.00.03 Nets](../00-board/03-nets.md) — the BT_EN and UART nets.
@@ -75,12 +79,14 @@ None on our side: its flash is unreachable from the RKNanoD.
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — what the module understands and the two gates that decide its sound.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](05-timeouts-and-audio-input.md) — the analog input and its level.
 - [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](07-power-and-back-powering.md) — the power line and the pin order.
+- [A3.04.08 Bluetooth module as a closed radio computer: no update path, BrakTooth-class risk](08-closed-radio-computer.md) — the module as an attacker's foothold.
 - [A3.04.09 Bluetooth module: energy by state](09-energy.md) — what the module costs the battery.
 - C1.01.25 Bluetooth module (AC6956C): its power, its two serial lines and the model of its two gates — the driver contract.
 - C9.05.01 UART1 to the Bluetooth module: tolerance, deadlines, flood bound and frames by idle — the UART's timing and interrupt load.
 - C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check — the protocol the kernel speaks to the module.
+- C11.02.03 Other chips' firmware and state: JieLi Bluetooth, ALC5686, SD NAND controller, and the register-only chips — the supply-chain view of firmware we cannot check.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

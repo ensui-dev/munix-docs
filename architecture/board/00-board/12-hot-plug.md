@@ -84,7 +84,7 @@ C7.09.03 Headphone plug: silence on the first edge, report after the debounce, c
 | R.030012-2 | On the first low VBUS sample in USB DAC mode: amplifier off (GPIO1_4 = 0) and mute (GPIO2_1 = 1) before anything else; then debounce, then leave the mode (home: C9.04.05 USB DAC mode: unplug, a sleeping computer, resets, power-off and a draining cell) | D4 | 0 · ~20 B · 2 GPIO writes · 0 | a pop at unplug | SETTLED (forced by D4) |
 | R.030012-3 | After **either** VBUS edge, at any battery level: no new flash / card write for 100 ms (home: C6.01.08 Write admission and fences) | D1 (8), D4; A3.00.05 D7 | 0 · ~20 B · one timestamp per edge · 0 (a write delayed ≤ 100 ms) | a torn write during the dip | WORKING C-40 |
 | R.030012-4 | Card insertion: wait out the contact bounce and ≥ 1 ms of stable VDD + 74 clocks before identification; an internal-flash write during the inrush dip (D5) is at risk. The debounce length (200-500 ms) and a write-free window after the detect edge (e.g. 50 ms) are choices (home: C9.06.01 microSD insertion: the settle bound, the rail dip, and attach only once every part is up) | D5; F.030012-9 | ~4 B · ~30 B · a debounce timer · 0 | a write during an inrush dip; a failed identification | SETTLED (forced by F.030012-9) |
-| R.030012-5 | On a detect-open edge, or any command failure with the detect open: stop the card clock, abort DMA (the FIFO / DMA reset sequence), fail pending requests with "removed", never retry; with the detect still closed, re-identify once (homes: C9.06.03 Card removal is a power cut at any instant: what it can tear, and the only three defences, C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out") | D6 | 0 · ~80 B · a reset sequence per removal · 0 | hangs on a busy that never ends; retries against an empty slot | SETTLED (forced by D6) |
+| R.030012-5 | On a detect-open edge, or any command failure with the detect open: stop the card clock, abort DMA (the FIFO / DMA reset sequence), fail pending requests with "removed", never retry; with the detect still closed, re-identify once (homes: C9.06.03 Card removal is a power cut at any instant: what it can tear, and the only three defences, C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out" — once card identity is compared) | D6 | 0 · ~80 B · a reset sequence per removal · 0 | hangs on a busy that never ends; retries against an empty slot | SETTLED (forced by D6) |
 | R.030012-6 | A battery reading near 0 or wildly unstable with VBUS present means "no cell": show it, never calibrate from it (home: C4.04.03 The player cannot measure its own consumption) | F.030012-13 | 0 · ~20 B · one range check per sample · 0 | a bogus calibration; a false low-battery shutdown | SETTLED (forced by F.030012-13) |
 | R.030012-7 | A 3.5 mm plug edge shorts the outputs for ms (D7): software must mute within one input-poll period (≤ 10 ms) of the detect edge and stay muted until the detect is stable; the debounce length (stock 0.5 s) and whether to pause (stock pauses) are choices (home: C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request; the plug policy is namix's, D1.00.02) | D7 | ~4 B · ~40 B · one sample per poll · 0 | a scratch at volume; surprise audio on re-plug | SETTLED (forced by F.030012-12) |
 
@@ -109,7 +109,13 @@ in the C homes named in § 4.
 | C.030012-2 | card data (≤ 1 transfer + FTL pages) | card yanked mid-write | open-write record, CRCs | — | C9.06.04 The persistent "write open" record per card identity, and the card-identity rule |
 | C.030012-3 | an internal-flash sector | the inrush dip at card insertion during a write [U size] | read-back | rewrite | R.030012-4 |
 
-## 8. Open questions
+## 8. Protection and security
+An electrically hostile card that shorts VDD drags the shared rail; if the slot shares the SoC's IO rail the whole system browns out.
+No software defence beyond remembering "a card that causes resets" (count resets within seconds of an insertion; after two, refuse to
+identify it until re-insertion), and refusing power only if the slot supply is switchable [U, T.03.040-C] [D]; the card itself keeps
+whatever it carries (persistent). A hostile USB host can only power the player through VBUS (A3.00.05 § 8).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Why PLAYON pulses after VBUS | T.03.028-W | no pulse with the internal pull-down on | pulses remain: coupling or a timer circuit | C-9, R.030012-1 (a) |
@@ -118,7 +124,7 @@ in the C homes named in § 4.
 | Cable-pull brown-out at a low cell | T.03.012-W | no reset | a reset | R.030012-3, C-40 |
 | Slot VDD switched? | T.03.040-C | not switched | switched | whether a card's supply can be refused (a card that causes resets) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.05 Power tree](05-power-tree.md) — the power path behind D1 and D4.
 - [A2.20.06 VBUS sensing](../../chip/20-usb-otg/06-vbus-sensing.md) — B-session valid.
 - C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce — VBUS handling in the link layer.
@@ -134,7 +140,7 @@ in the C homes named in § 4.
 - [A3.06.04 microSD slot and card detect](../06-microsd-cards/04-slot-and-detect.md) — the slot.
 - R1.01.09 C-9 The PLAYON mask after a VBUS change — the open conflict.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

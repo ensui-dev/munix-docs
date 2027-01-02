@@ -23,7 +23,7 @@ each pin's owner. Status: WORKING; today partly in the kernel.
 | F.B30204-1 | Safe levels from the pad pulls: GPIO2_6 POWERHOLD down; GPIO2_5 PLAYON down; GPIO2_4 backlight down; GPIO2_1 mute up (muted); GPIO2_2 DAC supply down; GPIO1_4 amp enable down; GPIO0_12 source select up; GPIO0_14 USB switch up (lines on the RKNanoD, recovery needs it); GPIO2_7 Bluetooth power down; GPIO2_15 panel reset up; GPIO2_14 up; GPIO1_0 down; GPIO2_3 charger status up | [V prelim DS-RKNANOD-V1.8 pin table pulls; M REC:M7b, REC:M7a, REC:M4, REC:M5] | DS-RKNANOD-V1.8 |
 | F.B30204-2 | GPIO1_4 low is the measured silencer of the wired output; GPIO2_1 high with GPIO1_4 high silences the headphones but lets the speaker path play | [M REC:M7b, REC:T36] | AP30-RECOVERY-RECORDS |
 | F.B30204-3 | On the Bluetooth path GPIO1_4 low is no mute: −52 to −60 dB still passes | [M REC:T37B 2027-01-01] | AP30-RECOVERY-RECORDS |
-| F.B30204-4 | Pin survival: power-on resets them; the global soft reset and SYSRESETREQ keep GPIO DR/DDR and the GRF; the watchdog keeps the GRF (pin functions, pulls) and GPIO2's levels (measured, like the other two); its effect on GPIO0/1 is not measured | [V TRM-RKNANOD-V1.0 § 3.4; D from REC:M13a; M REC:T40; U (GPIO0/1)] | TRM-RKNANOD-V1.0; REC:T40 |
+| F.B30204-4 | Pin survival: power-on resets them; the global soft reset and SYSRESETREQ keep GPIO DR/DDR and the GRF; the watchdog keeps the GRF (pin functions, pulls) and GPIO2's levels (measured, like the other two); its effect on GPIO0/1 levels is not measured; GPIO0's interrupt polarity is measured kept across all three (REC:T39) | [V TRM-RKNANOD-V1.0 § 3.4; D from REC:M13a; M REC:T40; M REC:T39; U (GPIO0/1 levels)] | TRM-RKNANOD-V1.0; REC:T40; REC:T39 |
 | F.B30204-5 | At hand-over the loader has set GPIO2_A6 output high (POWERHOLD), GPIO2_C0 = UART1A TX, the EMMC pins and EMMC_RSTN in their functions, nothing else; every other pin as the reset or the previous run left it | [V AP30-LOADER-STUDY § handed to the image] | AP30-LOADER-STUDY |
 | F.B30204-6 | force_jtag (GRF_INTER_CON0 bit 0) resets to 1: JTAG0 on GPIO2_14 (TMS) and GPIO2_15 (TCK, the panel reset line); the loader never writes it; MUNIX clears it in the kernel's board start | [V TRM-RKNANOD-V1.0 GRF_INTER_CON0; V AP30-LOADER-STUDY; V MUNIX@8e4d7b4 boards/ap30/base/board.c:24-47] | TRM-RKNANOD-V1.0 |
 | F.B30204-7 | Today's board start: GPIO clocks on and resets released, POWERHOLD out high, amp 0 (first), DAC supply 0, Bluetooth off with its serial pads GPIO low, backlight off, force_jtag 0, wheel and Power pins as GPIO with pulls off, charger status input; called from the kernel's entry | [V MUNIX@8e4d7b4 boards/ap30/base/board.c:16-47, soc/rknanod/system/system.c:88] | MUNIX@8e4d7b4 |
@@ -111,16 +111,20 @@ with 5 ms settles) [D].
 |---|---|---|---|---|---|
 | C.B30204-1 | a pin level | an unmasked read-modify-write race (F.B30204-12) | the idle audit against the table | rewrite | critical section around GPIO RMW |
 
-## 8. Open questions
+## 8. Protection and security
+Clearing force_jtag stops live debug attachment to a running player, not a halt at reset; an own loader could clear it ≈ 0.4 s earlier
+(B2.00.08). The loader's text into the Bluetooth module's receive line can be read at the module's test pad; only an own loader can stop it.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Watchdog and GPIO0/1 (GRF and GPIO2: kept, REC:T40) | T.S1-03 | GPIO0/1 reset | kept | R.B30204-5 |
 | force_jtag at start-up entry (record GRF_INTER_CON0 first) | T.S1-06 | 1 | 0 | the debug window length |
-| Noise and DMA across SYSRESETREQ without teardown | T.S1-02 | noise for ≈ the loader time | silence | urgency of R.B30204-2 |
+| Noise and DMA across SYSRESETREQ without teardown | T.S1-02 (its DMA part answered: the channel runs on, REC:T39) | noise for ≈ the loader time | silence | urgency of R.B30204-2 |
 | Cut power at each step of a stop and listen at the jack | T.B3.006-W | quiet when amp-first | a pop | R.B30204-3 |
 | GPIO2_1 as a second silencer on the wired path | the continuity check of C-2 | a second silencer | not | C-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.04 Pin table (board view)](../../board/00-board/04-pin-table.md) — every board line and its pull.
 - [A3.11.01 Power key and the power latch](../../board/11-power-key-and-latch/01-latch-circuit.md) — why POWERHOLD comes first.
 - [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — force_jtag and the remap bit.
@@ -129,7 +133,7 @@ with 5 ms settles) [D].
 - [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](10-board-chips.md) — the panel reset after force_jtag is cleared.
 - C10.00.02 Silence first — the kernel's panic-path silence.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (§ 3.4, GRF_INTER_CON0, GPIO); DS-RKNANOD-V1.8 pin table [V prelim]; AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS
-(REC:M4, REC:M5, REC:M7a, REC:M7b, REC:T36, REC:M13a); AP30-RECOVERY-RECORDS (REC:T37B, REC:T40); MUNIX@8e4d7b4.
+(REC:M4, REC:M5, REC:M7a, REC:M7b, REC:T36, REC:M13a); AP30-RECOVERY-RECORDS (REC:T37B, REC:T40, REC:T39); MUNIX@8e4d7b4.

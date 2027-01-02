@@ -26,7 +26,7 @@ only when the sleeper re-checks **its own** condition under the mask.
 | F.010907-6 | Barriers cost 1 + B cycles, B = the cycles to finish outstanding accesses; LDREX/STREX 2 cycles each, CLREX 1 | [V] | DDI 0337H t3-1 |
 | F.010907-7 | The core has only a local exclusive monitor plus EXREQ/EXRESP side-band pins; a global monitor must be added by the chip; the RKNanoD has none: STREX succeeded after the other core's store in 4 RAMs | [V] + [M REC:M3 2026-11-25, 48 MHz, one unit] | DDI 0337G § 12.4.1, § 12.5.4; REC:M3 |
 | F.010907-8 | Five RAMs, one AHB port each, single-port macros. (home: [A2.02.01 Bus topology: matrices, bridges and the cores' I/D/S buses](../../chip/02-bus-matrix-and-bridges/01-topology.md)) | [V] | RKNanoD TRM V1.0 fig 12-1, § 12.2 |
-| F.010907-9 | No hardware semaphore, spinlock, global monitor, firewall or per-master filter. | [V] (absence) | RKNanoD TRM V1.0 ch2.1, ch3, ch4, ch5 |
+| F.010907-9 | No hardware semaphore, spinlock, global monitor, firewall or per-master filter. (home: [A2.28.01 What the chip lacks for security](../../chip/28-absent-security-hardware/01-what-the-chip-lacks.md)) | [V] (absence) | RKNanoD TRM V1.0 ch2.1, ch3, ch4, ch5 |
 | F.010907-10 | Mailbox at 0x40110000: 4 channels per direction, each one CMD word, one DAT word and one status bit (write 1 to clear) raising a level-high IRQ (lines 9-12) on the receiving core only; a second write overwrites; with core B in reset no write raised a status bit; CMD-then-DAT doorbells work both ways with core B running; which of the two writes raises the bit is unknown. (home: [A2.09.01 Mailbox: registers and semantics](../../chip/09-mailbox/01-registers-and-semantics.md)) | [V] + [M REC:M3 2026-11-25, REC:M3b 2026-12-22, one unit] · [U] which write | RKNanoD TRM V1.0 ch1.1, § 2.3; REC:M3; REC:M3b |
 | F.010907-11 | CRU/GRF registers mask each store by bits 31:16; DMAC `ChEnReg` has write-enable bits in its upper byte; channel registers have none; bit-band writes are read-modify-writes marked HMASTLOCK on the System bus, only for 0x40000000-0x400FFFFF; whether the matrix honours the lock is unknown | [V] · [U] lock | RKNanoD TRM V1.0 § 3.7, ch4, § 8.3; DDI 0337G § 12.10, t A-8 |
 | F.010907-12 | Measured costs in cycles (core A at 48 / 200 MHz; core B at 48 / 100 MHz): core A SYSRAM0 load/store 1.24/1.11 · 2.27/1.25; core A HIGHRAM1 load/store 9.37/8.75 · 14.5/13.76; core A APB load 4.12 · 15.5 (≈ 2 pclk at APB = hclk/2 and hclk/8); core A IRQ entry+exit / two tail-chained 21.0/30.0 · 26.0/37.0; core B own HIGHRAM1 load 1.25 · 1.25; core B SYSRAM0 load/store 9.41/8.65 · 7.26/5.76; core B APB load/store 12.41/8.70 · 12.1/7.63; core B at 200 MHz with the response cycle: own HIGHRAM 2.25, SYSRAM0 load 10.4 / store 8.7. (home: [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../../chip/02-bus-matrix-and-bridges/04-crossing-cost.md), [A2.01.03 Measured cycle table (T10) and the per-instruction constants](../../chip/01-cortex-m3-cores/03-measured-cycle-table.md)) | [M REC:T10 R1 2026-12-21, R2 2026-12-22, one unit, room temperature] | REC:T10 rows A, F1-F4, G0-G4, H |
@@ -206,7 +206,15 @@ Never rely on LDM/STM/LDRD being atomic (ICI, F.010907-2).
 | C.010907-2 | ring indices (a peer bug, a stray write, a runaway DMA) | H − T > N observed | an invariant check on every read | kill and restart core B; re-queue at the last confirmed position | R.010907-7; trust rules (C3.07.17 The kernel trusts no value written from the other core) |
 | C.010907-3 | a neighbour byte | sub-word writes by two writers with a read-modify-write converter [U] | none | — | R.010907-4 |
 
-## 8. Open questions
+## 8. Protection and security
+
+No MPU, no firewall, no global monitor: code on core B can reset core A, rewrite its RAM and program any DMA. Every protocol check above contains **bugs**, not a
+compromised core B (core B runs trusted code only). What the protocol layer still guarantees: core A's control flow never depends on a core-B pointer (offsets masked at
+use), no double fetch (copy, then validate), bounded waits, and a kill always available from core A (C3.07.17 The kernel trusts no value written from the other core, C3.07.13 Message passing between the cores, the placement equation, the revocation proof). One core's access pattern is visible to
+the other as load latency (a covert channel; C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM); no secrets live on core B. No speculation hazards (loads are not speculated). Nothing here persists across a
+reset.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -217,7 +225,7 @@ Never rely on LDM/STM/LDRD being atomic (ICI, F.010907-2).
 | Are sub-word writes read-modify-writes in the SRAM converter? | T.02.134-W (see [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md)) | byte stores from both cores to one word never lose a byte | a lost byte | R.010907-4's necessity |
 | Crossing costs at 144 MHz (T-144) | T.02.101-W | a row between the 48 and 200 MHz figures, no response cycle | — | § 3.5 costs at T-144 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — single-port macros and how byte writes are done; [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../02-memory-physics/03-single-port-arbitration.md) — one port per RAM and its arbitration; [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../04-buses-and-signals/01-ahb-lite.md) — AHB-Lite: one outstanding
   transfer per bus, the basis of (a3).
@@ -227,7 +235,7 @@ Never rely on LDM/STM/LDRD being atomic (ICI, F.010907-2).
   C3.07.18 The exclusives ban: no LDREX/STREX or C11 RMW atomics on cross-core objects — the exclusives ban; C3.04.01 The idle sequence and its proof: CPSID; check; DSB; WFI; CPSIE; ISB — the idle sequence proof; R1.04.04 ADR: no cross-core locks; message passing and single writers — the decision record "no locks, single writer".
 - **Sideways:** [A1.09.08 Real-time scheduling theory](08-real-time-scheduling.md) — scheduling laws that rest on these primitives; [A1.09.09 Crash consistency: persistence models and atomicity by copies and logs](09-crash-consistency.md) — crash consistency, the same prefix/subset reasoning.
 
-## 10. Sources
+## 11. Sources
 
 - Arm DDI 0403E (A3.4, A3.5.3, A3.7.1-A3.7.3, B1.5.19, B3.1); DDI 0337G (§§ 1.3-1.5, 4.3.1, 12.4-12.12, t A-8); DDI 0337H (p. 3-20, t3-1); Cortex-M3 SDEN v4; RKNanoD TRM
   V1.0 ch1.1, 2.1, 2.3, 3.7, 4, 5, 8.3, 12 (fig 12-1). REC:T0, REC:T10 (R1, R2), REC:T31, REC:M3, REC:M3b (munix@8e4d7b4 tests/results). munix@8e4d7b4 coreb/exec/exec.c.

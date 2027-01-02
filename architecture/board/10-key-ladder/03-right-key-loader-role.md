@@ -23,7 +23,7 @@ and a key held through boot must be ignored until it has been read released (C-5
 | F.031003-6 | Right settles in 0 ms (direct short); with a residual 1 kΩ contact resistance it reads ~20 codes, still inside 0-64 | [M REC:M5 2026-11-29; D A3.10.02 § 3.1] | `REC:M5` |
 | F.031003-7 | Without VBUS the check fails (the loader reports a VBUS error); in loader mode, when VBUS goes, the loader reports "power down" and spins with POWERHOLD high until the 8 s cut | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
 | F.031003-8 | With no valid firmware at all the loader spins trying to boot and does not fall back to USB mode by itself: the button entry is the only way in | [V loader behaviour, described in prose] | `NOTES:loader-recovery` |
-| F.031003-9 | MUNIX's board description names Right the loader key ("never an action key") | [V munix@8e4d7b4:boards/ap30/board.toml (keys.loader_key, comment lines 164-165)] | `CODE:munix@8e4d7b4` |
+| F.031003-9 | MUNIX's board description names Right the loader key ("never an action key"); its input service reports a ladder key held through boot as a press after 20 ms (only Power held at start gives no press event, and the 2 s power-off hold needs a release first) (**MUNIX, not fixed**) | [V munix@8e4d7b4:boards/ap30/board.toml (keys.loader_key, comment lines 164-165); services/input/input.c lines 276-289, 500-502; services/power/pm.c:148-163] | `CODE:munix@8e4d7b4` |
 
 ## 3. Derivation
 **3.1 Why the 0 V slot is a robust loader key.** The check compares against 64 codes (≈ 6 % of full scale), far above Right's worst settled code (~20 with
@@ -55,27 +55,35 @@ None: the stock loader's behaviour is fixed, and later software's part is only t
 ## 7. Corruption modes
 None for data: a stuck Right key makes the player enter loader mode on USB boots; entering it writes nothing.
 
-## 8. Open questions
+## 8. Protection and security
+The button entry gives anyone holding the player with a cable flash access through the loader
+(C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence); it needs physical presence and a power cycle. It is
+also the owner's recovery path, so it is kept ([B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](../../startup/02-loader/05-recovery-path.md)).
+Nothing persists from the key itself. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Keys held through boot are ignored until released | T.09.157-E | no press for a key held through boot, in the emulator and on the device | a press reported | R.031003-2 |
 
-The hardware entry itself is proven (F.031003-3). The software entry (a vendor command to the running stock firmware that sets the loader's marker) is described in a later part. For MUNIX's own restart into loader mode it works without buttons under two
+The hardware entry itself is proven (F.031003-3). The stock firmware's software entry (a vendor command that sets the loader's marker) does not give a usable loader: stock leaves the
+USB PHY asleep, so the screen goes black and no loader shows on USB (code V1.7.8; tried with V1.8.3, 3 of 3; [B2.00.04 Loader USB mode and MaskROM USB: what they expose](../../startup/02-loader/04-loader-usb-and-maskrom.md) F.120105-18). For MUNIX's own restart into loader mode it works without buttons under two
 conditions: the USB PHY's GRF controls at their power-on values (loader without buttons 3/3, [A2.06.05 GRF: USB PHY trims, UTMI override, VBUS bits and the UART bypass](../../chip/06-grf/05-usb-phy-controls.md) F.020605-25)
 and the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14); D-pad Right stays the way in when either fails.
 
 > ⚠ **Can make the player unusable until reset:** the marker decides what the next reset starts (loader USB mode, FW2 again, or MaskROM USB). Holding Power for about 8 s clears it and starts FW1; with D-pad Right held it lands in loader USB mode.
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.10.01 Key ladder: the circuit](01-circuit.md) — the ladder and the 0 V slot.
 - [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](../../startup/01-mask-rom/01-rom-paths.md) — what runs before the loader.
 - [B2.00.01 The stock loader as a function, and the state it leaves](../../startup/02-loader/01-loader-as-a-function.md) — the loader's behaviour and what it leaves.
 - [B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](../../startup/02-loader/05-recovery-path.md) — the recovery procedure.
 - [B6.00.06 Keys held at boot: what they choose, and why everything else means nothing](../../startup/08-boot-choice/06-keys-held-at-boot.md) — held keys as a boot choice.
+- C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence — the physical-access threat.
 - [A3.11.02 The eight-second power cut](../11-power-key-and-latch/02-eight-second-cut.md) — the cut that precedes the check.
 - R1.01.51 C-51 Keys held at boot: ignored for a time, or until released — release-based, not time-based.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

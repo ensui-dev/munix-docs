@@ -25,7 +25,7 @@ region, so there is no RAM bit-banding and the SRAM region 0x2000_0000-0x3FFF_FF
 | F.020002-9 | PD_PMU APB: 0x5001_0000 GRF, 0x5002_0000 PMU, 0x5003_0000 GPIO2 | [V] | TRM-RKNanoD-1.0 fig. 2-1 |
 | F.020002-10 | AHB peripherals (PD_LOGIC): 0x6000 DMAC1, 0x6001 IMDCT36, 0x6002 SDMMC/SDIO, 0x6003 EMMC, 0x6004 EBC, 0x6005 SYNTH, 0x6006 SFC, 0x6007 LCDC (VOP), 0x6008-0x600B USB OTG (256 KiB) | [V] | TRM-RKNanoD-1.0 fig. 2-1 |
 | F.020002-11 | 0x6009_0000 (inside the USB window), labelled "DISPLAY2" by a stock routine with no callers (it writes +0x04, +0x0C), is the FIFO window of a non-existent endpoint 15, not the EBC | [V] [D] | stock-V1.7.8 |
-| F.020002-12 | 0xE000_0000-0xE00F_FFFF: Cortex-M3 Private Peripheral Bus (ITM, DWT, FPB, SCS, ROM table), one copy per core; ITM writes never fault; unprivileged access to the PPB bus-faults (except STIR with CCR.USERSETMPEND = 1) | [V] | v7M-ARM B3.1.1, C1.7 · ARM-DDI0337H §3.2.3 |
+| F.020002-12 | 0xE000_0000-0xE00F_FFFF: Cortex-M3 Private Peripheral Bus (ITM, DWT, FPB, SCS, ROM table), one copy per core; ITM writes never fault; unprivileged access to the PPB bus-faults (except STIR with CCR.USERSETMPEND = 1) | [V] [M] | v7M-ARM B3.1.1, C1.7 · ARM-DDI0337H §3.2.3 · REC:T34 |
 | F.020002-13 | 0xE010_0000-0xFFFF_FFFF: Arm vendor system region, nothing documented; execution never allowed (XN by architecture) | [V] | v7M-ARM B3.1 |
 | F.020002-14 | Default memory map attributes without an MPU: 0x0000_0000-0x1FFF_FFFF Code (Normal, executable: all RAM and the ROM); 0x4000_0000-0x5FFF_FFFF Device, execute-never; 0x6000_0000-0x9FFF_FFFF **Normal** (executable; write-back up to 0x7FFF_FFFF, write-through from 0x8000_0000); 0xE000_0000+ Strongly-ordered | [V] | v7M-ARM B3.1 |
 | F.020002-15 | So the AHB peripherals at 0x6000_0000 (DMAC1, SD/eMMC, VOP, USB) are mapped as **Normal** memory: ordering of their register writes against later side-effect-dependent actions needs a `DSB` | [V] [D] | v7M-ARM |
@@ -68,7 +68,7 @@ region, so there is no RAM bit-banding and the SRAM region 0x2000_0000-0x3FFF_FF
 ## 3. Derivation
 **D1. Why there is no RAM bit-band and no FPB remap.** The Cortex-M3's SRAM bit-band region is 0x2000_0000-0x200F_FFFF with its
 alias at 0x2200_0000 [V M3-TRM]; the FPB remap target must lie in 0x2000_0000-0x3FFF_FFFF [V v7M-ARM]. The TRM places no memory
-there (F.020002-6). Hence neither mechanism can touch RAM. ∎ (Consequences: [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md), A2.28.01 Protection features the chip does and doesn't have.)
+there (F.020002-6). Hence neither mechanism can touch RAM. ∎ (Consequences: [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md), [A2.28.01 What the chip lacks for security](../28-absent-security-hardware/01-what-the-chip-lacks.md).)
 
 **D2. Why register writes to the 0x6000_0000 blocks need barriers.** Normal memory allows the write buffer to hold a store
 while later loads proceed (v7M-ARM A3.5); a store that starts a DMA, followed by a WFI or a poll of another master's status,
@@ -77,7 +77,7 @@ kept but completion is still not guaranteed before the next instruction. Rule R.
 [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md), the write-buffer behaviour [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md).
 
 **D3. Why remap stays 0.** Under remap = 1, address 0 is PMU-SRAM, so a NULL store really writes the crash-record RAM (F.020002-1)
-and a surviving remap bit after SYSRESETREQ makes core A boot from PMU-SRAM before the loader (class R, A2.00.10 Registers with whole-chip effects). Under
+and a surviving remap bit after SYSRESETREQ makes core A boot from PMU-SRAM before the loader (class R, [A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md)). Under
 remap = 0 NULL stores are dropped by the ROM (F.020002-3) and detectable only by a DWT watch (C-7 budget, C2.07.04 The DWT budget: four comparators, five wishes).
 
 ## 4. Hardware constraints
@@ -119,7 +119,13 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020002-1 | PMU-SRAM crash record | NULL stores under remap 1 | record CRC fails | discard record | R.020002-1 |
 | C.020002-2 | a peripheral register | wild store into an aliasing 64 KiB slot (if slots alias: HU1) | idle audit of shadows | re-init block | R.020002-3 |
 
-## 8. Open questions
+## 8. Protection and security
+The map is flat and shared by every agent (A2.00.01 D2). What an attacker class can reach: any native code — every address in
+this table (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); DMA masters — every RAM and peripheral they reach ([A2.08.05 What each DMA controller reaches](../08-dmac/05-reachability.md)); USB host — nothing directly (slave-only core,
+F.020001-22 in [A2.00.01 SoC overview: the RKNanoD-G in the AP30](01-soc-overview.md)). The PPB is the one hardware-enforced boundary (unprivileged access faults). Defence: the
+allow-list validator (R.020002-3), cost one range compare per accepted pointer.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | What are the three words the boot ROM leaves at 0x0305_0000? | T.02.011-D | dump 0x0308_8000-0x0308_800B from a minimal image right after entry, cold boot and after a soft reset: first word 0x30 on both | varying or zero words | whether a ROM hand-off block can be used as a hardware record source |
@@ -128,11 +134,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](01-soc-overview.md); [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../../physics/04-buses-and-signals/01-ahb-lite.md).
 - Down: C2.01.02 Core A's map: today's layout and the design's changes (core A placement map), C2.01.05 Core A's vector table (vector table), C2.07.05 Null and low addresses on both cores (null and low addresses), A0.00.03 Memory maps at a glance: both cores' address maps and the five RAMs as hardware.
 - Sideways: [A2.00.03 Address map, core B](03-address-map-core-b.md) (core B), [A2.00.08 Holes, aliases and false "accesses" in the map](08-holes-and-aliases.md) (holes), [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md) (bit-band), [A2.03.04 Boot ROM and the remap bit](../03-sram-and-boot-rom/04-boot-rom-and-remap.md) (remap), [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](../../startup/01-mask-rom/01-rom-paths.md) (ROM paths).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, REC:T31, REC:T32, ARM-DDI0337H, REC:T10, v7M-ARM, munix@8e4d7b4, REC:T35, REC:M3, NOTES:hardware.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, REC:T31, REC:T32, REC:T34, ARM-DDI0337H, REC:T10, v7M-ARM, munix@8e4d7b4, REC:T35, REC:M3, NOTES:hardware.

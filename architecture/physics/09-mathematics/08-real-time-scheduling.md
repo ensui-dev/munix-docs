@@ -182,7 +182,13 @@ machine (gapless) must fit its transient inside the lead (the join lemma, § 3.2
 | C.010908-1 | the audio stream (a gap) | a non-preemptible step longer than the lead; a read behind a write | underrun counter; decode high-water marks | the zero-behind ring plays silence | R.010908-2, -7 |
 | C.010908-2 | the proof's assumptions (WCET, card latency, interrupt rates) | hardware or input outside the model | run-time watches (high-water marks, read histogram, interrupt budgets) | degrade with a message | C12.07.01 Why run-time checks stay where proofs exist: the five reasons |
 
-## 8. Open questions
+## 8. Protection and security
+
+Interrupt sources controlled by outside parties (the USB host K4, the Bluetooth UART, card detect, buttons) must not be able to starve the system: budgets make each a
+bounded, reported failure (R.010908-6). Hostile files can choose the worst legal decode step (FLAC's 65,535-sample blocks): loops are clamped and admission refuses what
+cannot fit (R.010908-2) rather than underrunning (C11.03.01 Audio files). None of these effects persists past the stream or the reset.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -192,7 +198,7 @@ machine (gapless) must fit its transient inside the lead (the join lemma, § 3.2
 | Can the timer interface make T → 0? | T.01.919-H: schedule two timers 1 tick apart and one in the past; count handler entries per tick | one entry handles all due timers; periodic timers skip periods | repeated entries in a loop → enforce T_min in the driver | R.010908-6 |
 | Does core B implement 5 priority bits? | T.05.052-W: write 0xFF to a core-B IPR byte, read it back | 0xF8 (32 levels, as core A) | fewer bits → core B's level table coarsens | F.010908-15; R.010908-5 on core B |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.09.10 Worst-case execution time on a cacheless in-order core](10-wcet.md) — WCET bounds, the C_i of (3.3); [A1.09.07 Concurrency theory: what two cores without a global monitor can and cannot build](07-concurrency-theory.md) — single-writer protocols across the cores, why no cross-core ceiling is needed; [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../02-memory-physics/03-single-port-arbitration.md) — the
   bus interference term.
@@ -204,7 +210,7 @@ machine (gapless) must fit its transient inside the lead (the join lemma, § 3.2
 - **Sideways:** R1.01.01 C-1 A job on the second core: one stack, or two contexts (decode as a handler) — conflict C-1 (core-B contexts); R1.01.05 C-5 Input ring depth when decode never waits — conflict C-5 (input ring depth); R1.01.14 C-14 One priority table for every interrupt and handler level — conflict C-14 (priority maps);
   R1.01.66 C-66 Worst-case FLAC: refuse at open, or decode in sub-block steps — conflict C-66 (FLAC: refuse or sub-block steps); R1.04.01 ADR: the kernel boundary is "may it wait?" (handler versus program) — the kernel boundary record; C3.06.03 The dispatcher's two contexts: decode as a handler, open/seek and jobs as threads — core B's two thread-level contexts.
 
-## 10. Sources
+## 11. Sources
 
 - Arm DDI 0337G §§ 5.5-5.6; DDI 0337H § 3.9.1, § 6.3; DDI 0403E B1.4, B1.5, B3.4; RKNanoD TRM V1.0 § 2.3, t2-1; SD Physical Layer Simplified Specification 3.01 ([S]);
   RFC 9639; REC:T0, REC:T10, REC:M3; munix@8e4d7b4 kernel/src/time.c.

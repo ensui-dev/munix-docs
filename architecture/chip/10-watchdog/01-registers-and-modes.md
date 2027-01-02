@@ -33,7 +33,7 @@ WD2, WD4 **[U]**; usage rules **WORKING**.
 | F.021001-12 | A kick that lands exactly at zero generates no interrupt | [V] | TRM-RKNanoD-1.0 ch20.3 |
 | F.021001-13 | The stock watchdog start (called from the stock start routine) first writes TORR 13 and a CR with a 64-pclk reset pulse, interrupt-first mode and EN clear, kicks, then sets EN by a read-modify-write of CR; TORR 13 → 2^29 pclk ≈ 10.7 s at the 50 MHz boot APB, ≈ 21 s to reset; the stock watchdog handler (IRQ 8) prints a short message (after clearing remap, [A2.10.03 Watchdog: what its reset resets and keeps](03-reset-scope.md)); the stock watchdog kick has ~60 callers, including inside long loops (the stock core-B start's 200,000-poll wait, library scan, thumbnail decode); the stock main-menu service rewrites TORR at run time; the stock watchdog stop (the stock reboot routine and the stock power-down routine) clears CR.EN by RMW **and** gates pclk_wdt (so stock never tested whether EN is clearable) | [V] | stock-V1.7.8 |
 | F.021001-14 | WD1 answered: stock does enable the watchdog although its first CR write has EN clear — the stock watchdog start sets EN by the RMW after it | [V] | stock-V1.7.8 |
-| F.021001-15 | MUNIX: gate on, reset released, TORR set (TORR 9, from the kernel's system start), kick, interrupt-first mode; kicked by the idle task (checked at most every 50 ms) **and** at the expiry of the `wd_wake` timer, each time only while every critical task is on time (`k_wd_all_ok`): a user task that hogs the CPU starves idle but does not reset a healthy system. An interrupt storm or a kernel spin masks both paths. | [V] | munix@8e4d7b4:soc/rknanod/kport/ktime.c:88-97 · munix@8e4d7b4:kernel/src/sched.c:325-340, 570-580 · munix@8e4d7b4:soc/rknanod/system/system.c:113 |
+| F.021001-15 | MUNIX: gate on, reset released, TORR set (TORR 9, from the kernel's system start), kick, interrupt-first mode; kicked by the idle task (checked at most every 50 ms) **and** at the expiry of the `wd_wake` timer, each time only while every critical task is on time (`k_wd_all_ok`): a user task that hogs the CPU starves idle but does not reset a healthy system. An interrupt storm or a kernel spin masks both paths. Gaps: no CCVR progress check after start; no re-arm hook on APB changes in code (**MUNIX, not fixed**) | [V] | munix@8e4d7b4:soc/rknanod/kport/ktime.c:88-97 · munix@8e4d7b4:kernel/src/sched.c:325-340, 570-580 · munix@8e4d7b4:soc/rknanod/system/system.c:113 |
 | F.021001-16 | Kick cost: one APB store ≈ 80 ns | [M] [D] | REC:T10 |
 
 
@@ -82,8 +82,8 @@ Forced by the facts above; no design choices. Each row names the document that a
 | --- | --- | --- | --- | --- | --- | --- |
 | R.021001-1 | Only the interrupt-first mode (RMOD = 1) gives software a last chance before the reset (one ISR, at the first timeout); in reset mode (RMOD = 0) the reset comes at the first timeout with no record | D3; F.021001-2 | one ISR (≈ 50-200 cycles to write the record) per pre-warning [D] | no crash record | SETTLED (forced by F.021001-2) | C10.04.02 pre-warning duties |
 | R.021001-2 | A kick certifies only that the kicking code ran; a kick issued behind a health check of every critical task certifies the system tasks from any context (idle or timer path, C-33); a kick from core B or an unconditional kick in a loop certifies nothing beyond that loop | D2 | one health check every ≤ 50 ms (≈ 1-2 % of core A at 200 MHz before the pacing; ≈ 0.1 % after) [D] | hangs hidden | SETTLED C-33 (idle + timer path) | C10.04.01 watchdog period design; C1.01.09 watchdog contract |
-| R.021001-3 | A watchdog that is gated, held in reset or (if WD2 refutes) disabled reads a frozen CCVR, and a stray store can change TORR/CR: only a moving CCVR and a shadow compare show it is alive | D4 | 2 CCVR reads after start + 3 loads per kick [D] | silent protection loss | SETTLED (forced by D4) | C10.04.01; C1.01.09 |
-| R.021001-4 | The watchdog has no lock key, so its gate and reset belong to the CRU owner only | F.021001-10 | 0 [D] | watchdog stopped | SETTLED (forced by F.021001-10) | B5.00.03 (no operation gates it); C1.01.02 refusal list |
+| R.021001-3 | A watchdog that is gated, held in reset or (if WD2 refutes) disabled reads a frozen CCVR, and TORR/CR can be changed by any store, a stray one included (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**): only a moving CCVR and a shadow compare show it is alive | D4 | 2 CCVR reads after start + 3 loads per kick [D] | silent protection loss | SETTLED (forced by D4) | C10.04.01; C1.01.09 |
+| R.021001-4 | One store to CLKGATE8 bit 15 or SOFTRST1 bit 15 stops the watchdog (no lock key, no privilege check) **MUNIX, not fixed**, so its gate and reset belong to the CRU owner only | F.021001-10 | 0 [D] | watchdog stopped by one store | SETTLED (forced by F.021001-10) | B5.00.03 (no operation gates it); C1.01.02 refusal list |
 | R.021001-5 | TORR takes effect only at the next kick, and gate/reset order matters: gate on → reset released → TORR → CR → kick → CCVR check | F.021001-5; D4 | ≈ 6 APB writes at start [D] | period not applied; unnoticed dead WDT | SETTLED (forced by F.021001-5) | B3.02.08 first set-up: watchdog and timers (the start stage arms it early with a long period) |
 | R.021001-6 | The period is 2^(16+TORR)/f_pclk: it must exceed the longest legitimate gap between health-checked kicks (T ≥ ≈ 0.7 s with a 500 ms critical period) and should recover a hang before the listener gives up (reset ≤ ≈ 3 s) | D1 | 0 [D] | false resets / slow recovery | SETTLED C-60 (v1 TORR 8 at 24-25 MHz) | C10.04.01 |
 | R.021001-7 | The watchdog has no usable off switch (C-68): long operations must be bounded and let the health path kick, never be protected by disabling it | F.021001-8 | 0 [D] | unprotected windows | SETTLED C-68 | C10.04.01; B5.01.15 |
@@ -117,20 +117,31 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.021001-1 | a storage write in flight | watchdog reset tears it | next boot's consistency checks | crash-consistent formats | write paths crash-consistent; "reset at any instruction" is a normal event |
 | C.021001-2 | boot path | watchdog reset inside a SYS_REG3 marker window | — | another reset | marker written last, immediately before the planned reset ([A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md)) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). |
 
-## 8. Open questions
+## 8. Protection and security
+Dangerous rows: CRR = 0x76 from a wrong context hides a hang forever (no hardware detection; defence R.021001-2); CR.EN = 0
+(if clearable), gate 0x8F, reset 0x1F → silent protection loss (CCVR check, CRU owner table); TORR = 15 → 2^31 pclk ≈ 43 s at 50 MHz,
+172 s at 12.5 MHz (read-back at each kick); TORR = 0 + kick → 65,535 pclk = 2.6 ms at 25 MHz, resets during any long critical section
+(boot counter detects loops); CR bit 1 = 0 → reset on the first timeout, the pre-warning crash record never runs (read-back); CR bits 4:2
+harmless (the CRU stretches resets anyway); a CLKSEL1 change scales the period by 2^Δk ([A2.10.02 Watchdog: clocking](02-clocking.md)). Any code reaching 0x4012_0000
+can disable protection, kick forever or force a reset by TORR = 0 (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); a forced reset is also a path to act on a planted SYS_REG3 marker
+([A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md)). Core B must not be able to kick: a hung core A kicked by a healthy (or hostile) core B defeats the watchdog — core B's
+health is supervised by core A's heartbeat, not by the WDT. The WDT is not an independent watchdog against native attackers (any code can reach it); the external
+8 s cut is ([A2.28.01 What the chip lacks for security](../28-absent-security-hardware/01-what-the-chip-lacks.md)).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| WD2: can CR.EN be cleared once set? Start the WDT (TORR 13), write CR with EN = 0, read CR and CCVR twice 1 ms apart | T.02.300-D | EN stays 1, CCVR keeps falling | EN reads 0 and CCVR stops (EN is clearable) | class S membership; R.021001-7 |
+| WD2: can CR.EN be cleared once set? Start the WDT (TORR 13), write CR with EN = 0, read CR and CCVR twice 1 ms apart | T.02.300-D | EN stays 1, CCVR keeps falling | EN reads 0 and CCVR stops (EN is clearable: software can disable the watchdog with one store; add to the dangerous set) | class S membership; R.021001-7 |
 | WD4: can core B kick or configure the WDT? Core B writes CRR = 0x76 while core A watches CCVR | T.02.301-D | CCVR jumps back up (no per-core restriction) | no effect | core-B kick exclusion is software-only or free |
 | Which cores take line 8? | T.02.056-W ([A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md)) | | | |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (line 8), [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset survival), [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) (clock death).
 - Down: C10.04.01 Watchdog period design (period design), C10.04.02 Watchdog pre-warning duties and re-arming (pre-warning duties), C10.04.03 Watchdog blind spots (blind spots), C3.04.02 Watchdog feed: health checks, from the idle path and the timer path (watchdog feed), [B6.00.02 Reading the evidence and classifying the last reset](../../startup/08-boot-choice/02-classification.md) (classification).
-- Sideways: [A2.10.02 Watchdog: clocking](02-clocking.md) (clocking), [A2.10.03 Watchdog: what its reset resets and keeps](03-reset-scope.md) (reset scope), A2.00.10 Registers with whole-chip effects.
+- Sideways: [A2.10.02 Watchdog: clocking](02-clocking.md) (clocking), [A2.10.03 Watchdog: what its reset resets and keeps](03-reset-scope.md) (reset scope), [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, munix@8e4d7b4, REC:T10, REC:T22 2027-01-01, REC:T35 2027-01-01, REC:M3.

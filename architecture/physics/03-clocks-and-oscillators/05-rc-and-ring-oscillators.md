@@ -71,8 +71,10 @@ with σ ≥ 1 rounded to integers.
 *Assumptions.* F.010305-12 (white jitter, κ ≈ 10⁻³ [U]); f_ro unknown [U].
 *Derivation* [D]: C = 10⁶ (5 ms at a 200 MHz ring) → σ_C ≈ 1 → H_min ≈ 1.3 bits; C = 10⁷ → σ_C ≈ 3.2 → H_min ≈ 3.0 bits. Slow drift
 with temperature and supply is not entropy: only the **difference of consecutive counts** is. Supply noise from periodic digital
-activity can pull the ring (injection locking), making counts more regular; an attacker would need physical access to the supply. Credit until measured: **0.5 bit per 5 ms sample**; 256 credited bits → 512 samples → ~2.6 s, once per device.
-Health tests on the differences (F.010305-13) discard a failing batch. The pool, conditioning and the other sources are not this page's; the entropy mathematics in A1.09.06 entropy.
+activity can pull the ring (injection locking), making counts more regular; an attacker would need physical access to the supply
+(attacker class K7). Credit until measured: **0.5 bit per 5 ms sample**; 256 credited bits → 512 samples → ~2.6 s, once per device.
+Health tests on the differences (F.010305-13) discard a failing batch. The pool, conditioning and the other sources are in C11.04.02
+entropy sources and C11.04.03 pool and health tests; the entropy mathematics in A1.09.06 entropy.
 *Breaks if* the ring is locked to a periodic supply disturbance (counts constant or periodic: health tests fail, credit 0).
 
 ### 3.5 RC oscillators as fallback clocks
@@ -88,11 +90,12 @@ changes the PMU counters' real duration by the ring's unknown frequency [U] (A1.
 | --- | --- | --- | --- | --- | --- |
 | R.010305-1 | Anything paced against an RC oscillator has a period known only to ±5 % per unit plus temperature drift, and its phase against our clocks walks a full period in ~28 s: pacing needs the measured period and cannot hold a phase without feedback. The pacing: C8.01.09 tear free theorem, A3.07.06 refresh and scan. | § 3.1, § 3.2; F.010305-1, -2 | RAM 4 B (the measured period) [D] · code ≈ 20-40 B [D] · cycles: one timestamp per flush · battery 0 | tearing and judder that wander every ~28 s; wrong timing on another unit (±5 %) or temperature | SETTLED (forced by F.010305-1, -4) |
 | R.010305-2 | A ring-oscillator count has an unknown scale against temperature and supply: it can serve only as a relative indicator (boot fingerprint, temperature drift after calibration), never as a control input or an absolute temperature. Its use: C10.06.02 overheating. | § 3.3; F.010305-10, -11 | RAM ≈ 4-8 B (reference count) [D] · code ≈ 40-80 B [D] · cycles: a ~1 ms window per read (≈ 1.1 µs of register work) · battery: PVTM power while sampling [U] + T.01.305-W | decisions on a number with unknown scale | SETTLED (forced by F.010305-10, -11) |
-| R.010305-3 | Ring-oscillator entropy is unmeasured (κ and f_ro [U]) and injection-lockable: only consecutive-count differences carry it, and only a conservative credit (0.5 bit per 5 ms sample until measured) with health tests is defensible, never as the only source. The pool: a later part. | § 3.4; F.010305-12, -13 | RAM ≈ 1 KiB for a 512-sample health window [D] · code ≈ 200-400 B [D] · cycles: 512 samples × 5 ms ≈ 2.6 s once per device · battery: PVTM power for 2.6 s [U] | a key with far less entropy than assumed | SETTLED (forced by F.010305-12) for the law; credit WORKING |
+| R.010305-3 | Ring-oscillator entropy is unmeasured (κ and f_ro [U]) and injection-lockable: only consecutive-count differences carry it, and only a conservative credit (0.5 bit per 5 ms sample until measured) with health tests is defensible, never as the only source. The pool: C11.04.02 entropy sources, C11.04.03 pool and health tests. | § 3.4; F.010305-12, -13 | RAM ≈ 1 KiB for a 512-sample health window [D] · code ≈ 200-400 B [D] · cycles: 512 samples × 5 ms ≈ 2.6 s once per device · battery: PVTM power for 2.6 s [U] | a key with far less entropy than assumed | SETTLED (forced by F.010305-12) for the law; credit WORKING |
 | R.010305-4 | The PVTM's standing current is undocumented; only powering it while sampling bounds it. The register use: A2.05.06 pvtm. | F.010305-9 | RAM 0 · code ≈ 8 B (one enable/disable) · cycles: the 1 µs start sequence per sample · battery 0 | an unknown standing current | SETTLED (forced by F.010305-9) |
 
 Rules that apply this law (home elsewhere): display pacing from the measured period (A3.07.06 refresh and scan, C8.01.09 tear free
-theorem); PVTM as a relative heat indicator after calibration (C10.06.02 overheating); PVTM as one entropy source; PVTM register use (A2.05.06 pvtm).
+theorem); PVTM as a relative heat indicator after calibration (C10.06.02 overheating); PVTM as one entropy source (C11.04.02 entropy
+sources, C11.04.03 pool and health tests); PVTM register use (A2.05.06 pvtm).
 
 ## 5. Edge cases
 
@@ -119,7 +122,16 @@ None that damages state: an RC oscillator's drift only mistimes open-loop synchr
 oscillator is read-only. The related hazard of a mis-set PMU low clock (counters stretched to seconds) is a register hazard of GRF/PMU
 (A2.05.03 sleep flow, A2.06.01 registers).
 
-## 8. Open questions
+## 8. Protection and security
+
+- **Entropy manipulation (attacker class K7).** An attacker with supply access can pull the ring by injection (more regular counts);
+  health tests detect the gross case; the credit is conservative; the installer's CSPRNG is the preferred source (C11.04.02 entropy
+  sources). Weakest path: a subtle lock that passes the health tests lowers the real entropy silently; persistent only in keys made
+  during it.
+- PVTM registers are GRF registers: kernel-only (a stray write to PVTM_CON2 can stretch the PMU's wake counters to seconds,
+  A2.06.01 registers).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -129,20 +141,22 @@ oscillator is read-only. The related hazard of a mis-set PMU low clock (counters
 | Does C4 set the frame rate? | **T.03.223-W** (home A3.07.06 refresh and scan) | 16.7 / 18.9 / 23.8 ms ± 5 % | unchanged | E.010305-3 |
 | Is a TE line reachable? | **T.03.222-B** | no TE at any SoC pin (as drawn) | TE routed | § 3.2 (closed-loop pacing) |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A2.05.06 PVTM: the on-chip ring-oscillator monitor](../../chip/05-pmu/06-pvtm.md) — the PVTM registers and start sequence; [A3.07.06 JD9853 panel: refresh and scan](../../board/07-jd9853-panel/06-refresh-and-scan.md)
   — the panel's scan direction, period and frame-rate register; [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) —
   how process, voltage and temperature move gate delays.
 - **Down:** C8.01.09 The tear-free theorem: F = 1 − (N − 1)\|T_r − T_w\| / T_f —
-  open-loop pacing against the measured period; C10.06.02 Heat: no sensor, indirect signs, margins — heat
+  open-loop pacing against the measured period; C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits
+  — the PVTM among the entropy sources; C11.04.03 Pool and health tests: SHA-256 pool, SP 800-90B tests, the credited bits a key needs
+  — conditioning and health tests; C10.06.02 Heat: no sensor, indirect signs, margins — heat
   handling without a thermometer.
 - **Sideways:** [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the crystals these oscillators are compared with, and the
-  DAC's RCO; A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests — min-entropy and the health-test cutoffs; [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../08-energy-storage-and-heat/05-heat.md)
+  DAC's RCO; [A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests](../09-mathematics/06-entropy.md) — min-entropy and the health-test cutoffs; [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../08-energy-storage-and-heat/05-heat.md)
   — the heat sources and the missing sensor; [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](../07-electromechanics-and-perception/04-lcd-physics.md) — LC
   response slowing in the cold.
 
-## 10. Sources
+## 11. Sources
 
 - JD9853 Preliminary V1.01 § 8.4; RKNanoD TRM V1.0 ch. 4 pp. 81-82 (GRF_PVTM_*), ch. 15 t15-1, t5-2 and ch. 5 registers; CS43198
   DS1156F2 § 4.5.1.

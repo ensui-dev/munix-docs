@@ -36,7 +36,7 @@ place in these orders is in [A3.02.03 RT6863: pops, and its order with the DAC a
 | F.A30104-4 | PDN_HP → PDN_DONE (clocks running, polled every 1 ms; one run, core 200 MHz) from a settled −40 dB, volume set to mute just before: 44.1 kHz 95.4 ms, 48 / 88.2 / 96 / 176.4 / 192 kHz 86.9 ms, so **86.9-95.4 ms at every rate**; 48 kHz from −20 dB 107.4 ms; from −14 dB a single mute write 113.4 ms (48 kHz) / 123.1 ms (44.1 kHz), a stepped fade (+6 codes every 3 ms) leaves 2.6 ms. At 176.4 kHz a first run measured 272.5 ms with the I2S clock at twice the rate (the 176.4 kHz divider error of munix@8e4d7b4, fixed in munix@f475d31); corrected 86.9 ms (second run; the other rates repeated within 0.1 ms) | [M REC:T22 2027-01-01 page 8; second run 2027-01-01] | `REC:T22` |
 | F.030104-13 | Crystal off: PDN_HP, then MCLK to the RCO, at least 150 µs, then PDN_XTAL | [V DS1156F2 § 5.12.7 p. 82; § 4.1.7 p. 26] | `DS:CS43198` |
 | F.030104-14 | Stock power-down at player exit: mask all interrupts, PDN_HP only, then everything (writing 0xFF to the read-only 0x0F0000 on the way), then ASP only; no PDN_DONE wait. An earlier MUNIX build wrote PDN = 0xFE at once in a routine with no caller | [V stock V1.7.8; S for the earlier build] | `STOCK:V1.7.8` · `NOTES:spec-audio` |
-| F.030104-15 | MUNIX's `cs43198_output_off` clears a stale PDN_DONE, unmasks it, sets PDN_HP, polls every 0.5 ms for up to 300 ms, and returns failure **without** setting PDN_ASP if PDN_DONE never came; `cs43198_power_down_all` switches MCLK to the RCO first (0x010006 = 0x06), spends two reads (> 150 µs), then PDN = 0xFE, and has no caller | [V munix@8e4d7b4:drivers/cs43198/cs43198.c; services/player/player.c (`off_dac`, `off_now`, `dac_cut`)] | `CODE:munix@8e4d7b4` |
+| F.030104-15 | MUNIX's `cs43198_output_off` clears a stale PDN_DONE, unmasks it, sets PDN_HP, polls every 0.5 ms for up to 300 ms, and returns failure **without** setting PDN_ASP if PDN_DONE never came; `cs43198_power_down_all` switches MCLK to the RCO first (0x010006 = 0x06), spends two reads (> 150 µs), then PDN = 0xFE, and has no caller. The player's power-off path does its own PDN_HP → PDN_DONE wait (≤ 80 ms, 1 ms polls, at 8e4d7b4; 400 polls since 9b1920e), then PDN_HP + PDN_ASP, stops I2S and drops GPIO2_2 without switching the crystal off first | [V munix@8e4d7b4:drivers/cs43198/cs43198.c; services/player/player.c (`off_dac`, `off_now`, `dac_cut`)] | `CODE:munix@8e4d7b4` |
 | F.030104-16 | Click of the DAC alone at PDN_HP enable or disable: ±50 µV typ, ±100 µV max (A-weighted) | [V DS1156F2 Table 3-4 p. 14] | `DS:CS43198` |
 | F.030104-17 | With HV_EN = 1, VP must be ≥ 3.3 V; below −11 dBFS the output runs from ±VCP (≈ ±1.8 V), above from ±VP_LDO (±3.0 V with HV_EN = 1, ±2.6 V with HV_EN = 0); up-switch ~20 µs, down-switch after 5.5 s hysteresis | [V DS1156F2 § 4.3 p. 28-31, § 4.3.2 p. 30, § 7.5.10 p. 114, Table 3-16 p. 21] | `DS:CS43198` |
 | F.030104-18 | VD power-on reset threshold 1.15 V rising, 0.95 V falling; after POR all registers default | [V DS1156F2 Table 3-16 p. 21, § 4.1.6 p. 26] | `DS:CS43198` |
@@ -122,7 +122,12 @@ by volume steps before PDN_HP shortens the wait to ≈ 3 ms; the cost of every O
 | C.030104-1 | DAC control logic (unresponsive state) | ASP/XSP/DSDIF or the MCLK source powered down before PDN_HP/PDN_DONE | NAK or no PDN_DONE | GPIO2_2 low ≥ 1 ms, full set-up | R.030104-2 |
 | C.030104-2 | VL rail (half-powered chip) | GPIO2_2 low with I2S or pull-ups driving high | wrong or no answers after power-up | all inputs low, supply off, full set-up | R.030104-2; [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](02-interfaces.md) R.030102-1 |
 
-## 8. Open questions
+## 8. Protection and security
+K3 code can run any order (e.g. stop the clocks under a live output), locking the DAC until a supply cut (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); the damage is loss of audio,
+not of hardware, and does not persist: GPIO2_2 always recovers it [D]. No K1/K2 path without an escape. The defence is code review and one
+driver (prevention against bugs only). No security-relevant state lives in these sequences.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | PDN_DONE with clocks vs stopped (partly answered by F.A30104-3; its 176.4 kHz timing part answered (REC:T22 second run), F.A30104-4) | T.03.102-W | soft mute 130 ms + PDN_HP, clocks on: ≤ 5 ms; clocks stopped: none in 500 ms, then ≤ 130 ms after restart | PDN_DONE without clocks: the order does not matter | R.030104-2 |
@@ -132,7 +137,7 @@ by volume steps before PDN_HP shortens the wait to ≈ 3 ms; the cost of every O
 | VP on VSYS or a regulator? | T.03.014-C | VSYS | fixed rail | R.030104-4 |
 | GPIO2_2 = RESET or regulator EN; if EN, what asserts RESET after VP (F.A30104-1)? | T.03.002-C (extended to pin 28's net) | regulator EN, RESET held by an RC or supervisor | RESET pin on GPIO2_2 (VIH in the VP domain), or RESET tied high | R.030104-1, D6 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](02-interfaces.md) — pins, levels and t_PUD.
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — where VP, VA, VD and VL come from.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — what each reset leaves on the board.
@@ -148,7 +153,7 @@ by volume steps before PDN_HP shortens the wait to ≈ 3 ms; the cost of every O
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — the clock sources these steps switch.
 - [A3.01.11 CS43198: energy per state](11-energy.md) — what each powered state draws.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

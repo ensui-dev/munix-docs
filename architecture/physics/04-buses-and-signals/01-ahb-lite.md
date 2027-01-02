@@ -11,13 +11,13 @@ timeout, no retry, no split**. So (1) a slave that never raises HREADY (clock ga
 on a Cortex-M3 that stall also blocks every exception entry: only the watchdog or a power cut ends it; (2) one outstanding transfer per
 master makes a non-posting bridge's throughput 1 / its round trip; (3) NONSEQ vs SEQ decides who pays an SRAM wait state; (4) HPROT is
 carried but nothing on this chip is documented to check it.
-**Status:** protocol facts [S] (spec not held) and [V] (Cortex-M3 TRM); the hang [M]; constraints SETTLED or WORKING per row.
+**Status:** protocol facts [S] (spec not read first-hand) and [V] (Cortex-M3 TRM); the hang [M]; constraints SETTLED or WORKING per row.
 
 ## 2. Facts
 
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
-| F.010401-1 | One master per AHB-Lite bus. A transfer has an address phase and a data phase; the next transfer's address phase overlaps the current data phase, so a zero-wait slave delivers one transfer per cycle. | [S] (spec not held) | Arm IHI 0033A *AMBA 3 AHB-Lite Protocol Specification* |
+| F.010401-1 | One master per AHB-Lite bus. A transfer has an address phase and a data phase; the next transfer's address phase overlaps the current data phase, so a zero-wait slave delivers one transfer per cycle. | [S] (spec not read first-hand) | Arm IHI 0033A *AMBA 3 AHB-Lite Protocol Specification* |
 | F.010401-2 | A slave extends the data phase by holding HREADY low (wait states); while HREADY is low the next address phase is held too. | [S] | IHI 0033A |
 | F.010401-3 | AHB-Lite has no timeout and no RETRY/SPLIT; the only ways to end a data phase are HREADY high or an ERROR response from the slave. | [S] fact + [D] "nothing else can end a data phase" (§ 3.1) | IHI 0033A |
 | F.010401-4 | HTRANS marks NONSEQ / SEQ / IDLE / BUSY; HBURST the burst type; HMASTLOCK a locked sequence an interconnect must not interleave; HPROT carries privileged/user, data/opcode, bufferable, cacheable. Whether any slave or interconnect uses HPROT is the integrator's choice. | [S] | IHI 0033A |
@@ -108,7 +108,7 @@ core) and to document the dependency ([A2.02.06 The write buffer: when a store i
 | R.010401-3 | Cross-domain streams are bounded by 1 / latency, not by bus width: a crossing in an inner loop costs 6-15 cycles per word. Where shared data lives is the choice: C2.00.02 Bank roles (BM-1). | § 3.4 | RAM 0 · code 0 · cycles 0 (placement) · battery 0 | 6-12× slower loops; a card stream into HIGHRAM at 48 MHz cannot keep up | SETTLED (forced by F.010401-6, REC:T10) |
 | R.010401-4 | Hot code and hot data of one core on the same RAM port pay a collision per data access (the only concurrency this topology offers is by port). The placement is the choice: C2.00.03 Code and data separation on core A (C-4). | § 3.6 | RAM 0 · code 0 · cycles 0 (placement; bank pressure [U] + ledger) · battery 0 | +0.63 / +1.22 cycles per data access at 48 / 200 MHz (REC:T10 B3) | OPEN C-4 |
 | R.010401-5 | On a shared port the arbitration policy is undocumented: no timing below ~1 µs may rest on instruction counts there. The applying rule: [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](../../chip/02-bus-matrix-and-bridges/03-arbitration-and-contention.md). | F.010401-5 | RAM 0 · code 0 · cycles 0 (time from TIMER instead of counted loops) · battery 0 | timing that changes with unrelated traffic | SETTLED (forced by F.010401-5) |
-| R.010401-6 | HPROT is not a protection mechanism here: no slave is documented to check it; privilege is enforced only by what the kernel lets code address. | F.010401-4; RKNanoD TRM V1.0 (absence) | RAM 0 · code 0 · cycles 0 · battery 0 | a design relying on HPROT-based denial would have none | SETTLED (forced by F.010401-4 + [V absence]) |
+| R.010401-6 | HPROT is not a protection mechanism here: no slave is documented to check it; privilege is enforced only by what the kernel lets code address (C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix). | F.010401-4; RKNanoD TRM V1.0 (absence) | RAM 0 · code 0 · cycles 0 · battery 0 | a design relying on HPROT-based denial would have none | SETTLED (forced by F.010401-4 + [V absence]) |
 
 ## 5. Edge cases
 
@@ -137,7 +137,16 @@ core) and to document the dependency ([A2.02.06 The write buffer: when a store i
 | C.010401-1 | whole-system liveness | stall on a dead target (§ 3.1) masks all interrupts; DMA and peripherals run on; writes in flight may be torn | watchdog reset; PMU-SRAM step marks | reboot through the start stage | R.010401-1 |
 | C.010401-2 | data in a FIFO register | a restarted multi-store (STM abandoned at an exception and restarted, or inside an IT block; an abandoned multi-access may repeat accesses to Normal memory) writes twice | none in hardware | next frame / transfer | single STR/STRH to FIFO registers; FIFO blocks mapped so no LDM/STM reaches them (DDI 0403E.e § A3.5; DDI 0337G § 5.10) |
 
-## 8. Open questions
+## 8. Protection and security
+
+Every master reaches every slave: no MPU on either core [M REC:T0, REC:M3], no documented bus firewall, HPROT unchecked (R.010401-6) [V
+absence]. A bug or hostile code that can form an address can (a) write any RAM or register, (b) gate a bridge or matrix clock and hang the
+chip (availability), (c) program a DMA master and write anywhere as that master. Reach: any native code on core A or core B has full reach;
+the containment is that only the trusted program and checked code run natively (C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix)
+and that the kernel is the only programmer of CRU gates, DMA and bridges. Residual: a kernel bug. Detection: watchdog + step marks
+(detection, not prevention). Persistence: none from the bus itself; a hang ends at the next reset.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -147,7 +156,7 @@ core) and to document the dependency ([A2.02.06 The write buffer: when a store i
 | Are holes inside 64 KiB peripheral slots decoded? | T.01.406-D | high offsets read 0 or fault | mirrors of live registers | syscall address checks |
 | Is the mailbox stall longer than the watchdog period? | T.01.402-W (same image, mailbox step) | stall ends with core-B clocks back | watchdog reset | E.010401-6 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.02.02 The SRAM response-cycle model](../02-memory-physics/02-response-cycle-model.md) — the one wait state per NONSEQ read that SEQ beats
   avoid; [A1.01.07 Metastability and synchronisers: asynchronous inputs, MTBF, why a 2-pclk GPIO debounce is useless](../01-cmos-and-logic/07-metastability-and-synchronisers.md) — why a crossing costs ≈ 4
@@ -164,7 +173,7 @@ core) and to document the dependency ([A2.02.06 The write buffer: when a store i
 - **Sideways:** [A1.04.02 APB: two pclk per access, PREADY, and the missing byte strobes of APB2/3](02-apb.md) — the APB behind the AHB2APB bridge and its 2-pclk law; [A1.09.10 Worst-case execution time on a cacheless in-order core](../09-mathematics/10-wcet.md)
   — where the bus term enters a worst-case execution time.
 
-## 10. Sources
+## 11. Sources
 
 - Arm IHI 0033A, *AMBA 3 AHB-Lite Protocol Specification* (not held: [S]).
 - Arm DDI 0337G, *Cortex-M3 TRM r2p0*, § 1.6, § 5.5, § 5.10 t5-9, ch. 12 (§ 12.3, 12.4, 12.4.2, 12.5, 12.11), § 18.3; Arm DDI 0403E.e

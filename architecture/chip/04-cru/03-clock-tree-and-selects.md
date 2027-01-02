@@ -35,7 +35,7 @@ pclk) at the same instant. Only clocks on the **24 MHz select**, the **ACODEC PL
 | F.020403-19 | Arm requires FCLK ≥ 2.5 · STCLK for the SysTick reference (one reading of DDI 0337H ch8.2.2); a second reading of ch6 gives "STCLK must stay below half of FCLK, so the divider must give at least 3"; both give CLKSEL0[6:4] ≥ 2 (÷3) | [V] | ARM-DDI0337H ch8.2.2, ch6 |
 | F.020403-20 | usb480m exists only while the USB PHY runs | [V] | TRM-RKNanoD-1.0 CRU selects |
 | F.020403-21 | The crystal-divided mode covers 24 MHz down to 375 kHz (÷64); stock uses it at or below 24 MHz | [V] | TRM-RKNanoD-1.0 MODE_CON [13:8] · stock-V1.7.8 |
-| F.020403-22 | GPIO2_3 is the charger "full" status input on the AP30; the test-clock output (CLK_OBS) is one of its mux functions | [V] | TRM-RKNanoD-1.0 GRF mux · NOTES:hardware |
+| F.020403-22 | The test-clock output (CLK_OBS) can be muxed onto GPIO2_3, which on the AP30 is the charger "full" status input (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | [V] | TRM-RKNanoD-1.0 GRF mux · NOTES:hardware |
 
 
 
@@ -89,7 +89,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020403-2 | UART1 (Bluetooth) and the SD hosts lose framing or data if their source clock moves mid-transfer: on the 24M select they are immune to core-clock changes; on the PLL select a change must wait for the end of the transfer | § 3.3 | UART1: 0 (24M select; 1.5 MBd exact, 115,200 Bd +0.16 %); SD: card clock limited to 24 MHz on the 24M select (vs 36-50 MHz from the PLL) or a lock held for the transfer [D] | Bluetooth garbage; card errors mid-transfer | SETTLED (forced by F.020403-4, -10, -12) | B5.01.14 door op 14 BT power and UART1; B5.01.05 door op 5 MSHC host; C6.01 block layer (transfer lock) |
 | R.020403-3 | The SysTick reference dividers CLKSEL0[6:4] (core A) and [10:8] (core B) must give ÷3 or more (STCLK < FCLK/2.5); the reset value ÷4 satisfies it | F.020403-19 | 0 (reset value kept) [D] | SysTick reference out of the core's specification | SETTLED (forced by F.020403-19) | B3.02.01 first set-up: clocks; B5.01.01 |
 | R.020403-4 | usb480m exists only while the USB PHY runs (F.020403-20): a core, the bus or any block clocked from it stops when the PHY suspends | F.020403-20 | 0 [D]; using usb480m would cost the PHY's mA-class power | clock death when the PHY suspends ([A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md)) | SETTLED (forced by F.020403-20) | B5.01.01 (never a core source); C9.02 USB session for UART1/EBC uses |
-| R.020403-5 | GPIO2_3 is the charger status input on the AP30 and stays an input (its CLK_OBS mux function is never selected) | F.020403-22 | 0 [D] | the charger status can't be read, and the pad fights the charger's output | SETTLED (forced by F.020403-22) | B3.02.04 first set-up: pins and board lines; B5.01.10 pin function (never muxed) |
+| R.020403-5 | The test-clock output CLK_OBS can be muxed onto GPIO2_3, which on the AP30 is driven by the charger status output: muxing it drives a clock against that output, so GPIO2_3 stays an input (its CLK_OBS mux function is never selected) | F.020403-22 | 0 [D] | a clock driven against the charger status output: the charger status can't be read, and the pad fights the charger's output (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) ⚠ **Can make the player unusable for good:** a clock driven against the charger's status output can damage that output or the pad for good. | SETTLED (forced by F.020403-22) | B3.02.04 first set-up: pins and board lines; B5.01.10 pin function (never muxed) |
 
 
 
@@ -118,19 +118,26 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020403-1 | SD data, panel transfer, UART bytes | a PLL_MUX_CLK step mid-transfer on a PLL-selected peripheral | CRC / timeout / framing errors | retry | R.020403-1, -2; [A2.04.06 Frequency-change procedure](06-frequency-change-procedure.md) |
 | C.020403-2 | watchdog period, SysTick, I2C speed | APB/system divider changed without re-deriving the pclk counters | resets with no fault record; I2C NACKs | re-derive | notification in C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen |
 
-## 8. Open questions
+## 8. Protection and security
+The selects are as dangerous as the gates: K3 code moving a consumer to usb480m or to slow mode, or driving CLK_OBS onto GPIO2_3,
+reaches clock death, silent mis-timing or electrical contention with the charger ([A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md), C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defence: only the clock manager
+writes CLKSEL/MODE_CON ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md)). Cost: none beyond confinement.
+
+> ⚠ **Can make the player unusable until reset:** a consumer moved to a dead clock source (clock death) leaves a player that looks dead, and the watchdog is not expected to end it (not measured yet). Holding Power for about 8 s cuts the power and restarts the player.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does MODE_CON[4] usb480m with the PHY off stop a consumer? | T.02.157-W | UART1 on usb480m (CLKSEL9[7:6] = 2) with the PHY suspended: a byte never leaves, USR.BUSY stays set | the byte goes out (usb480m falls back to 24M with the PHY off) | R.020403-4's strength; class C list in [A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md) |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../../physics/03-clocks-and-oscillators/03-clock-trees-and-dividers.md) (clock trees and dividers), [A2.04.01 CRU registers and write-mask semantics](01-registers.md), [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](02-plls.md).
 - Down: [A2.00.05 Clock domains, by consumer](../00-overview/05-clock-domains.md) (clock domains by consumer), [A2.04.06 Frequency-change procedure](06-frequency-change-procedure.md), C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen (clock-change notification), C4.01.05 PLL-off playback: the crystal as a deeper state, steady or between decode batches.
 - Sideways: [A2.01.09 SysTick: the core's 24-bit timer](../01-cortex-m3-cores/09-systick.md) (SysTick), [A2.10.02 Watchdog: clocking](../10-watchdog/02-clocking.md) (watchdog clocking), [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](../11-timers/01-block.md) (timers), [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../18-mshc/04-clocking-and-low-power.md) (MSHC clocking), [A2.14.02 UART1 route A: the link to the Bluetooth module](../14-uart/02-uart1-for-bluetooth.md) (UART1),
   [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../24-acodec/02-audio-pll.md) (ACODEC PLL), C7.01.02 PLL chain and exact rates (audio PLL chain), [A2.05.06 PVTM: the on-chip ring-oscillator monitor](../05-pmu/06-pvtm.md) (PVTM), [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md) (mux hazards).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, stock-V1.7.8.

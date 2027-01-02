@@ -90,14 +90,17 @@ from the kernel's code ledger (F2.00.01, B0.00.03, C0.00.03, D0.00.03). This doc
 ## 7. Corruption modes
 None of its own: code placement only. A damaged door block is B5.00.04's case.
 
-## 8. Open questions
+## 8. Protection and security
+None specific. Moving set-up into the door does not isolate it (no MPU): the door is as reachable as the kernel (B5.00.05).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
-| Same behaviour after the move | T.12.021-E | same picture, song, start time | differences | the R4 step |
+| Same behaviour after the move | T.12.021-E | same picture, song, start time | differences | the migration step |
 | Which owners hold the ≈ 29 KB of run-once code | T.B3.205-H: attribute every start-only symbol of the traces to kernel / firmware / shared services by the build map | mostly firmware (library, interface, settings) | a large kernel share (then the kernel has run-once code of its own to place) | R.B30103-1 |
 | Panel re-init and a clock change through the door in the emulator | T.B3.206-E | both succeed with the door; no set-up code in the kernel image | set-up needed in the kernel | E.120204-1/2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B0.00.03 The start-up budget: code, RAM, time and energy that start-up owns](../00-front/03-startup-budget.md) — where the moved code is counted.
 - [B0.00.04 Who sets up what: per resource, today's owner, the proposed first set-up, the door operation, the kernel's decision and operation](../00-front/04-who-sets-up-what.md) — the per-resource owner table this document feeds.
 - [B5.00.08 What the door costs: per call, in bytes, in audit time, and whose budget pays](../06-setup-door/08-costs.md) — the door's own table and check bytes.
@@ -108,7 +111,7 @@ None of its own: code placement only. A damaged door block is B5.00.04's case.
 - D0.00.03 namix's budget: code, memory per bank, CPU per core and energy — where the start phase is counted.
 - C2.00.03 Code and data separation on core A (C-4) — the use windows behind the 30,706 B.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX@8e4d7b4 (soc/rknanod/first/first.c, soc/rknanod/system/system.c, soc/rknanod/ld/sections.ld); AP30-BUILD-MAPS-2026-12 (build maps and
 symbol sizes of the 2026-12-31, n36 and rc2 builds); AP30-EMU-TIMELINE-2026-12 (use-window traces); R1 rulings SD-45, SD-48.

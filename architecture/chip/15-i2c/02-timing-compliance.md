@@ -27,6 +27,7 @@ of ≲ 10 kΩ exist. The controller caps the bus at 400 kHz. Status: formula SET
 | F.021502-10 | Stock's speed routine: div = ⌈pclk_kHz/(8·kHz)⌉; L = ⌊(div − 2)/2⌋, H = ⌈(div − 2)/2⌉ → H ≥ L (the opposite of what Fast mode needs); it recomputes at every open | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021502-11 | Today's split: div = ⌈pclk/(8·scl)⌉ (never faster), H+1 = div/2, L+1 = the rest (the low phase gets the odd count); the player opens the DAC bus at 400 kHz, once, from the pclk of that moment; both core-A states keep pclk = 25 MHz | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/i2c/i2c.c, services/player/player.c, soc/rknanod/coreclk/coreclk.c |
 | F.021502-12 | Stock: RTC read at 200 kHz, RTC write at 100 kHz, DAC at 400 kHz; the stock APB is 75 MHz in the computed cases | [V stock V1.7.8] | STOCK-V1.7.8 |
+| F.021502-13 | Measured per part on the DAC bus (the middle one of 32 tries each): at 375 kHz START and STOP 4.13 µs each, one byte 29.79 µs, six bytes 156.29 µs, so 25.3 µs for each further byte (9 bit times are 24.0 µs); mode 01 without a register byte 55.0 µs (two bytes), with one register byte 110.92 µs (four bytes and a second START). At 100 kHz: START 6.88 µs, STOP 9.17 to 9.63 µs, one byte 99.0 µs, six bytes 548.17 µs | [M REC:T43, one unit] | REC:T43 |
 | F.A21502-1 | The CS43198 read with a preamble is an aborted write — address (W), three MAP bytes, the control byte, **STOP**, then **START**, address (R), data — not a repeated START; today's driver reads exactly so (a 5-byte write, then a separate read transaction) and keeps whichever controller read form answers | [V CS43198-DS § 4.x Fig. 4-31] + [V munix@8e4d7b4] | CS43198-DS Fig. 4-31; MUNIX@8e4d7b4 drivers/cs43198/cs43198.c |
 
 ## 3. Derivation
@@ -66,7 +67,8 @@ misinterpret an address or write a wrong register [D].
 | RTC read of 9 registers at 390.6 kHz | 12 | 110 | 282 µs |
 
 Measured end to end at pclk 25 MHz with CLKDIV 0x00030003 (390.6 kHz): a register write 163-165 µs, a read 201-216 µs [M REC:T22
-2027-01-01 item 9] — the derived bus times plus the driver's START/STOP polling and the gap between the preamble and the read. At
+2027-01-01 item 9] — the derived bus times plus the driver's START/STOP polling and the gap between the preamble and the read. Timed per part (F.021502-13, REC:T43):
+at 375 kHz START and STOP take 4.13 µs each and each byte after the first 25.3 µs, ≈ 1.3 µs more than its nine bit times. At
 375 kHz (PV-36) each bus time grows by 4 %: 149 / 179 µs [D]. Plus software: today's driver polls START/STOP (a few APB accesses per
 µs) and parks through the data phase; stock adds 1 ms per access (its open routine's reset delay): a volume change of two registers
 costs ≥ 2 ms of blocking main-loop time in stock [D].
@@ -100,7 +102,12 @@ costs ≥ 2 ms of blocking main-loop time in stock [D].
 | C.021502-1 | slave registers | SCL above the slave's limit (CLKDIV too small or pclk raised without recompute) → a misread address/data | NAKs, read-back mismatch | re-init the slave | R.021502-2/-3 |
 | C.021502-2 | bus timing margin | t_LOW below the specification | intermittent errors on a Fast-mode slave | the spec-driven split | R.021502-1 |
 
-## 8. Open questions
+## 8. Protection and security
+CLKDIV is safety-relevant only indirectly: an overclocked bus can turn a benign write into a write of a different register (D3).
+Containment: the block is kernel-only (A2.15.01 R.021501-6); the init checks the SCL (R.021502-3). Weakest path and persistence: as
+A2.15.01 § 8.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021502-1 | T.A2.526-W (scope / logic analyser on the DAC pads): CLKDIV (4, 4), capture SCL during a read | high time 1.28 µs + t_r, period ≈ 2.56 µs + t_r + t_f (SCL monitored) | exactly 2.56 µs regardless of t_r: no SCL monitoring; stretching does not work | F.021502-2, E.021502-2 |
@@ -108,17 +115,17 @@ costs ≥ 2 ms of blocking main-loop time in stock [D].
 | Q.021502-3 | T.A2.527-W (device): run the player with CLKDIV = 0x00020004 for 30 min of volume changes | no NAK, no error | errors: keep (4, 4) for the DAC, (5, 3) only for Fast-mode slaves | R.021502-1 |
 | Q.021502-4 | T.A2.528-C (board continuity): the pull-up rail | 3.3 V or VL 1.8 V identified | — | F.021502-9, level domains |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.15.01 I2C controllers (I2C0-2)](01-block.md) — phases and registers; [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../04-cru/09-reachable-operating-points.md) — the pclk each point gives; [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md) — the DAC's control-port limits; [A3.00.08 Voltage domains, level translation and back-powering](../../board/00-board/08-voltage-domains.md) — the pull-up rail question.
 - Up (physics): [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](../../physics/04-buses-and-signals/04-open-drain-and-i2c.md) — rise times and pull-ups.
 - Down: C1.01.14 I2C: transactions for named devices — the driver contract; [B5.01.09 I2C controller init, re-time and bus recovery (door operation 9)](../../startup/07-door-operations/09-i2c-init-recover.md) — I2C init and re-time; C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — pclk consumers re-timed at a regime switch; C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — volume writes.
 - Sideways: [A2.15.04 I2C devices per bus and route](04-devices-per-bus.md) — which slave limits apply; [A3.15.01 AT85163S RTC: identity and registers](../../board/15-at85163s-rtc/01-identity-and-registers.md) — the RTC's bus limit.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch22.1.1, ch22.3.2; RK-DS-1.8 pin table.
 - CS43198-DS (DS1156F2) tables 3-11, 3-20, Fig. 4-29..4-31 (via A3.01.02 for the chip facts).
 - NXP UM10204 I2C-bus specification [S].
 - MUNIX@8e4d7b4: soc/rknanod/i2c/i2c.c, services/player/player.c, drivers/cs43198/cs43198.c, soc/rknanod/coreclk/coreclk.c.
-- STOCK-V1.7.8 (speed routine, RTC and DAC access routines). REC:M7a-M7d, REC:T22, REC:T24.
+- STOCK-V1.7.8 (speed routine, RTC and DAC access routines). REC:M7a-M7d, REC:T22, REC:T24, REC:T43 (munix docs/t43.md @e578cf4).

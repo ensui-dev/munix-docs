@@ -73,7 +73,7 @@ for the set while playing [D from F.030202-13].
 | E.030202-1 | Bluetooth connected, listener wants the wired output silent | GPIO2_1 high, GPIO1_4 high | T.03.032-C |
 | E.030202-2 | Watchdog reset while playing | pins fall to pulls (if GPIO resets) or stay driven (if not): silence must not depend on software | T.03.123-W, T.03.015-W |
 | E.030202-3 | USB power arrives while playing: 4.5 s of silence | pause and resume after ~5 s; cause unknown (an ALC5686 start holding a mute? a supply soft-start?) | T.03.020-B |
-| E.030202-4 | A stray IOMUX write selects another function on GPIO2_1 | never (the pin stays a GPIO); detection by a read-compare of the IOMUX register | none |
+| E.030202-4 | K3 code muxes GPIO2_1 to PWM3 (or a stray IOMUX write selects another function on it): unmuted bursts at the PWM rate | never (the pin stays a GPIO); detection by a read-compare of the IOMUX register | none (C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix) |
 | E.A30202-1 | A fault while Bluetooth plays | GPIO1_4 low is not enough (−52 to −60 dB remains on the speaker); the DAC must be muted or powered down too | T.03.032-C (with the stream open) |
 
 ## 6. Optimisations
@@ -86,7 +86,13 @@ for the set while playing [D from F.030202-13].
 |---|---|---|---|---|---|
 | C.030202-1 | silence state | a stray GPIO write or mux change releases the mute or enables the amplifier | GPIO DR/DDR/IOMUX read-compare at events | re-assert | R.030202-6, read-compare |
 
-## 8. Open questions
+## 8. Protection and security
+K3 can drive any of these lines or remux them (no MPU; GRF and GPIO are ordinary memory). Consequences: loud output (with the DAC's level),
+Bluetooth silenced, or bursts from PWM3 on the mute line (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Nothing persists past the next start (entry hygiene re-drives them). Defence: one
+owner (C1.01.04 Pins: functions, pulls and routes (GRF)), board-file direction checks, and a GPIO/GRF read-compare at events (detection).
+Residual: K3 acts between the checks.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Where does GPIO2_1 act; where does the module listen? (C-2) | T.03.032-C | GPIO2_1 reaches a mute after the amplifier, or the module's analog input taps ahead of U7 | GPIO2_1 = U7 MUTE and the tap behind the amplifier (then REC:T36 needs another explanation) | C-2, R.030202-1 |
@@ -95,7 +101,7 @@ for the set while playing [D from F.030202-13].
 | What holds the 4.5 s silence on USB insertion | T.03.020-B | a line held ≈ 4.5 s by the ALC5686 or its supply | a supply dip + ramp on the amplifier's supply | E.030202-3 |
 | Does the amplifier enable have an internal pull-down? | T.03.015-W (same run: the enable pin left floating) | pulled down: stays off | floats on | D3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.14 Control surface (every electrical lever)](../00-board/14-control-surface.md) — every line in one table.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — the pins and their domains.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — what each reset leaves on these lines.
@@ -110,7 +116,7 @@ for the set while playing [D from F.030202-13].
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../04-ac6956c-bluetooth/05-timeouts-and-audio-input.md) — where the module listens.
 - R2.04.01 Results ledger: device records and verdicts — the Bluetooth records behind F.A30202-1.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -66,14 +66,20 @@ pull-ups; if they sit on a switchable rail it could [U]. Condition: contacts clo
 |---|---|---|---|---|---|
 | C.030901-1 | Volume level | contact wear, ESD glitches → spurious counts | INVALID counter; plausibility clamp (C8.05.03 Detents and plausibility: hysteresis, signed sums, a clamp above any human spin, and the faulty wheel) | ignore | C8.05.01 Wheel decoding: a Gray-table ×4 decoder on sampled levels, never a wrong-direction count |
 
-## 8. Open questions
+## 8. Protection and security
+The wheel is the volume control, hence a hearing-safety input: only the input service turns wheel states into steps, apps cannot inject steps, and the
+volume service clamps the rate (C8.05.05 Volume safety at the wheel: three independent bounds between a fault and the ear,
+C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit). Code that can write GPIO2's direction or the wheel's pad pulls
+(attacker class K3) can fake or hide turns; nothing persists (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Physically anyone holding the player can turn it: that is its purpose. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Pull-up rest current | T.03.237-B | battery current difference 00 vs 11 rest: 0.1-0.7 mA | none (pull-ups off at rest or very weak) | O.030901-1, F.030901-11 |
 | Where the pull-ups are and their value | T.03.238-C | resistance from each phase pad to the 3.3 V net: 10-100 kΩ external | pull-ups inside the module only | O.030901-1, F.030901-11 |
 | Δ_min and bounce vs speed | T.03.234-W | see A3.09.02 | see A3.09.02 | C8.05.02 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](../../physics/07-electromechanics-and-perception/02-quadrature-encoders.md) — the decoder lemmas used in § 3.2.
 - [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../../chip/07-gpio/03-interrupts-debounce-wake.md) — the interrupt types and the wake source.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — balls, domain and pulls of GPIO2_0 and GPIO2_9.
@@ -85,7 +91,7 @@ pull-ups; if they sit on a switchable rail it could [U]. Condition: contacts clo
 - C8.05.05 Volume safety at the wheel: three independent bounds between a fault and the ear — rate limits on volume changes.
 - C1.01.30 Volume wheel (ALPS encoder, rotation) — the wheel driver contract.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

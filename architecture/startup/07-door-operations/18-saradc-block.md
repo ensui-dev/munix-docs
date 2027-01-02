@@ -115,7 +115,12 @@ undocumented power-up delay before the first conversion (F.B50118-5). `saradc_st
 |---|---|---|---|---|---|
 | C.B50118-1 | the converter's configuration (power bit, divider) | a stray CTRL or CLKSEL6 store; a restart racing a conversion; a handler tearing a read-modify-write | the driver's timeouts; the idle audit of CLKSEL6 and the power bit (B5.00.03) | restart through DOOR-17 | one lock for the pair with read-modify-write on both sides (R.B50118-3); no call from a handler (R.B50118-10); one owner per field |
 
-## 8. Open questions
+## 8. Protection and security
+The converter measures the battery and the key ladder; a stray write can only make readings wrong or absent, which the driver detects by
+its timeouts and the battery service treats as "voltage unknown" (no safety limit trusts a single sample). The loader's own key check
+reads the ADC before any MUNIX code runs, so no MUNIX state can block the hardware recovery path.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Restart in the emulator: converter forced silent, restart under the driver's lock, no reset under a running conversion, read-backs pass | T.B5.190-E | conversions resume; no overlap | a lost power bit or an overlap | R.B50118-1, -3, -6 |
@@ -123,7 +128,7 @@ undocumented power-up delay before the first conversion (F.B50118-5). `saradc_st
 | Power-up-to-conversion delay after the power bit | T.A2.508-W | a fixed delay of a few clocks | longer, or a settle in ms | E.B50118-4, O.B50118-1 |
 | Emulator: the ADC interrupt raised while the driver holds the lock mid read-modify-write; the handler asks for a restart | T.B5.192-E | no DOOR-17 call from the handler, no spin; the task restarts it; the power bit never lost | a call from the handler, a hang, or CTRL written back stale | R.B50118-10 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.13.01 SARADC block, clock and conversion timing](../../chip/13-saradc/01-block-and-timing.md) — the registers, the clock limits and the conversion time.
 - [A2.13.02 SARADC reference: what the converter measures against](../../chip/13-saradc/02-reference.md) — what GRF_VREF_CON may mean and why nobody writes it yet.
 - C1.01.12 Converter (SARADC) — the conversions, the lock and the restart decision that stay in the kernel.
@@ -131,7 +136,7 @@ undocumented power-up delay before the first conversion (F.B50118-5). `saradc_st
 - [B5.01.17 What stays out of the door: hot paths and the panic path](17-what-stays-out-of-the-door.md) — why conversions are operations.
 - [B0.00.04 Who sets up what: per resource, today's owner, the proposed first set-up, the door operation, the kernel's decision and operation](../00-front/04-who-sets-up-what.md) — the SAR-ADC's row per layer.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch3 CLKGATE0/9, CLKSEL6, SOFTRST1; ch17) · DS-RKNANOD-V1.8 (table 3-6, feature list) · MUNIX@8e4d7b4 · AP30-LOADER-STUDY ·
 AP30-STOCK-FW · AP30-RECOVERY-RECORDS (REC:M3b, REC:T22)

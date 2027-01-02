@@ -154,7 +154,14 @@ conversions/s = 11-15 µW plus the CPU wake-ups; at 20 ms, 50/s.
 | C.010703-2 | input availability | ADC hung (no EOC): clock gated, converter powered down | a conversion without interrupt within 4 ms | power-cycle the converter (CTRL bit 3), reset through the CRU | one owner of the CRU and SARADC registers |
 | C.010703-3 | every code's scale (battery especially) | a stray GRF_VREF_CON write (trim ± 4 % or reference off) | GRF shadow compare | rewrite; re-assert before each battery decision | one GRF owner |
 
-## 8. Open questions
+## 8. Protection and security
+
+The ladder is input-only; a hostile program can fake a key only by writing the input service's state: events come only from the input service
+and consumers get copies. The Function key (a ladder key, code 0x002) opens the system sheet; the interface app's own key table may remap it,
+and with any other app in front Function always opens the sheet (C-56; the trusted path is the sheet, delivered to the system only;
+C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over, D3.00.02 The system sheet: what Function opens over a running app, what it shows, and how it confirms). Holding a key physically is the owner's own denial of service; the screen-off policy limits what it can do.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -164,7 +171,7 @@ conversions/s = 11-15 µW plus the CPU wake-ups; at 20 ms, 50/s.
 | Battery channel disturbed by switching; converter above 1 MHz | **T.03.241-W**: ADC0 right after ADC1 vs after ADC0; codes and noise at div 23 and div 11 | equal within 2 codes; same codes at 2 MHz | a systematic offset; errors at 2 MHz | R.010703-7, O.010703-3 |
 | Are ADC channels 2-7 usable? | T.03.241-W extended: static values of ADC2-7 | stable readings of whatever is bonded | noise or rail | spare-channel plans |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../06-analog-and-audio-physics/07-sar-adcs.md) — SAR sampling, the reference and ratiometry; [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](01-contact-bounce.md) — bounce and debouncing (bounce is upward here);
   [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../04-buses-and-signals/08-io-pads.md) — analogue-only balls and pads.
@@ -173,7 +180,7 @@ conversions/s = 11-15 µW plus the CPU wake-ups; at 20 ms, 50/s.
   the reference and its TRM conflict.
 - **Sideways:** [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../05-esd-latchup-emc/01-esd.md) — single-sample rejection of ESD; R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — conflict C-12; R1.01.17 C-17 Key-ladder borders: midway or just below the higher key — conflict C-17.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 §§ 17.1, 17.3, 17.4, 17.6, CRU (clk_saradc), GRF_VREF_CON, ch. 5; RKNanoD DS V1.8 feature list, t2-8, t3-1, t3-2, t3-6, pin
   table (preliminary); EVK schematic pp. 6, 8 ([S EVK]); public AP30 game-emulator findings (a second unit's codes); munix@8e4d7b4

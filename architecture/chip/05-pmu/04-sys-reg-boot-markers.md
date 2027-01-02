@@ -10,7 +10,7 @@ writes AIRCR = 0x05FA0007), lost at power loss (the 8 s cut); SYS_REG0-2 are mea
 MUNIX's reset request, SYS_REG3 over the watchdog and the global soft reset is not read. At every boot the loader reads SYS_REG3's low 16 bits:
 **0x18BF** → MaskROM USB (before touching storage), **0x18AF** → loader USB mode (converted to 0x18EF), **0x18EF** → one more loader-mode
 boot, **0x18CF** → try FW2 first (sticky; the loader writes it before trying FW2, and 0x18DF before FW1). So one store plus any soft reset
-can send the next boot into MaskROM USB (whoever holds the cable loads code) or roll back to FW2. Rules: SYS_REG3 is written only by the
+can send the next boot into MaskROM USB (whoever holds the cable loads code) or roll back to FW2 (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Rules: SYS_REG3 is written only by the
 reboot path, last, from a closed enum; the start stage reads and reports the marker; SYS_REG0-2 can carry a secondary survival record
 (measured to survive). Facts SETTLED ([V] loader behaviour, [M]); rules WORKING.
 
@@ -98,7 +98,18 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020504-1 | the next boot path | SYS_REG3 corrupted by a stray store | the start stage sees an unexpected marker (after the fact) | another reset / the 8 s cut | R.020504-1, never-mapped |
 | C.020504-2 | the survival record | stray store to SYS_REG0-2 | record checksum | ignore the record | magic + CRC |
 
-## 8. Open questions
+## 8. Protection and security
+- **MaskROM by one store**: native code (or an app after an escape) plants the MaskROM marker and causes a soft reset →
+  the next boot is MaskROM USB → whoever holds the cable loads and runs arbitrary code (F.020504-16) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. No hardware prevents it [V TRM]. ⚠ **Can make the player unusable until reset:** the marker decides what the next reset starts (loader USB mode, FW2 again, or MaskROM USB). Holding Power for about 8 s clears it and starts FW1; with D-pad Right held it lands in loader USB mode.
+- **Loader mode by one store**: 0x18AF/0x18EF → the next boot exposes the whole internal flash, IDB included, to a USB host without a key
+  press; the stock vendor CDB sets the same marker from any computer, but stock leaves the USB PHY asleep, so that loader never shows on USB (an open decision for MUNIX, § 1).
+- **Rollback**: 0x18CF makes a stale FW2 run after every soft reset.
+- Defence: SYS_REG3 in the never-mapped set; the reboot API takes a closed enum (one compare); the start stage reports an unexpected marker
+  (detection: it cannot prevent the loader acting first); DMA targets exclude 0x5000_0000-0x5003_FFFF; PMU_SYS_REG3 in the idle audit
+  ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)). Residual: trusted base (kernel) code, and the physical paths (button entry, K6), are untouched by any of this. Cost: zero at run time
+  beyond the kernel-only rule.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Answered 2027-01-01: SYS_REG0-2 survive a watchdog reset and the 0xFDB9 global reset (F.020504-4) | REC:T40 | marks kept | — | R.020504-4, O.020504-1 |
@@ -106,12 +117,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.05.01 PMU registers, owners and status](01-registers.md) (registers), [A2.03.05 PMU-SRAM: the RAM that survives resets](../03-sram-and-boot-rom/05-pmu-sram.md) (PMU-SRAM).
-- Down: [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](../../startup/01-mask-rom/01-rom-paths.md) (ROM paths), [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md) (no cause register), C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM (breadcrumb record),
+- Down: [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](../../startup/01-mask-rom/01-rom-paths.md) (ROM paths), C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence (loader and MaskROM), [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md) (no cause register), C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM (breadcrumb record),
   [B4.00.01 The hand-over record: layout, and why each field crosses](../../startup/05-handover-record/01-record-layout.md) (hardware record), [B7.00.02 Allowed slot pairs](../../startup/09-images-slots-recovery/02-allowed-pairs.md) (allowed slot pairs), [B6.00.04 The start stage's attempt counter and slot switch (with a termination proof)](../../startup/08-boot-choice/04-attempt-counter-and-slot-switch.md) (attempt counter and slot switch).
-- Sideways: [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset survival), [A2.10.03 Watchdog: what its reset resets and keeps](../10-watchdog/03-reset-scope.md) (watchdog reset scope).
+- Sideways: C11.01.04 The vendor reboot CDB: K4 → K6 escalation without a button (vendor CDB),  (U3), [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset survival), [A2.10.03 Watchdog: what its reset resets and keeps](../10-watchdog/03-reset-scope.md) (watchdog reset scope).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, munix@8e4d7b4, ARM-DDI0337G, REC:M2, REC:M13a, REC:T40.

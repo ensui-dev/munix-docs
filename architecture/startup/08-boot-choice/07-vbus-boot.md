@@ -111,14 +111,19 @@ before the start stage ran). VBUS is read once at entry: a cable that arrives wi
 |---|---|---|---|---|---|
 | C.100105-1 | a store commit | a full start's writes during the plug transient on a dead cell | record checks | the older copy | R.100105-1 (no mount), the VBUS rail rule (C9.01.02) |
 
-## 8. Open questions
+## 8. Protection and security
+A hostile host or kiosk (K4) can boot a switched-off player by supplying VBUS (it only powers it, F.100105-1); the charge path exposes no
+storage until the owner starts the player and chooses USB, which shrinks what such a host reaches on a player that was off. Dead-cell brown-outs
+(K0, E.100105-1): a minimal load is the only lever.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | VBUS-start behaviour over 10 insertions with the player off (a charger, then a computer) | T.10.122-D | charge path every time; no full start from a ghost PLAYON; a Power press > 400 ms starts the full player | any full start without a press | R.100105-1/-2; C-9 |
 | Cause of the ghost PLAYON pulse | T.09.012-B and the pull-down test of C8.04.02 | a pull-down removes it → mechanism (a) | pulses remain → (b)/(c) | C-9 |
 | Crash evidence with a VBUS start; the charge path's code size | T.B6.012-E | charge path, no audio; the crash rules only at the later full start; size reported | audio, or the crash rules applied on the charge path | E.100105-7, O.100105-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B6.00.02 Reading the evidence and classifying the last reset](02-classification.md) — the end class the start cause builds on.
 - [B6.00.06 Keys held at boot: what they choose, and why everything else means nothing](06-keys-held-at-boot.md) — Power held at entry and PLAYON at entry.
 - C8.04.02 The PLAYON window after a VBUS edge: a short high that begins just after plugging is nobody's press — the running system's PLAYON mask after a VBUS change.
@@ -130,7 +135,7 @@ before the start stage ran). VBUS is read once at entry: a cable that arrives wi
 - [A3.11.03 PLAYON rising by itself after VBUS](../../board/11-power-key-and-latch/03-playon-after-vbus.md) — the ghost pulse (its home).
 - [A3.11.01 Power key and the power latch](../../board/11-power-key-and-latch/01-latch-circuit.md) — the supply's enable OR.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 RKNANOD-EVK-SCH22 ([S]); DS-RKNANOD-V1.8 ([V prelim] input thresholds); AP30-LOADER-STUDY; AP30-STOCK-FW (start sequence, charge screen);
 AP30-RECOVERY-RECORDS (REC:T24, REC:M5, REC:M5b, currents); AP30-EMU-TIMELINE-2026-12; MUNIX@8e4d7b4 (services/power/plug.c,

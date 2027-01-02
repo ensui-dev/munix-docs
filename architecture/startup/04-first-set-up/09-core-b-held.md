@@ -25,7 +25,7 @@ hart_start) called when the kernel decides; the READY wait stays with the kernel
 | F.B30209-7 | Both MaskROM-entry paths release core B's reset with every clock on; with PD_HIGH powered core B runs whatever HIGHRAM holds | [V AP30-LOADER-STUDY § MaskROM hand-over] | AP30-LOADER-STUDY |
 | F.B30209-8 | PD_HIGH switches up in ≈ 5 µs; core B reports READY ≈ 36 µs after the load | [M REC:M3] | AP30-RECOVERY-RECORDS |
 | F.B30209-9 | The dispatcher image (≈ 5.8 KB) is kept in the resident image as the copy source; the load verifies the copy word by word | [M nm; V MUNIX@8e4d7b4 soc/rknanod/coreb/coreb.c] | MUNIX@8e4d7b4 |
-| F.B30209-10 | Whether SYSRESETREQ stops core B is not measured | [U] | T.S1-07 |
+| F.B30209-10 | SYSRESETREQ does not stop core B: it ran on until the next start, 417 ms later | [M REC:T39] | REC:T39 |
 
 ## 3. Derivation
 **Claim 1: core B needs a defined state at hand-over, not a start.** The kernel's start has no use for core B (audio starts on first use,
@@ -49,14 +49,14 @@ an own loader, core B stays held at hand-over [D].
 | --- | --- | --- | --- | --- | --- |
 | R.B30209-1 | The start-up leaves `cal_core` asserted, the PD_HIGH blocks reset and PD_HIGH off; records `masters` b5 and `ram_zeroed` b30 | Claim 1 | 0 new code (DOOR-4's stop) · ≈ 3 µs | an unknown core B during the kernel's start | WORKING |
 | R.B30209-2 | Start, stop and restart only through DOOR-4; READY awaited by the kernel | Claim 2 | ≈ 1.06 KB moved into the door | bus hang, stale mailbox | WORKING |
-| R.B30209-3 | No job calls the door or writes a global register; it asks the kernel. The line runs between roles, not cores: it holds on whichever core the CPU handler places a job | F.B30209-6 | 0 | file-parsing code reaching set-up | SETTLED (forced: jobs parse file data) |
+| R.B30209-3 | No job calls the door or writes a global register; it asks the kernel. The line runs between roles, not cores: it holds on whichever core the CPU handler places a job | F.B30209-6 | 0 | hostile-file code reaching set-up (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) | SETTLED (forced: jobs read untrusted data) |
 | R.B30209-5 | "Held" is confirmed by reading `cal_core` = 1 and PWRDN_ST off = 1 (non-zero evidence), never by the absence of activity | F.B30209-4 | 2 APB reads | an unpowered core B reads as "quiet" whatever its state | WORKING |
 | R.B30209-4 | Nothing is loaded into HIGHRAM by the start-up | Claim 4 | 0 | a live dispatcher beside the kernel's start | WORKING |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
-| E.B30209-1 | SYSRESETREQ with core B running | the start-up holds it before any RAM work | T.S1-07 |
+| E.B30209-1 | SYSRESETREQ with core B running | the start-up holds it before any RAM work | T.S1-07: answered (REC:T39) |
 | E.B30209-2 | A restart after a core-B fault | the same DOOR-4 path: mailbox, DMAC2 and accelerator reset | (C3.06.08's tests) |
 | E.B30209-3 | After a MaskROM session core B ran stale HIGHRAM, then the player was reset | held and powered off at the next start-up | T.S1-07 |
 
@@ -68,19 +68,23 @@ None: holding core B costs only DOOR-4's stop path.
 |---|---|---|---|---|---|
 | C.B30209-1 | the dispatcher in HIGHRAM | a wild store, a fault | the copy verify at start; the READY timeout | restart from the resident copy | — |
 
-## 8. Open questions
+## 8. Protection and security
+Decoder modules fed by hostile files run as jobs (today on core B, which shares all memory; **app from storage: not reachable · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**); no job is a place for set-up code or a trusted caller, on either core (R.B30209-3).
+Holding it at hand-over ends any activity a hostile file started in the previous run.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
-| Does SYSRESETREQ stop core B? | T.S1-07 | frozen | running | urgency of R.B30209-1 |
+| Answered 2027-01-02 (REC:T39): does SYSRESETREQ stop core B? No | T.S1-07 | frozen | running (the result) | urgency of R.B30209-1: needed |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.01.04 Core-B start, stop and hold (door operation 4)](../07-door-operations/04-coreb-start-stop-hold.md) — the operation that starts core B when the kernel asks.
 - [B3.02.02 First set-up of the power domains: PD_HIGH defined off, PD_LOGIC and PD_PMU untouched](02-power-domains.md) — PD_HIGH off at hand-over.
 - C3.06.12 Starting a core: the kernel's half (control block, READY protocol, the start code on core B) — the READY protocol the kernel keeps.
 - C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help — when the kernel stops or restarts core B.
 - [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../../chip/05-pmu/02-pd-high-switching.md) — the domain's timings.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-TRM-RKNANOD-V1.0 (ch3.7, fig 2-1); AP30-RECOVERY-RECORDS (REC:M3); ECHO-MINI-STUDY ([S]);
+TRM-RKNANOD-V1.0 (ch3.7, fig 2-1); AP30-RECOVERY-RECORDS (REC:M3, REC:T39); ECHO-MINI-STUDY ([S]);
 MUNIX@8e4d7b4.

@@ -80,14 +80,20 @@ chooses (e.g. 2,400 at 36 MHz, 1,200 at 18 MHz for 15 kHz), still ≥ 12× the p
 |---|---|---|---|---|---|
 | C.030802-1 | Brightness | stray write to DUTY / PERIOD | shadow compare | rewrite | C8.08.01 Corruption and scrub across display and input: one owner per register, shadow and scrub every second and on wake |
 
-## 8. Open questions
+## 8. Protection and security
+A program must not hold full brightness (battery drain) or flash the backlight (photosensitive risk): kernel-owned policy with a rate limit on large
+transitions (C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second,
+C8.02.04 Kernel-owned backlight policy: programs cannot override it). The transfer function itself has no
+security aspect; nothing persists. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Current per level | T.03.231-B | levels 1 / 50 / 70 / 100, 10 min each, screen white, music: 100 costs 60-80 mA more than 1 | < 30 mA (a smaller LED current than the relative's) | § 3.2 |
 | Turn-on delay | T.03.230-B | 4-6 µs | other | § 3.1 |
 | LED supply | T.03.232-B | see A3.08.01 | — | § 3.4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — LED physics and the averaging law.
 - [A2.12.01 PWM block (PWM0 / PWM1)](../../chip/12-pwm/01-block.md) — the shadowing and prescaler facts used in § 3.3 and § 3.5.
 - [A3.08.01 Backlight driver: identity and limits](01-identity-and-limits.md) — the pulse and pause bounds and the write order.
@@ -98,7 +104,7 @@ chooses (e.g. 2,400 at 36 MHz, 1,200 at 18 MHz for 15 kHz), still ≥ 12× the p
 - C1.01.11 PWM for the backlight — the driver contract.
 - D6.00.05 Screen time and brightness: the largest energy choices the user sees — the default level and any low-battery cap (policy).
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

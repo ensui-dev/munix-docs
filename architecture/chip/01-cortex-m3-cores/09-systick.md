@@ -27,7 +27,7 @@ SETTLED** [V]; SYST_CALIB contents open (T.02.057); role WORKING C-13.
 | F.020109-11 | Each core has its own SysTick (core B's copy is powered with PD_HIGH and lost with it) | [S] | NOTES:specs |
 | F.020109-12 | The shared TIMER block (0x400E0000): two 64-bit down-counters on the 24 MHz crystal (or pclk) with a 5-bit divider, IRQ 19 (ch0) / 18 (ch1), registers changed only while disabled; APB read ≈ 2 pclk (~80 ns at pclk 24-25 MHz, ≈ 56 ns at T-144's pclk 36); both cores can read it (core B ~12 cycles at 48 and 100 MHz, row G3). Roles (C-32): ch1 = the clock, ch0 = the deadline. Home: [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](../11-timers/01-block.md), [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](../11-timers/02-time-base-facts.md) | [S] [V] [M] | NOTES:specs · TRM-RKNanoD-1.0 ch18 · REC:T10 |
 | F.020109-13 | Stock: SysTick priority 0x88; stock modules register SysTick and take its period from a value set once per start, which stock never refreshes after a clock change, so core-B delays go wrong after any later frequency change | [V] [S] | stock-V1.7.8 · NOTES:specs |
-| F.020109-14 | munix@8e4d7b4: SysTick is the 10 kHz wheel sampler, started by an edge on either wheel phase and stopped after 50 ms without a change (`services/input/input.c:59-72, 108-162`; `INPUT_WHEEL_HZ` 10,000 in `services/input/include/munix/input.h:25`); its reload is computed from the core clock when armed (`input.c:140`); `rk_reboot` turns SysTick off before reboot (`soc/rknanod/include/rknanod/pmu.h:55`); the kernel's deadline is TIMER ch0, its clock TIMER ch1 (`soc/rknanod/kport/ktime.c:7-10`). | [V] | munix@8e4d7b4 |
+| F.020109-14 | munix@8e4d7b4: SysTick is the 10 kHz wheel sampler, started by an edge on either wheel phase and stopped after 50 ms without a change (`services/input/input.c:59-72, 108-162`; `INPUT_WHEEL_HZ` 10,000 in `services/input/include/munix/input.h:25`); its reload is computed from the core clock when armed (`input.c:140`), no retime on a clock change found (**MUNIX, not fixed**); `rk_reboot` turns SysTick off before reboot (`soc/rknanod/include/rknanod/pmu.h:55`); the kernel's deadline is TIMER ch0, its clock TIMER ch1 (`soc/rknanod/kport/ktime.c:7-10`). (An earlier reading also listed SysTick as a one-shot deadline timer; not found at this snapshot.) | [V] | munix@8e4d7b4 |
 
 
 
@@ -104,7 +104,12 @@ clock-change consumers (WDT, SysTick, UART, I2C, MSHC, VOP, PWM) → C3.03.05 Cl
 | C.020109-1 | wall-clock time | SysTick re-timed at clock changes, counted as if constant | compare with TIMER | resync from TIMER | time from TIMER on 24 MHz (C3.03.01 The time base: one crystal-locked TIMER channel for both cores); cost none |
 | C.020109-2 | the tick or sampler | a stray privileged write stops SysTick or changes its rate | time-base cross-check with TIMER | rewrite from the owner's shadow | kernel only |
 
-## 8. Open questions
+## 8. Protection and security
+SysTick is in the PPB: unprivileged code cannot read or write it (precise BusFault), so an app cannot use it as a timer or a timing
+source without a syscall [V ARMv7-M ARM DDI 0403E.e B3.1.1; Cortex-M3 TRM r2p0 DDI 0337H § 3.2.3; M REC:T34: the SCS refuses unprivileged reads]. A privileged stray write only stops or retimes it
+(C.020109-2). Core B's SysTick is private to core B; core A cannot see or reset it except by resetting core B.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | SysTick reference and calibration: read SYST_CALIB on both cores; count 24 MHz TIMER ticks for 1,000 SysTick ticks with CLKSOURCE 0; repeat with other CRU_CLKSEL0 bits 6:4 | T.02.057-W | core clock / 4 after reset; NOREF 0; some TENMS value | NOREF 1 (no reference); ratio ≠ n+1 | R.020109-1; whether CALIB is usable |
@@ -112,13 +117,13 @@ clock-change consumers (WDT, SysTick, UART, I2C, MSHC, VOP, PWM) → C3.03.05 Cl
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) (CLKSEL0 dividers), [A2.01.01 Identity and build options of the two cores](01-identity-and-options.md).
 - **Down:** C3.03.03 SysTick's role: wheel sampler while the wheel moves, profiling counter otherwise, C3.03.01 The time base: one crystal-locked TIMER channel for both cores,
   C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen, R1.01.13 C-13 SysTick's role: profiling counter only, or the wheel sampler,
   C12.03.01 Why static WCET is tractable on the RKNanoD's Cortex-M3, and the few things that make it hard (device timing checks).
 - **Sideways:** [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](../11-timers/02-time-base-facts.md) (TIMER), [A2.01.08 Sleep hardware of the core: WFI, WFE, SLEEPDEEP, sleep-on-exit](08-sleep-hardware.md), [A2.01.14 Core B: how the second core differs](14-core-b-differences.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, TRM-RKNanoD-1.0, ARM-DDI0337G, REC:T32, REC:T10, stock-V1.7.8, munix@8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, TRM-RKNanoD-1.0, ARM-DDI0337G, REC:T32, REC:T10, stock-V1.7.8, munix@8e4d7b4, REC:T34.

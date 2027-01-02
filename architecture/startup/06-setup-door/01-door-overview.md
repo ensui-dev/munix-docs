@@ -19,7 +19,7 @@ fenced surface. Hot-path operations and the panic silence stay in the kernel. St
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
 | F.B50001-1 | Neither Cortex-M3 r2p0 core has an MPU | [M REC:T0, REC:M3] | AP30-RECOVERY-RECORDS |
-| F.B50001-2 | No per-block privilege or access check is documented for any SoC block (unprivileged access faults only in the PPB), and DMA masters reach peripheral space | [V absence; V] | TRM-RKNANOD-V1.0 (no privilege or access check in any block chapter; ch8 DMA) · ARMV7M-ARM-DDI0403E B3.1.1 · CM3-TRM-r2p0-DDI0337 § 3.2.3 |
+| F.B50001-2 | No per-block privilege or access check is documented for any SoC block (unprivileged access faults only in the PPB), and DMA masters reach peripheral space; no block refused an unprivileged read on the device [M REC:T34] (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | [V absence; V; M REC:T34] | TRM-RKNANOD-V1.0 (no privilege or access check in any block chapter; ch8 DMA) · ARMV7M-ARM-DDI0403E B3.1.1 · CM3-TRM-r2p0-DDI0337 § 3.2.3 · REC:T34 |
 | F.B50001-3 | Storage is SD NAND on the EMMC host (a command/FIFO interface, no memory window); the SFC, the only controller with a continuous-read mode, has no flash fitted; so no code executes in place | [V TRM-RKNANOD-V1.0 ch SFC, MSHC; V AP30-LOADER-STUDY § SPI probe] | TRM-RKNANOD-V1.0 |
 | F.B50001-4 | The mask ROM is fixed: stores to it are ignored; no code can be added | [M REC:T31] | AP30-RECOVERY-RECORDS |
 | F.B50001-5 | Nothing of the stock loader stays resident: its RAM is reused by the image | [V AP30-LOADER-STUDY § RAM footprint] | AP30-LOADER-STUDY |
@@ -35,7 +35,7 @@ system-control space and a few instructions. So the "hidden" quality of the load
 protection unit; this chip does not.
 
 **Claim 2: therefore the door gives structure, detection and repair, not prevention.** The real boundaries on this device are separate
-chips, the external reset, the ROM and the app checker / VM. The door rests on: the checker (apps cannot form its address,
+chips, the external reset, the ROM and the app checker / VM (C11.00.06). The door rests on: the checker (apps cannot form its address,
 F.B50001-6), the builder (only kernel objects may reference its table), the CRC (detects damage), the stored original (repairs by
 reboot). It is called "checked", never "protected" [D].
 
@@ -81,7 +81,7 @@ only ≤ 100 µs on TIMER1 and returns STEP for longer waits. Details: B5.00.04 
 | R.B50001-3 | The door is described as "checked", never "protected"; no isolation claim in documents or the interface | Claims 1-2 | 0 | false security claims | SETTLED (forced by F.B50001-1..4) |
 | R.B50001-4 | Hot-path operations and the panic path stay outside the door (B5.01.17) | Claim 3 | 0 | per-block overhead; a damaged door silences nothing | WORKING |
 | R.B50001-6 | Every step of every operation is proven by reading back a value that is non-zero only if the step took effect (an unpowered block reads 0 and drops stores without a fault, REC:T35; a gated APB block drops stores, REC:T22; a powered core-B target with its bus clock gated may instead stall, REC:M3 run 2, C-71, where the watchdog and the step marker are the backstop) | REC:T35 (PD_HIGH off only), REC:T22, REC:RESET-1, REC:M3 | 1-2 APB reads per step | a silent no-op taken as done | WORKING |
-| R.B50001-5 | No job calls the door or writes a global register; it asks the kernel (by role, on whichever core the job is placed) | jobs parse file data (C5.00.01 facts) | 0 | file-parsing code reaches set-up | SETTLED (forced: jobs parse file data) |
+| R.B50001-5 | No job calls the door or writes a global register; it asks the kernel (by role, on whichever core the job is placed) | jobs read untrusted data (C5.00.01 facts) | 0 | hostile-file code reaches set-up (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) | SETTLED (forced: jobs read untrusted data) |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
@@ -102,7 +102,12 @@ only ≤ 100 µs on TIMER1 and returns STEP for longer waits. Details: B5.00.04 
 | C.B50001-1 | door code | wild store, DMA, a trusted-image bug | header CRC, per-operation CRC, idle audit (B5.00.04) | refuse + planned reboot → the start-up reloads the stored original | app checker; builder caller scan |
 | C.B50001-2 | a set-up register | stray writer | read-back audit (B5.00.03) | the door rewrites from its derived state; report | one owner per register |
 
-## 8. Open questions
+## 8. Protection and security
+Detection and repair only (Claims 1-2). The stored original's integrity at boot is CRC + build id, which detects accidents, not a party:
+a writer of the slot rewrites both. An own loader (an open decision) would keep the original outside the image, changing who can replace it through
+the file layer, not what can reach the running copy.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Idle-audit cost on the device | T.S1-09 | ≈ 0.39 ms per 5 KB at 144 MHz | > 1 ms | audit period |
@@ -111,7 +116,7 @@ only ≤ 100 µs on TIMER1 and returns STEP for longer waits. Details: B5.00.04 
 | Card identification behind the door or in the storage driver | — (open decision) | the driver (recommended) | — | DOOR-5's scope |
 | Chip sequences as data | — (open decision) | yes (recommended) | — | DOOR-8 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.00.02 Decision in C, mechanics in B: the pattern for every hardware resource managed at run time](02-decision-in-c-mechanics-in-b.md) — who decides and who writes registers, for every run-time resource.
 - [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](03-register-ownership-table.md) — which operation alone writes which field; the build check.
 - [B5.00.04 Where the door lives, its stored original, and repair by reload](04-placement-and-stored-original.md) — the fixed SYSRAM block, CRCs, reload.
@@ -123,7 +128,7 @@ only ≤ 100 µs on TIMER1 and returns STEP for longer waits. Details: B5.00.04 
 - C1.01.38 Door client: the kernel's only way to the set-up door — the kernel's only call site, version and CRC checks, result checks.
 - R1.04.14 ADR: one set-up door for first and repeated set-up — the decision record.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0; ARMV7M-ARM-DDI0403E (privilege model without an MPU); AP30-RECOVERY-RECORDS (REC:T0, REC:M3, REC:T31);
-ARMV7M-ARM-DDI0403E B3.1.1; CM3-TRM-r2p0-DDI0337 § 3.2.3; AP30-LOADER-STUDY; MUNIX-BUILD-SIZES-2027-01.
+ARMV7M-ARM-DDI0403E B3.1.1; CM3-TRM-r2p0-DDI0337 § 3.2.3; REC:T34 (device record T34 "T34: what can an app reach without privilege?", run 2026-12-31; munix docs/t34.md @21eced8, public); AP30-LOADER-STUDY; MUNIX-BUILD-SIZES-2027-01.

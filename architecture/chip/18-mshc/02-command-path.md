@@ -35,10 +35,12 @@ whether a CMDARG store under HLE replaces a queued command's argument is open (t
 | F.021802-19 | Stock's request routine waits for card busy when asked (≤ 5 s), refuses a command while `start_cmd` is still set, resets a non-empty FIFO, pre-fills ≤ 32 words for a write, sends, waits for command-done (≤ 1 s) and for data-over (≤ 5 s), decodes errors ([A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md)) and clears all statuses | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021802-20 | Stock uses bit 16 of its own flag word as "wait busy afterwards" and clears it before the CMD store; CMD bits 20:16 (`card_number` in the generic IP) are reserved here | [V stock V1.7.8] + [V TRM] | STOCK-V1.7.8; RK-TRM-1.0 ch10.4 CMD |
 | F.021802-21 | MUNIX has exactly two stores to CMD: the general one, which strips the write-direction bit, and the write store, compiled only with the block-write option | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
+| F.021802-22 | MUNIX writes CMDARG/CMD without first checking `start_cmd` = 0: after a 50 ms start-bit timeout the next call writes command registers while start may still be set → HLE, and the argument of the queued command is possibly replaced [U] (**MUNIX, not fixed**) | [V munix@8e4d7b4] + [U] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c; test T.A2.603-W |
+| F.021802-23 | MUNIX stores RINTSTS, CMDARG, CMD with no barrier (**MUNIX, not fixed**) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
 | F.021802-24 | MUNIX waits for R1b busy only after CMD7 / CMD12 (and, with writes built in, after every write and before the next): the correct set for its allowed commands | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
 | F.021802-25 | MUNIX response timeout 0xFF (TMOUT = 0xFFFFFFFF: 255 clocks; 0.64 ms at 400 kHz) | [V munix@8e4d7b4] + [D] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
 
-**CMD (+0x2C) fields**:
+**CMD (+0x2C) fields** (dangers of bits 24-28 and of any stray store: [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md)):
 
 | F-id | Statement (bit · name · the value the hardware allows or requires) | Mark | Source key |
 |---|---|---|---|
@@ -94,7 +96,7 @@ software limit (real cards need up to 3 s). The host timeout shares the counter:
 
 **D4. Ordering of the setup stores.** 0x6000_0000+ is Normal memory ([A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) F.021801-8); Armv7-M allows reordering of Normal
 accesses to different addresses [V ARM-v7M-ARM A3.7]. Cortex-M3 r2p0 issues stores in order through a one-entry write buffer
-[V ARM-M3-TRM-r2p0 (DDI 0337G) 12.11], so a barrier-less sequence works on this core; a `DMB` before the CMD store makes
+[V ARM-M3-TRM-r2p0 (DDI 0337G) 12.11], so a barrier-less sequence (F.021802-23) works on this core; a `DMB` before the CMD store makes
 it architectural at ~1 cycle, and a `DSB` before sleeping on an interrupt the store causes ensures the store has left the core
 ([A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md)).
 
@@ -110,10 +112,10 @@ is ≈ 700 core cycles at 200 MHz, ≈ 500 at 144 MHz, ≈ 170 at 48 MHz; the ho
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
 | R.021802-1 | The host does not wait for card busy: before any command except CMD12/CMD13, STATUS bit 9 must read 0, within a bounded wait | D3, F.021802-8, F.021802-49 | 0 B · ~16 B [E] · ≥ 1 AHB load per command (more while busy) · 0 | command refused or an illegal command in PRG; loader-style spurious failures | SETTLED (forced by F.021802-8, -49; SD rule [S]) | C6.01.04 Every storage wait is bounded, and waits sleep, C1.01.15 Storage host for the internal flash (EMMC controller) |
-| R.021802-2 | A store to the command registers while `start_cmd` = 1 raises HLE: before writing CMDARG/CMD, `start_cmd` must be 0; if it does not clear within the limit, a controller reset, never a second store on top | F.021802-1, F.021802-2 | 0 B · ~12 B [E] · 1 AHB load per command · 0 | HLE; argument of a queued command possibly replaced (T.A2.603-W) | WORKING (mandatory if T.A2.603-W refutes) | C1.01.15 Storage host for the internal flash (EMMC controller), C1.01.16 Storage host for the card slot (SDMMC controller) |
+| R.021802-2 | A store to the command registers while `start_cmd` = 1 raises HLE: before writing CMDARG/CMD, `start_cmd` must be 0; if it does not clear within the limit, a controller reset, never a second store on top | F.021802-1, F.021802-2, F.021802-22 | 0 B · ~12 B [E] · 1 AHB load per command · 0 | HLE; argument of a queued command possibly replaced (T.A2.603-W) | WORKING (mandatory if T.A2.603-W refutes) | C1.01.15 Storage host for the internal flash (EMMC controller), C1.01.16 Storage host for the card slot (SDMMC controller) |
 | R.021802-3 | The host window is Normal memory: only a `DMB` between the setup stores and the CMD store, and a `DSB` before sleeping on the interrupt it causes, make the order architectural | D4 | 0 B · 4-8 B · ~1-3 cycles per command · 0 | works on r2p0 by implementation only; breaks on a reordering implementation | WORKING | C1.01.15 Storage host for the internal flash (EMMC controller) |
 | R.021802-4 | No hardware event is guaranteed (no DTO after RTO, no busy timer): every wait on `start_cmd`, command-done, data-over and busy needs its own software limit (start ≤ 50 ms, command phase ≤ 200 ms, write busy ≤ 3 s are today's values) | F.021802-15, F.021802-16, D2, [A2.18.09 Known DesignWare MSHC faults and their covers](09-known-dw-faults.md) | 0 B · ~8 B per wait [E] · 1 timer read per poll turn · 0 | a hung driver on a missing event | SETTLED (forced by F.021802-15, -16) | C6.01.04 Every storage wait is bounded, and waits sleep, C3.02.05 Every wait is bounded, and sleeps when longer than ~1 ms |
-| R.021802-5 | CMD bits with lasting or card-changing effects: bit 29 = 1 for card commands; bits 24-28 = 0 always; bit 21 only in the clock procedure; bit 10 only for CMD24/25 | F.021802-6, F.021802-26..44 | 0 B · 0 B (constants) · 0 · 0 | boot-mode stuck CMD line, 1.8 V card, clock glitch mid-block, a read turned into a write | SETTLED (forced by the TRM CMD table) | C6.01.03 The hard command allow-list |
+| R.021802-5 | CMD bits with lasting or card-changing effects: bit 29 = 1 for card commands; bits 24-28 = 0 always; bit 21 only in the clock procedure; bit 10 only for CMD24/25 | F.021802-6, F.021802-26..44; [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) | 0 B · 0 B (constants) · 0 · 0 | boot-mode stuck CMD line, 1.8 V card, clock glitch mid-block, a read turned into a write | SETTLED (forced by the TRM CMD table) | C6.01.03 The hard command allow-list |
 | R.021802-6 | STATUS bit 10 resets to 1 with no card activity: card busy can be read only from bit 9 | F.021802-17, F.021802-48 | 0 · 0 · 0 · 0 | false waits on the reset value of bit 10 | SETTLED (forced by F.021802-17) | C1.01.15 Storage host for the internal flash (EMMC controller) |
 
 ## 5. Edge cases
@@ -133,24 +135,33 @@ is ≈ 700 core cycles at 200 MHz, ≈ 500 at 144 MHz, ≈ 170 at 48 MHz; the ho
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.021802-1 | the argument of a queued command | CMDARG written while `start_cmd` = 1 [U whether replaced] | HLE bit; STATUS response_index ≠ expected | controller reset, re-issue | R.021802-2 |
+| C.021802-1 | the argument of a queued command | CMDARG written while `start_cmd` = 1 (F.021802-22) [U whether replaced] | HLE bit; STATUS response_index ≠ expected | controller reset, re-issue | R.021802-2 (**MUNIX, not fixed**) |
 | C.021802-2 | the block being programmed | a command other than CMD12/CMD13 (or CMD0) to a busy card | card status errors | none for the lost block | R.021802-1, R.021805-3 |
 
+Stray CMD stores and their lasting effects on the cards: [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) § 7.
 
-## 8. Open questions
+
+## 8. Protection and security
+The CMD register is the one store that acts on the card; whoever can write it issues any command with the current CMDARG, and with
+no MPU on either core that is any code that can form the host address (core-B code included). What the card stores persists across
+every reset. The command-path defences that cost nothing: the single general CMD store site that strips the write bit (F.021802-21),
+the bit rules of R.021802-5, and HLE as a detector of a second writer (E.021802-1: detection, not prevention). Reach, parking of
+CMDARG and the fail-stop gate: [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) § 8.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021802-1 | T.A2.603-W: CLKENA = 0 without update (card clock off), store CMD13, then CMDARG = X before start clears | HLE set, queued command keeps its argument | argument replaced (then R.021802-2 is mandatory, not just safe) | R.021802-2, C.021802-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) — two clock domains, register map; C6.00.02 SD protocol facts the kernel stands on — card states, CMD13, R1 bits, spec limits;
   [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) — ordering of Normal accesses; [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md) — when a store has left the core.
 - Down: C6.01.04 Every storage wait is bounded, and waits sleep — the limits; C6.01.05 Recovery from an uncertain card state — after a timeout; C6.01.03 The hard command allow-list — which indices may be sent; C1.01.15 Storage host for the internal flash (EMMC controller),
   C1.01.16 Storage host for the card slot (SDMMC controller) — driver contracts; C3.02.05 Every wait is bounded, and sleeps when longer than ~1 ms — sleeping waits.
-- Sideways: [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) — what the command bits raise; [A2.18.09 Known DesignWare MSHC faults and their covers](09-known-dw-faults.md) — missing command-done on
+- Sideways: [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) — what the command bits raise; [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) — stray CMD stores; [A2.18.09 Known DesignWare MSHC faults and their covers](09-known-dw-faults.md) — missing command-done on
   this host family; [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](04-clocking-and-low-power.md) — the update-only command.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch10.4 CMD, STATUS, TMOUT; ch10.5.1, ch10.5.2; tables 10-1, 10-2; "Sending Stop"; ch10.6 / ch11.6 pin tables.

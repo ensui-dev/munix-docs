@@ -6,8 +6,8 @@
 Two Rockchip SPI controllers of an older layout (SPI0 0x4007_0000, SPI1 0x4008_0000; DesignWare-SSI lineage: Motorola / TI SSP /
 Microwire, 4/8/16-bit frames, 32 × 16-bit FIFOs, master or slave, dedicated DMAC1 requests 4-7). **Unused on the AP30:** the stock
 firmware never touches a register, no SPI part is on the board, and every pad route of both controllers lands on pins already used by
-the panel bus, the RTC's I2C, the wheel, the microSD lines, the Bluetooth UART or the LCD reset. By the TRM's reset values both
-controllers are clocked (PLL ÷ 8) and out of reset. What the hardware forces: a route must never be
+the panel bus, the RTC's I2C, the wheel, the microSD lines, the Bluetooth UART or the LCD reset. Today's MUNIX leaves both controllers as
+the boot ROM left them: by the TRM's reset values clocked (PLL ÷ 8) and out of reset (**MUNIX, not fixed**). What the hardware forces: a route must never be
 muxed; an inverted interrupt polarity (`SPI_IPR` = 1) asserts the idle controller's line permanently; a gated block drops stray writes
 (measured on another APB block), so gating plus reset makes the controllers inert. Status: facts SETTLED; keep-off choices are B3's.
 
@@ -67,7 +67,7 @@ DMA (requests 4-7) is needed for continuous transfers [D].
 | R.021601-2 | Every SPI pad route lands on a used function; none may be selected on this board | D2 | 0 at run time; a build-time check | panel/RTC/microSD/BT/LCD-reset conflicts | SETTLED (forced by F.021601-15) | C13 builder pin table |
 | R.021601-3 | `SPI_IPR` = 1 asserts an idle controller's line permanently | D1 | 0 (lines 27/28 stay disabled; IPR untouched) | a storm or a permanent pending line | SETTLED (forced by F.021601-11/-12) | C3 interrupt-line ownership |
 | R.021601-4 | DMAC1 requests 4-7 belong to SPI only; a channel armed on them with SPI off waits forever | F.021601-8 | 0 | a channel waiting forever | SETTLED (forced by F.021601-8) | C1.01.06 dmac1 service |
-| R.021601-5 | The SPI ranges and aliases have no hardware access protection | F.021601-1 | 0 at run time (checker range) | stray configuration | SETTLED (forced by the absent MPU) | C5.03.01 the checker |
+| R.021601-5 | The SPI ranges and aliases have no hardware access protection: any code can reach them (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | F.021601-1 | 0 at run time (checker range) | stray configuration; a second gate lost | SETTLED (forced by the absent MPU) | C5.03.01 the checker |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
@@ -94,19 +94,26 @@ DMA (requests 4-7) is needed for continuous transfers [D].
 | C.021601-4 | Bluetooth module state | SPI1B on the UART1A pads | status-poll disagreement | module power-cycle | same |
 | C.021601-5 | nothing | while gated, reset and unmuxed | — | — | — |
 
-## 8. Open questions
+## 8. Protection and security
+The controllers reach no pin without the GRF. With both SPI1 and GRF access, native code could build a waveform generator on the BT UART
+or microSD pads without CPU timing, or receive on them in slave mode; with DMA (requests 4-7) data could be streamed into the FIFO
+(exfiltration still needs pins) [D] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Containment: the GRF is kernel-only (the real gate, A2.06.07); gating + reset and the checker range
+are the second gate; cost: 3 stores at start-up. Lasting-harm class (pin fights): C11.05.04. Weakest path: kernel bugs, core-B code.
+Persistence: none in the blocks; a planted route in the GRF survives warm resets.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021601-1 | T.A2.533-D (device, read-only): at image entry, before any CRU write, read CLKGATE0-9 and SOFTRST0-3 and show them | TRM reset values (0) except the loader's UART1/ADC/EMMC-related bits | the ROM gates unused blocks itself: the baseline is partly there | F.021601-19; the whole unused-block baseline (C1.01.21, B0.00.02) |
 | Q.021601-2 | T.A2.534-W (device): hold SPI1 in reset with its clock on, write IPR = 1, release, read IPR | 0 (write lost) | 1: reset does not block APB writes; gating is needed too | E.021601-5 |
 | Q.021601-3 | T.A2.535-W (device): SPI1 clocked, out of reset, IMR = 0, IPR = 1; read NVIC ISPR0 bit 27 (line disabled) | pending | not pending: the polarity gates only unmasked sources | D1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — the block list; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE1/8, SOFTRST0; [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) and [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md) — routes are the real gate; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — a gated write is dropped; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) — requests 4-7.
-- Down: C1.01.21 Unused blocks: the keep-off policy and the reasons — the keep-off policy; [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) — gating at start-up; [B0.00.02 The state the reset, the ROM and the stock loader leave: the start stage's input](../../startup/00-front/02-state-left-by-rom-and-loader.md) — what is on at image entry.
+- Down: C1.01.21 Unused blocks: the keep-off policy and the reasons — the keep-off policy; [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) — gating at start-up; [B0.00.02 The state the reset, the ROM and the stock loader leave: the start stage's input](../../startup/00-front/02-state-left-by-rom-and-loader.md) — what is on at image entry; C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good — pin fights.
 - Sideways: [A2.19.01 SFC: the serial flash controller as a hidden bus master](../19-sfc/01-hidden-master.md) — the other serial block, not "SPI2"; C6.05.02 Proof: the settings-store ring never goes back past the last durable commit (within a stated loss bound) — what a torn microSD write costs.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch16 (pp. 295-311), ch3 (CLKSEL8, CLKGATE1/8, SOFTRST0, fig. 3-3), tables 2-1, 2-2, 5-1, 16-1..16-4; GRF p. 96.

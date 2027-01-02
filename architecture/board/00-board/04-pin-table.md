@@ -117,7 +117,16 @@ level (e.g. the mute released for a few hundred ns). Writing DR first, then DDR,
 | C.030004-1 | pin state of power / audio / USB lines | stray or buggy GRF/GPIO write, an ESD flip | compare of mux / pull / DR / DDR of the board pins against the table (~20 APB reads, ≈ 1-2 µs at a 50 MHz APB) | rewrite, count in the health record | R.030004-7; the compare |
 | C.030004-2 | two drivers on one net (contention heat in two dies) | wrong IOMUX value on STAT, PLAYON, the USB switch, the source select, the DAC I2C, or PMU_IDLE on GPIO2_7 | none electrical; indirect (charge display wrong, stuck key, Bluetooth switching by itself) | rewrite | R.030004-5 / -7 |
 
-## 8. Open questions
+## 8. Protection and security
+Without an MPU any code on core A, and core B through the APB bridge, can rewrite IOMUX / PULL / DR / DDR: cut POWERHOLD, unmute,
+flip the USB switch (handing the microphone's USB device to the computer), or create contention [D] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: only checked code
+runs natively (C5.00.01 What the silicon enforces
+— card apps run checked or in the VM); the compare of C.030004-1 is **detection**, not prevention, and pin-register writes do not
+persist across a power cycle. The GRF write mask protects other bits only against correct code. JTAG0 sits on five of these pins
+with force_jtag = 1 at reset (A3.00.06;
+C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins — what the debug port gives an attacker).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | IO domain voltages | T.03.004-B | 3.3 V on all four (or VCC_PMU 1.8 V) | any 1.8 V domain | pull currents × 0.24, switching power × 0.30, level analysis |
@@ -127,7 +136,7 @@ level (e.g. the mute released for a few hundred ns). Writing DR first, then DDR,
 | GPIO2_14's net | T.03.264-C | a part's enable or nothing | — | C-19 |
 | ADC2-7 | T.03.025-W | a rail visible on some channel | all fixed / floating | a new instrument |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../../chip/06-grf/02-pin-mux-and-pulls.md) — the mux and pull registers behind every row.
 - [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](../../chip/06-grf/06-io-domains.md) — the pads' pulls, thresholds and domains.
 - [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../../chip/07-gpio/02-rmw-and-ownership.md) — why each pin has one writer.
@@ -143,7 +152,7 @@ level (e.g. the mute released for a few hundred ns). Writing DR first, then DDR,
 - [A3.00.08 Voltage domains, level translation and back-powering](08-voltage-domains.md) — the level questions of the DAC and Bluetooth lines.
 - [A3.00.14 Control surface (every electrical lever)](14-control-surface.md) — every lever these pins give, and the never list.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

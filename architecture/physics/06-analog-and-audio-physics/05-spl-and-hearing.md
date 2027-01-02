@@ -26,7 +26,7 @@ balanced at 32 Ω. That is **108-131 dB SPL** on typical in-ears. With the NIOSH
 | F.010605-7 | The volume level 0..100 maps to −80 … −1 dB: 1 dB per level up to 41 (−40 dB), 0.5 dB per level from 41 to 81 (**level 81 = −20 dB**), 1 dB per level above 81; one wheel detent = one level (two on a fast turn below 81). (home: C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back) | [V code] | munix@8e4d7b4:sdk/include/munix/svc_player.h:53-64; services/player/include/munix/player_vol.h |
 | F.010605-8 | The start-level decisions: every start at most level 81; after a crash the player waits for Play (definitions and values: D1.00.01 Start cap and wait for Play: the values, and what counts as a start). | [S] (a product decision, not a hardware fact) | the owner's decision (2026-12-31) |
 | F.010605-9 | Stock's DAC initialisation writes 0 dB at step 10 and the listener's volume later. | [V stock V1.8.3 code] | stock firmware |
-| F.010605-10 | No MPU on either core: a stray write from anywhere can reach the PCM ring or the DAC's I2C. | [M REC:T0, REC:M3] | REC:T0; REC:M3 |
+| F.010605-10 | No MPU on either core: any bug or hostile native code can write the PCM ring or reach the DAC's I2C. (home: [A2.28.01 What the chip lacks for security](../../chip/28-absent-security-hardware/01-what-the-chip-lacks.md)) | [M REC:T0, REC:M3] | REC:T0; REC:M3 |
 | F.010605-11 | Vendor output: 61 mW per channel single-ended (1.40 Vrms at 32 Ω), 137 mW per channel balanced at 32 Ω (2.09 Vrms). | [V vendor specification] / [D] | vendor product specification; [A1.06.04 Headphone amplifiers and Class H: the DAC's rails, the VP condition, and the op-amp stage after it](04-headphone-amplifiers-class-h.md) § 3.6 |
 | F.A10605-12 | A 0 dBFS square wave has RMS = peak: +3.01 dB over a 0 dBFS sine (≈ +2.9 dB band-limited). | [D] | Fourier series of a square wave |
 
@@ -73,7 +73,8 @@ expressed in dB per 100 ms ([A1.07.02 Quadrature encoders: Gray code, bounce, th
 
 ### 3.6 The unprotected paths
 The 4.4 mm jack has no detect ([A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](03-steps-clicks-pops.md)): an insertion during playback cannot trigger a mute; only the start cap and the current level protect [M + D].
-No analogue limiter exists [U] (F.010605-2).
+Attacker class K3 (native code writing I2C1 directly) bypasses every software limit (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); no analogue limiter exists [U] (F.010605-2): this residual is why the
+boundary for native code matters most for this asset (C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit).
 
 ## 4. Hardware constraints (forced by facts; no choices)
 
@@ -109,10 +110,18 @@ No analogue limiter exists [U] (F.010605-2).
 
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.010605-1 | the listener's hearing (lasting harm) | a volume register flipped or written too high | read-back at level changes, before unmute and in silence (detection, bounded by those events) | mute; rewrite | R.010605-1..6; the native-code boundary (C5.00.01 What the silicon enforces) |
+| C.010605-1 | the listener's hearing (lasting harm) | a volume register flipped or written too high; hostile native code | read-back at level changes, before unmute and in silence (detection, bounded by those events) | mute; rewrite | R.010605-1..6; the native-code boundary (C5.00.01 What the silicon enforces) |
 | C.010605-2 | volume state | counter corruption (no MPU) | plausibility | clamp | R.010605-6 |
 
-## 8. Open questions
+## 8. Protection and security
+
+Reach: any native code (attacker class K3) can write I2C1 and set 0 dB + high gain: full output (121 dB on a 100 dB/mW 32 Ω through the balanced output)
+(**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+Defence: only checked trusted code runs natively; apps from storage run checked or in the VM with no I2C path; the DAC driver is the single writer; all else is
+detection (read-back at the events above). Residual: K3; no analogue limiter. Cost: a few bytes and one read-back per write (≈ 0.15 ms at 400 kHz). How this
+residual is worded to owners: C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -120,16 +129,16 @@ No analogue limiter exists [U] (F.010605-2).
 | Level of a square wave at the cap | **T.A1.004-W** (new): a 0 dBFS square-wave file played at level 81, gain 0x31, AC volts into a 32 Ω and a 16 Ω dummy load (device test) | ≈ 0.28 Vrms (≈ +3 dB over the sine) | ≥ 0.4 Vrms (amplifier gain > 1) or ≤ 0.2 V (limiting) | the cap's SPL against crest factor 1 |
 | Stock's 0x10 level | **T.01.605-B** (shared with [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](02-delta-sigma-dacs.md)) | −3 dB | — | the gain table |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.06.04 Headphone amplifiers and Class H: the DAC's rails, the VP condition, and the op-amp stage after it](04-headphone-amplifiers-class-h.md) — the output stage, its levels and the unknown amplifier gain; [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](03-steps-clicks-pops.md) — steps at the ear (the same arithmetic); [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](../07-electromechanics-and-perception/02-quadrature-encoders.md) — the
   wheel's dB per detent.
 - **Down:** C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — the volume path after the ring; C7.09.02 Start limit mechanism: the start clamp and the crash flag — the start-limit mechanism; C8.05.05 Volume safety at the wheel: three independent bounds between a fault and the ear — the dB rate clamp; C10.05.03 Configuration scrubbing — read-back at
-  the events of C-16; D1.00.01 Start cap and wait for Play: the values, and what counts as a start — the start cap 81 and wait for Play; D1.00.02 Headphone plug policy: what the player does after the debounce — the headphone-plug policy — hearing harm and its
+  the events of C-16; D1.00.01 Start cap and wait for Play: the values, and what counts as a start — the start cap 81 and wait for Play; D1.00.02 Headphone plug policy: what the player does after the debounce — the headphone-plug policy; C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit — hearing harm and its
   defences.
 - **Sideways:** [A3.01.03 CS43198: registers used, and the safety registers](../../board/01-cs43198-dac/03-registers-used-and-safety-registers.md) — the DAC's volume and gain registers; R1.01.02 C-2 GPIO2_1 as the mute line, and GPIO1_4 on the Bluetooth path — conflict C-2; R1.01.16 C-16 DAC registers read during music, or not — conflict C-16.
 
-## 10. Sources
+## 11. Sources
 
 - NIOSH, *Criteria for a Recommended Standard: Occupational Noise Exposure* (85 dB(A), 3 dB exchange, [S]); EN 50332 / EN IEC 62368-1 (cited, not read, [S]);
   CS43198 DS1156F2 §§ 4.2.1, 7.5.1, 7.5.3-7.5.4; ITU-R BS.1770 (true peak, [S]); the vendor's product specification; munix@8e4d7b4 sdk/include/munix/svc_player.h,

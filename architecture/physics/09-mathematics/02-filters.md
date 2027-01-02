@@ -104,7 +104,7 @@ whole cascade). Then |v| ≤ 2³⁰, each product ≤ |c| · 2⁵⁸, and the su
 1.7 of margin. ∎ Cost: one of the 8 guard bits below a 24-bit source (rounding noise +6 dB, still ≥ 40 dB under the budget for ordinary bands). A per-band
 check Σ|c| < 32 at coefficient time keeps a future parameter change from silently breaking the proof. Alternatives: Q4.27 coefficients (|c| < 16) give the
 same proof at double the § 3.3 errors (0.07 dB at 192 kHz); clamping every band's output to ±2³⁰ (F.A10902-1) bounds the state instead of the input.
-Applied to the EQ: C7.10.04 EQ overflow: the accumulator proof.
+Applied to munix@8e4d7b4's EQ (which had neither half scale nor a band clamp; the chain runs at half scale since ff9c8df: **MUNIX, partly fixed**): C7.10.04 EQ overflow: the accumulator proof.
 
 ### 3.5 Round-off noise and DC offset of the recursion
 With one rounding at y the error passes through 1/A(z); N = −194.4 + 10 log₁₀ NG dBFS ([A1.09.01 Fixed-point arithmetic](01-fixed-point.md) § 3.5); floor rounding would add a DC offset (q/2) ·
@@ -272,26 +272,32 @@ whether 64 kHz fits. The targets and filter grades are chosen in C7.10.09 Rate c
 | C.010902-3 | the DAC's auto-mute | limit cycles after digital silence | DAC mute status | zero-run reset | R.010902-3 |
 | C.010902-4 | the filter response | a coefficient change with live state | an audible click | — | crossfade (E.010902-4) |
 
-## 8. Open questions
+## 8. Protection and security
+
+EQ parameters come from settings (the listener) or, later, from apps and files: untrusted DSP parameters must be range-checked before coefficient computation (f0,
+gain, Q inside the accepted range) so the stability-triangle and Σ|c| proofs hold (C7.13.03 Compute corruption and security). The DAC's own IIR takes kernel-validated coefficients only
+(C7.10.08 The DAC's programmable IIR filter as a hardware EQ). Filter arithmetic is defined for any input (integer, saturating); no input-dependent slow paths exist (no denormals).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| Can a shelving band overflow the EQ accumulator without the half-scale fix? | T.01.903-H: exhaustive reachable-set search (interval abstraction over x, y states) for the worst accepted shelves, or adopt O.010902-1 directly | no overflow (the search found 0.93 · 2⁶³) | any sequence beyond 2⁶³ → O.010902-1 is required | R.010902-2's urgency |
+| Can a shelving band overflow the EQ accumulator without the half-scale fix? | T.01.903-H: exhaustive reachable-set search (interval abstraction over x, y states) for the worst accepted shelves, or adopt O.010902-1 directly | no overflow (the search found 0.93 · 2⁶³) | any sequence beyond 2⁶³ → O.010902-1 is a bug fix, not hardening | R.010902-2's urgency |
 | Is the LF-band round-off noise measurable as derived? | T.01.904-B: a 192 kHz silence-plus-−60 dBFS 1 kHz file, a +12 dB 20 Hz low shelf, record the line output, FFT 10-200 Hz; repeat with error feedback | noise at 20-40 Hz ≈ 30 dB above the EQ-flat floor; gone with error feedback | no difference → the analogue floor at the jack is above the DAC's 0.55 µV | R.010902-3's priority |
 | Do EQ limit cycles keep the DAC from auto-muting? | T.08.040-W: a track ending in digital silence with a 60 Hz Q 5 +12 dB band at 192 kHz; watch the DAC's mute status | not muted after 8,192 silent samples without error feedback or a zero-run reset; muted with them | muted either way → limit cycles never reach the 24-bit LSB on real material | E.010902-6 |
 | Is 176.4 kHz exact with the fixed clock entry? | T.08.031-W | within ± 15 ppm | still off | O.010902-7, C-43 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.09.01 Fixed-point arithmetic](01-fixed-point.md) — noise gain, the −194.4 dBFS constant and the L1 norm; [A1.06.01 Sampling and quantisation: SNR = 6.02 N + 1.76, noise shaping, dither](../06-analog-and-audio-physics/01-sampling-and-quantisation.md) — quantisation, dither and the DAC's auto-mute after 8,192
   static samples; [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](../06-analog-and-audio-physics/02-delta-sigma-dacs.md) — the DAC's floor that sets the budget.
 - **Down:** C7.10.03 EQ structure: direct form I, Q3.28 coefficients, rounding — the EQ's structure (DF1, Q28, rounding); C7.10.04 EQ overflow: the accumulator proof — the EQ overflow proof applied to today's code; C7.10.05 EQ noise: round-off noise gain, error feedback, limit cycles — EQ noise and
   error feedback; C7.10.06 EQ band cost: cycles per band, cost per format and rate, where the EQ runs — how many bands fit per format; C7.10.09 Rate conversion: integer ratios only — rate-conversion targets and filter grades; C7.10.10 DSD to PCM: the byte-table method, its proofs and its cost — DSD processing per rate;
-  C7.10.08 The DAC's programmable IIR filter as a hardware EQ — the DAC's IIR used as EQ; C7.01.04 Rates the DAC cannot take — unsupported rates and the 176.4 kHz clock.
+  C7.10.08 The DAC's programmable IIR filter as a hardware EQ — the DAC's IIR used as EQ; C7.13.03 Compute corruption and security — range checks on untrusted DSP parameters; C7.01.04 Rates the DAC cannot take — unsupported rates and the 176.4 kHz clock.
 - **Sideways:** [A1.09.03 Transforms: MDCT, FFT and polyphase synthesis in fixed point](03-transforms.md) — transforms and their scaling; [A1.09.10 Worst-case execution time on a cacheless in-order core](10-wcet.md) — cycle bounds of the loops; R1.01.43 C-43 An exact 176.4 kHz clock: MDIV 0 (÷1) or an even divider only — conflict C-43 (exact 176.4 kHz);
   R1.01.44 C-44 Target rates and filter quality for converted inputs (8/16, 64, 128 kHz) — conflict C-44 (rate-conversion targets).
 
-## 10. Sources
+## 11. Sources
 
 - CS43198 DS1156F2 t3-4, § 7.1.7; RKNanoD TRM V1.0 § 13.1; IEC 61672 (A-weighting); R. Bristow-Johnson, Audio EQ Cookbook (W3C WG Note); REC:M7b; munix@8e4d7b4
   coreb/dsp/peq/peq.c, coreb/include/munix/peq.h, services/eq/eqcoef.c, coreb/modules/dsd/dsd.c, dsd_coef.h, tools/tests/test_peq_host.py, test_dsd_host.py.

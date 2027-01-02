@@ -21,7 +21,7 @@ facts SETTLED; the write-order and clock-change constraints are WORKING until th
 | F.021201-3 | Register layout = Rockchip PWM "v2": per channel CNT / PERIOD_HPR / DUTY_LPR / CTRL at stride 0x10, then INTSTS 0x40, INT_EN 0x44; 3-bit prescale and 8-bit scale | [V] | RK-TRM-1.0 ch21.4 |
 | F.021201-4 | CTRL has **no lock / update bit** (bits 7:6 reserved) | [V] | RK-TRM-1.0 ch21.4.2 |
 | F.021201-5 | Bus: APB; clocks `pclk_pwm0` (CRU_CLKGATE9_CON bit 0) and `pclk_pwm1` (bit 1), both from `pclk_logic`; reset value 0 = clock on | [V] | RK-TRM-1.0 ch3 CLKGATE9 p. 47; fig. 3-4 p. 23 |
-| F.021201-6 | Soft resets: PWM0 = CRU_SOFTRST1_CON bit 7, PWM1 = bit 8; reset value 0 (not held) | [V] | RK-TRM-1.0 ch3 SOFTRST1 p. 49 |
+| F.021201-6 | Soft resets: PWM0 = CRU_SOFTRST1_CON bit 7, PWM1 = bit 8; reset value 0 (not read first-hand) | [V] | RK-TRM-1.0 ch3 SOFTRST1 p. 49 |
 | F.021201-7 | Power domain PD_LOGIC | [V] | RK-TRM-1.0 table 5-1 |
 | F.021201-8 | Two blocks × 4 channels; **5 outputs bonded**: PWM0 ch0-3 = pads pwm0-pwm3, PWM1 ch0 = pad pwm4 ("only 1 channel of PWM1 is used"); PWM1 ch1-3 exist as registers but reach no pad | [V] | RK-TRM-1.0 ch21.5 p. 348 |
 | F.A21201-1 | **TRM conflict (channel count):** the feature list says "5-built-in PWM channels", the address map and register chapter give two blocks of four channel register sets. Reading used: 8 register sets, 5 bonded (F.021201-8); nothing depends on the other reading | [V] both | RK-TRM-1.0 ch21.1.1 vs ch21.4.1 |
@@ -103,7 +103,7 @@ for TIMER in A2.11.01]: read INTSTS back after the clearing store (one APB load,
 | R.021201-4 | PERIOD = 0 is undefined and must never be programmed; DUTY is kept ≤ PERIOD; center mode only with even values | F.021201-20, § 5 | 0 B · ~8 B clamp · 0 · 0 | undefined output / 100 % polarity for a period | WORKING | C1.01.11 pwm backlight contract |
 | R.021201-5 | INTSTS is cleared by a word store of the bit(s) to clear, read back before the handler returns; never through the bit-band alias | D4, D5 | 0 B · ~6 B · 1 APB load per interrupt ≈ 2 pclk · 0 | spurious re-entry; lost events of other channels | SETTLED (forced by F.021201-28, ARM bit-band RMW) | C1.01.11 pwm backlight contract |
 | R.021201-6 | Continuous mode needs no interrupt: lines 16/17 can stay NVIC-disabled unless a one-shot or capture user exists | F.021201-16 | 0 · 0 · 0 · 0 | an unclaimed-interrupt storm if a stray INT_EN write meets an enabled line | SETTLED (forced by F.021201-16) | C3 interrupt-line ownership (generated vector table) |
-| R.021201-7 | PWM0, PWM1 and the PWM0 bit-band alias (0x43E00000-0x43E008FF) have one owner, the kernel: a stray write can reach them (no MPU, no peripheral privilege), so their addresses are checked | F.021201-25 | 0 at run time (checker range table) | wrong brightness or board signals (A2.12.02, A2.12.03) | SETTLED (forced by the absent MPU) | C5.03.01 the checker in the kernel; C8.02.04 kernel-owned backlight policy |
+| R.021201-7 | PWM0, PWM1 and the PWM0 bit-band alias (0x43E00000-0x43E008FF) can be reached by any code on either core, a stray write included (no MPU, no peripheral privilege) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; only address checks in the checker/VM keep apps away, so they have one owner, the kernel | F.021201-25, § 8 | 0 at run time (checker range table) | photosensitive, battery and board-signal hazards; wrong brightness or board signals (A2.12.02, A2.12.03) | SETTLED (forced by the absent MPU) | C5.03.01 the checker in the kernel; C8.02.04 kernel-owned backlight policy |
 | R.021201-8 | CNT is read-only; a store to it is ignored and wastes an APB access | F.021201-20 | saves 1 store ≈ 2 pclk per start | none (ignored) | SETTLED (forced by F.021201-20) | C1.01.11 pwm backlight contract |
 
 ## 5. Edge cases
@@ -117,7 +117,7 @@ for TIMER in A2.11.01]: read INTSTS back after the clearing store (one APB load,
 | E.021201-6 | capture of a signal faster than the PWM clock / input filter | edges lost [V ch21.3.1]; choose the PWM clock ≥ 10× the fastest edge rate | T.A2.503-W |
 | E.021201-7 | pclk changed while running | frequency changes at once, ratio kept (D2); recompute or keep pclk constant | T.09.014-W |
 | E.021201-8 | block reset while a channel runs | output → reset polarity (inactive_pol 0 = low) | — |
-| E.021201-9 | SYSRESETREQ | the CRU is not reset by it [D, A2.04.01 F.020401-29] and the GRF is kept [D, A2.06.01 F.020601-12]; the PWM itself [U]: a running channel keeps running into the loader and the next image | T.02.010-W (add PWM0 CTRL/PERIOD rows) |
+| E.021201-9 | SYSRESETREQ | the CRU is not reset by it [D, A2.04.01 F.020401-29] and the GRF is kept [D, A2.06.01 F.020601-12; M REC:T34]; the PWM itself kept (one register of PWM1 measured, REC:T39; a running channel not watched [U]): a running channel keeps running into the loader and the next image | T.02.010-W (add PWM0 CTRL/PERIOD rows) |
 | E.021201-10 | Watchdog reset | the watchdog reset joins **after** the chip-reset counter and drives the IP reset (`rstn_pre`): the PWM registers reset with the other IP logic [D RK-TRM-1.0 fig. 3-5]; whether CRU clock settings survive is [U]; the pads revert to their GPIO defaults | T.02.010-W |
 | E.021201-11 | block held in soft reset receives a register write | expected ignored [U]; if not, reset is no defence and gating must be | T.A2.502-W |
 
@@ -128,18 +128,28 @@ for TIMER in A2.11.01]: read INTSTS back after the clearing store (one APB load,
 | O.021201-2 | `lp_en` on every inactive channel | prescaler clocks of idle channels stopped | 0 · ~8 B · 1 store per channel at start-up · gain [U], µA class | medium (F.A21201-1's conflict on what it gates) | T.A2.502-W-style register test with `lp_en` set | deferred: B3.02.05 first set-up of unused blocks (C1.01.21 reasons unused blocks) |
 | O.021201-3 | Prescale 0 unless a very low frequency is needed | best resolution (0.06 % at 15 kHz, pclk 25; 0.04 % at pclk 36) | 0 · 0 · 0 · 0 | high | — | adopted @ munix@8e4d7b4 (C1.01.11) |
 | O.021201-4 | Reset pulse of ≥ 2 pclk instead of stock's 1 ms | ~1 ms of boot / brightness-on time | 0 · 0 · −1 ms per start · 0 | high | — | adopted: today's start path releases reset without a pulse (B3.02.05; C1.01.11) |
-| O.A21201-1 | Drop the store to the read-only CNT in the start path | 1 APB store ≈ 2 pclk per start | 0 · −4 B · −1 store · 0 | high | — | open: C1.01.11 pwm backlight contract |
+| O.A21201-1 | Drop the store to the read-only CNT in the start path | 1 APB store ≈ 2 pclk per start | 0 · −4 B · −1 store · 0 | high | — | open: C1.01.11 pwm backlight contract (the migration "driver by driver") |
 
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.021201-1 | channel configuration (CTRL/PERIOD/DUTY) | stray store (no MPU [M REC:T0, REC:M3]) | owner's periodic read-back against its shadow (1 APB load ≈ 2 pclk: 15.5 cycles at 200 MHz / pclk 25, ≈ 8 cycles at 144 MHz / pclk 36) | rewrite from the shadow | kernel-only addresses (R.021201-7) |
+| C.021201-1 | channel configuration (CTRL/PERIOD/DUTY) | stray store (no MPU: any code on either core can form the address [M REC:T0, REC:M3, REC:T34]) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | owner's periodic read-back against its shadow (1 APB load ≈ 2 pclk: 15.5 cycles at 200 MHz / pclk 25, ≈ 8 cycles at 144 MHz / pclk 36) | rewrite from the shadow | kernel-only addresses (R.021201-7) |
 | C.021201-2 | pending interrupt state | bit-band read-modify-write on INTSTS | lost one-shot/capture events | re-arm | R.021201-5 |
 | C.021201-3 | nothing persistent | the block holds no persistent state | — | — | — |
 
 The consequences of corruption are physical, not data: A2.12.02 § 7 (backlight) and A2.12.03 § 7 (pads of the spare channels).
 
-## 8. Open questions
+## 8. Protection and security
+A PWM register alone moves nothing outside the chip; it reaches a pin only through the GRF pad mux (A2.06.02). Reach: any code
+that can form 0x400F0000-0x400F0044, 0x40100000-0x40100044 or the alias 0x43E00000-0x43E008FF (no MPU [M REC:T0, REC:M3], no peripheral privilege
+[V absence: RKNanoD TRM V1.0 (no privilege or access check in any block chapter); M REC:T34]). A bug or hostile app reaching PWM0 ch0 can strobe the screen at 3-30 Hz (physical
+harm: photosensitive seizures), drain the battery at full brightness, or blank it (A2.12.02 § 8); with GRF access too, the spare
+channels toggle board signals fast without CPU involvement (A2.12.03 § 8) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defence: the addresses are kernel-only in the checker and
+the VM (R.021201-7), no run-time cost; detection (not prevention): the owner's periodic read-back. Weakest path: a kernel bug or
+core-B code (trusted, can write every byte) still reaches the block, so containment is only as strong as the trusted code.
+Persistence: none (no state survives a watchdog reset, E.021201-10).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021201-1 | T.A2.501-W (device, trial image): ch0 at 10 Hz (prescale 7 + scale), DUTY 10 %; at a random moment write DUTY 90 %; film the backlight at 240 fps | the change appears only at the next period start | change mid-period | the latch model behind D3, R.021201-1, C-24 |
@@ -152,14 +162,14 @@ The consequences of corruption are physical, not data: A2.12.02 § 7 (backlight)
 | Q.021201-8 | T.02.113-W (device): each core toggles its own bit of a stopped PWM0 channel's PERIOD through the bit-band alias 10⁶ times | 0 lost bits | any loss: the matrix ignores HMASTLOCK | bit-band as a cross-core primitive (A2.02.09, C3.07.12) |
 | Q.A21201-1 | T.A2.502-W (same image): set `lp_en` on an inactive channel, then read and write its PERIOD | read/write work (only the prescaler path stops) | old values read, writes lost: the § 21.6.3 reading holds | F.021201-18, O.021201-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — the block list and where PWM sits; [A2.00.05 Clock domains, by consumer](../00-overview/05-clock-domains.md) — pclk_logic in the clock tree; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) and [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE9, SOFTRST1; [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../04-cru/09-reachable-operating-points.md) — which pclk each point gives.
 - Up: [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md) — ≈ 2 pclk per access; [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md) — the alias is a word read-modify-write; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — lines 16/17.
 - Up (physics): [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — why frequency and minimum pulse matter.
 - Down: [A2.12.02 PWM0 channel 0: the backlight channel](02-backlight-channel.md) — the one used channel; [A2.12.03 Spare PWM channels (PWM0 ch1-3, PWM1): why they stay off](03-spare-channels.md) — the four unused outputs; C8.02.02 PWM frequency: ≥ 3.75 kHz, pulse ≥ 6.7 µs, outside the audio band while playing — frequency by brightness band; C1.01.11 PWM for the backlight — the driver contract (block start/stop by door op 12, duty stays with the driver); [B5.01.12 PWM block start and stop for the backlight (door operation 12)](../../startup/07-door-operations/12-pwm-block.md) — block start/stop; C4.02.07 Gate masks — gating unused blocks.
-- Sideways: [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](../11-timers/01-block.md) — the same W1C / write-buffer rule; [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md) — a PWM reaches a pin only through the mux; C5.00.01 What the silicon enforces — no MPU, no peripheral privilege; R3.00.12 Register index.
+- Sideways: [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](../11-timers/01-block.md) — the same W1C / write-buffer rule; [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md) — a PWM reaches a pin only through the mux; C11.05.05 Photosensitive harm: backlight or screen flashing at 3-30 Hz; flash limits — why strobing is a harm; C5.00.01 What the silicon enforces — no MPU, no peripheral privilege; R3.00.12 Register index.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0: Rockchip RKNanoD TRM V1.0, ch21 (pp. 331-349), ch3 (CLKGATE9, SOFTRST1, CLKSEL1, fig. 3-4, fig. 3-5), table 2-1, table 2-2, table 5-1, fig. 2-1.
@@ -167,4 +177,4 @@ The consequences of corruption are physical, not data: A2.12.02 § 7 (backlight)
 - ARM-M3-TRM-r2p0: Cortex-M3 TRM DDI 0337H ch4.2 (bit-band).
 - MUNIX@8e4d7b4: soc/rknanod/pwm/pwm.c, soc/rknanod/include/rknanod/cru.h, soc/rknanod/coreclk/coreclk.c, boards/ap30/base/board.c.
 - STOCK-V1.7.8: the official firmware image (HIFIYF18.IMG).
-- REC:T10 (APB and IRQ costs), REC:M3b (core-B interrupt routing), REC:T0, REC:M3 (no MPU on either core), RK-TRM-1.0 (no privilege or access check in any block chapter).
+- REC:T10 (APB and IRQ costs), REC:M3b (core-B interrupt routing), REC:T0, REC:M3 (no MPU on either core), RK-TRM-1.0 (no privilege or access check in any block chapter), REC:T34 (reach without an MPU: every block read without privilege; munix docs/t34.md).

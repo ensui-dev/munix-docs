@@ -61,7 +61,7 @@ tail room [M F.031002-1; D]. At rest MUNIX samples every 10 ms (F.A31002-1), so 
 after that first sample: 20-30 ms from the press [D]. The rest period is C-50's choice (C8.03.03 Ladder polling and wake: 1 ms with the screen on, 20 ms or none with it off, never a sleep-mode wake source).
 
 **3.7 Per-unit refinement.** Learn only from samples inside the key's current slot; move a border by ≤ M from the shipped value; keep borders strictly
-increasing and between neighbours' settled codes: a corrupted calibration then shifts a border by at most M and never swaps keys [D].
+increasing and between neighbours' settled codes: a corrupted or hostile calibration then shifts a border by at most M and never swaps keys [D].
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
@@ -89,16 +89,21 @@ increasing and between neighbours' settled codes: a corrupted calibration then s
 | id | what is damaged | how | detection | recovery | prevention |
 |---|---|---|---|---|---|
 | C.031002-1 | Key identity | a border too close to a drifting code | off-centre count per key | widen M, lengthen t_dec | R.031002-1 |
-| C.031002-2 | Stored per-unit calibration | corrupted values | the § 3.7 checks at load | ignore it, use the shipped borders | R.031002-1 (bounded refinement) |
+| C.031002-2 | Stored per-unit calibration | corrupted or hostile values | the § 3.7 checks at load | ignore it, use the shipped borders | R.031002-1 (bounded refinement) |
 
-## 8. Open questions
+## 8. Protection and security
+Borders are data of the input service; a corrupted or hostile calibration can move a border by at most M and never swap keys (§ 3.7), so it cannot hide the
+Function key behind another key. Detection: the per-key off-centre counter. Attacker class K3 (code with the input service's rights) could rewrite the table;
+a stored calibration is persistent and therefore checked at every load. Cost: 8 counters (8 B) and the load check.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | RC vs contact resistance; C and R_p | T.03.239-W | 100 µs logging, slow and fast fingers: upper keys a speed-independent exponential (τ 15-30 ms × c_k/1023), low keys a speed-dependent onset | identical curves for all (pure RC) or a step (no capacitor) | § 3.1, O.031002-2 |
 | Release times | T.03.240-W | Right 40-80 ms, A 14-25 ms to ≥ 950 | all < 5 ms (no node capacitor) | O.031002-1 |
 | Ratiometric (drift margin M) | T.03.024-W | codes unchanged with the trim | ~4 % shift | § 3.4, R.031002-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.10.01 Key ladder: the circuit](01-circuit.md) — topology, codes and the reference conflict.
 - [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](../../physics/07-electromechanics-and-perception/01-contact-bounce.md) — the m-of-m sampler.
 - [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](../../physics/07-electromechanics-and-perception/03-resistor-ladder-keypads.md) — the general law behind § 3.4-3.5.
@@ -110,7 +115,7 @@ increasing and between neighbours' settled codes: a corrupted calibration then s
 - R1.01.17 C-17 Key-ladder borders: midway or just below the higher key — the settled border rule.
 - R1.01.50 C-50 How often the key ladder is polled at rest — the rest period.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

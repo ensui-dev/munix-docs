@@ -23,7 +23,7 @@ only if it lasts > 400 ms (C-9).
 | F.031103-6 | B5819W-class Schottky: reverse leakage in µA at room temperature, doubling per ~10 °C | [S Schottky data sheets (class figures)] | `NOTES:research` |
 | F.031103-7 | A USB-C plug's VBUS and GND make contact before or with the data pins; VBUS rises in microseconds and can ring on a long cable | [S USB Type-C specification (no copy on file)] | `NOTES:research` |
 | F.031103-8 | On VBUS insertion the headphone output also goes silent for ≈ 4.5 s (4,528-4,592 ms by ear, four settings of the audio lines alike; another artefact, C9.01.07) | [M REC:T24 2026-12-27 R1] | `REC:T24` |
-| F.031103-9 | MUNIX today: a Power press that begins within 1,000 ms before or after a VBUS *rise* and ends as a short press (released before the 400 ms long-press time) is dropped at its release | [V munix@8e4d7b4:services/power/plug.c:6-11, 49-61, services/power/include/munix/plug.h:19; products/ap30-player/main.c:1228-1229] | `CODE:munix@8e4d7b4` |
+| F.031103-9 | MUNIX today: a Power press that begins within 1,000 ms before or after a VBUS *rise* and ends as a short press (released before the 400 ms long-press time) is dropped at its release; its press event still passes; a VBUS fall opens no window (**MUNIX, not fixed**) | [V munix@8e4d7b4:services/power/plug.c:6-11, 49-61, services/power/include/munix/plug.h:19; products/ap30-player/main.c:1228-1229] | `CODE:munix@8e4d7b4` |
 
 ## 3. Derivation
 **3.1 Mechanism (a): leakage through the OR diode.** If the key node is held low only by a weak external pull-down R_pd and a diode connects it to the EN node,
@@ -42,7 +42,7 @@ giving an end at ≈ 572 ms.) A 300 ms mask misses the later pulse's tail (300-3
 covers both with 125 ms to spare (an end up to 1.3× later); "begins within 500 ms and lasts ≤ 400 ms → ignore" covers every measured pulse too (start
 ≤ 178 ms, length ≈ 197 ms: a start 2.8× later and a pulse 2× longer still fit) and, unlike the plain mask, still accepts a real press held > 400 ms [D]. A real short tap inside the
 window is lost in all variants; stock loses everything for 5 s [D]. Today's rule (F.031103-9) covers the measured pulses too (they begin within 1 s of the
-rise and end as short presses) [D].
+rise and end as short presses); it does not cover a VBUS fall, and it lets the press event through before judging the release [D] (**MUNIX, not fixed**).
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
@@ -70,13 +70,17 @@ rise and end as short presses) [D].
 |---|---|---|---|---|---|
 | C.031103-1 | Power state / UI state | the artefact read as a press (a toggle; a long one as a power-off request) | the VBUS edge timestamp | none needed | R.031103-1 |
 
-## 8. Open questions
+## 8. Protection and security
+Someone plugging a cable cannot turn the artefact into a harmful action beyond a screen toggle while the mask holds. A hostile charger could shape VBUS to
+produce repeated ghosts: each costs at most a masked event [D]. Nothing persists. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Cause: does the pull-down remove the pulse? | T.03.028-W | GPIO2_5 internal pull-down on, 10 insertions logged at 1 ms: no pulse | pulses remain: coupling or the timer circuit | R.031103-1, R.031103-2, C-9 |
 | Worst case and speed dependence | T.03.244-B | scope GPIO2_5 and VBUS, 30 insertions fast and slow: pulses ≤ ~250 ms, correlated with insertion speed | pulses > 500 ms (raise the window) or none on a scope (a firmware or loader effect) | R.031103-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.11.01 Power key and the power latch](01-latch-circuit.md) — the latch and GPIO2_5's pulls.
 - [A3.00.12 Hot-plug events](../00-board/12-hot-plug.md) — VBUS among the board's hot-plug events.
 - [A3.12.01 Charger: identity and behaviour](../12-charger/01-identity-and-behaviour.md) — the charger starts at the same moment.
@@ -87,7 +91,7 @@ rise and end as short presses) [D].
 - [B6.00.07 A start caused by VBUS: telling a cable from a key, and the charge path](../../startup/08-boot-choice/07-vbus-boot.md) — a cable start.
 - R1.01.09 C-9 The PLAYON mask after a VBUS change — the window's working position.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -10,8 +10,8 @@ into a 1024 × 20-bit history SRAM, applies the 512-tap window from its ROM and 
 B) and makes +0x80C non-zero. It is CPU-fed across the bridge: ≈ 500-660 core-B cycles per slot against ~3,400-4,400 for software synthesis,
 so it **saves ~8-10 % of core B** at 100 MHz on 44.1 kHz stereo MP3 — at the price of a 16-bit saturated output that fails ISO/IEC 11172-4
 full accuracy and a ≥ 24-bit lossy-output chain, and of a cross-domain dependency (core B using a block whose clock and reset core A
-controls). Stock does all MP3 synthesis here; today's MUNIX uses software. What the hardware forces: an unused block
-is held in reset and gated to save its clock power, and the window is data-only in the address rules. Status: facts from the TRM + stock + a sister player; cost [U].
+controls). Stock does all MP3 synthesis here; today's MUNIX uses software and never gates it (**MUNIX, not fixed**). What the hardware forces: 4 KiB of history
+storage outside the memory model while clocked; so an unused block is held in reset and gated, and the window is data-only in the address rules. Status: facts from the TRM + stock + a sister player; cost [U].
 
 
 ## 2. Facts
@@ -69,11 +69,11 @@ does not, the damage is a handler waiting for an IRQ 1 that never comes, or garb
 ## 4. Hardware constraints
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.022701-1 | Left clocked and out of reset, the block burns its clock tree; the off-state is SOFTRST0[15] = 1 then CLKGATE6[14] = 1, re-asserted after every reset incl. SYSRESETREQ | D3 | 0 B · ~8 B · 2 masked stores per start · −µA [U] | idle power | SETTLED (forced by F.022701-9/-12) | B3.02.05 unused blocks keep-off policy; C1.01.21 |
+| R.022701-1 | Left clocked and out of reset, the block burns its clock tree and offers 4 KiB of history storage outside the memory model; the off-state is SOFTRST0[15] = 1 then CLKGATE6[14] = 1, re-asserted after every reset incl. SYSRESETREQ | D3, § 8 | 0 B · ~8 B · 2 masked stores per start · −µA [U] | idle power; 4 KiB unaccounted RAM (**MUNIX, not fixed**) | SETTLED (forced by F.022701-9/-12) | B3.02.05 unused blocks keep-off policy; C1.01.21 |
 | R.022701-2 | The output is 16-bit saturated with a 1-2 LSB error: it is usable only where that accuracy is acceptable, and its energy gain is unmeasured | D2, D3 | 0 | 16-bit output where 24-bit is promised | SETTLED (forced by F.022701-6) | C7.12.03 SYNTH and IMDCT36 opt-in (a MUNIX codec module chosen and paid for by the firmware) |
 | R.022701-3 | One history per channel, a store-triggered start, a level interrupt with an unseparated acknowledge: one owner and one stream; the handler acknowledges first (both +0x810 = 0 and +0x80C = 0x11 until the test separates them); trigger by a plain STR, never STM/LDM in IT blocks; word stores only; a bounded wait for outstanding slots before EN = 0 | D4, D5, § 7 | ~80 B if ever used | livelock, a corrupt history, mixed streams | SETTLED (forced by F.022701-8/-10/-12) | C7.12.03 |
 | R.022701-4 | The history keeps the previous stream's samples; unzeroed, the first 16 slots of a new stream mix with it | D5 | 60-90 µs per stream start | a click / smear of ~11.6 ms | SETTLED (forced by F.022701-5/-12) | C7.12.03 |
-| R.022701-5 | The window is Normal memory, executable by default: the address rules treat it as data-only | F.022701-13 | 0 at run time (checker: data-only range) | a branch into a peripheral window | SETTLED (forced by F.022701-13 and the absent MPU) | C5.03.01 the checker |
+| R.022701-5 | The window is Normal, executable memory reachable from both cores: the address rules treat it as data-only | § 8, F.022701-13 | 0 at run time (checker: data-only range) | covert storage; executing SRAM (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | SETTLED (forced by F.022701-13 and the absent MPU) | C5.03.01 the checker |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
@@ -92,7 +92,7 @@ does not, the damage is a handler waiting for an IRQ 1 that never comes, or garb
 ## 6. Optimisations
 | O-id | Change | Gain | Cost (RAM · code · cycles · battery) | Confidence | Prerequisite | Disposition |
 |---|---|---|---|---|---|---|
-| O.022701-1 | Gate + reset at start-up | idle clock power (small) [U] | 0 · ~8 B · 2 masked stores · −µA [U] | high | — | deferred: B3.02.05 unused blocks |
+| O.022701-1 | Gate + reset at start-up | idle clock power (small) [U]; removes 4 KiB of covert storage | 0 · ~8 B · 2 masked stores · −µA [U] | high | — | deferred: B3.02.05 unused blocks |
 | O.022701-2 | Hardware MP3 synthesis for a low-power profile | ~8-10 % of core B at 100 MHz on 44.1 kHz stereo MP3 | ~300 B driver · 60-90 µs per stream start · 16-bit output, 1-2 LSB error | medium | T.08.035-W (energy) | open: C7.12.03 (a module a firmware may choose) |
 | O.022701-3 | Zero SRAM1 by DMAC1 from core A instead of 1024 bridge stores from core B | ~60-90 µs of core B per stream start | cross-core sequencing | low | — | rejected (coordination costs more) |
 
@@ -101,29 +101,36 @@ does not, the damage is a handler waiting for an IRQ 1 that never comes, or garb
 |---|---|---|---|---|---|
 | C.022701-1 | ≤ 11.6 ms of audio (up to full scale) per damaged entry | SRAM1 written mid-stream | none | heals after 16 slots | single writer; zero at stream start |
 | C.022701-2 | ≥ 16 slots (distortion, crosstalk) | CHPH wrong (phase or channel) | none | heals | only the slot loop writes it |
-| C.022701-3 | one history entry + slot-chain sync | a wrong-time or repeated trigger (a restarted STM in an IT block / after a fault): the previous PCM taken as subband inputs, a stray IRQ starts the next slot early; in stock's global "next slot" state this can lead to out-of-range slot-index writes into PCM buffers (the fault is sure, from the code; the trigger is unsure: it needs code already running on the player, and no path from a music file is known) | none | heals (audio); a software hazard | a plain STR trigger |
+| C.022701-3 | one history entry + slot-chain sync | a wrong-time or repeated trigger (a restarted STM in an IT block / after a fault): the previous PCM taken as subband inputs, a stray IRQ starts the next slot early; in stock's global "next slot" state this can lead to out-of-range slot-index writes into PCM buffers (the fault is sure, from the code; the trigger is unsure: it needs code already running on the player, and no path from a music file is known) (**original Hidizs firmware**) | none | heals (audio); a software hazard | a plain STR trigger |
 | C.022701-4 | core-B liveness | IACK/ACK not written → level IRQ 1 re-enters forever | liveness (core A) | core restart | the handler acks first |
-| C.022701-5 | playback (silence) / core B waiting | the block disabled, reset or gated while a slot is pending; an access to a gated block (no IRQ 1 ever) | liveness | core restart | gate/reset only after the module stopped |
+| C.022701-5 | playback (silence) / core B waiting | EN = 0, SOFTRST0[15] or CLKGATE6[14] while a slot is pending; an access to a gated block (no IRQ 1 ever) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | liveness | core restart | gate/reset only after the module stopped |
 | C.022701-6 | SRAM1 entries | byte/unaligned stores (Normal memory), effect on a 20-bit entry unknown | none | zero | word stores only |
-| C.022701-7 | control flow | a branch into 0x6005xxxx | fault record | fault handler | R.022701-5 |
+| C.022701-7 | control flow | a branch into 0x6005xxxx (executable) (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | fault record | fault handler | R.022701-5 |
 
-## 8. Open questions
+## 8. Protection and security
+A slave without DMA: no access to system memory. Reach: any code on either core (no MPU). **Unaccounted storage: SRAM1 is 4 KiB** (2.5 KiB
+of 20-bit payload) outside the kernel's memory model, reachable by both cores while clocked: a covert channel or a hiding place across task
+lifetimes [D], and today nothing gates or resets the block (**MUNIX, not fixed**); whether SOFTRST clears it is unknown [U]; gating makes it unreachable (an access may stall, or read stale values). A core-B handler waiting for an IRQ 1 from a gated block hangs its core; the watchdog must treat a stalled core B as a hang
+(C3.06.08). Containment: R.022701-1/-5 (2 CRU writes; software confinement of 0x6005xxxx and of the CRU). Weakest path: core-B code
+(trusted) reaches it. Persistence: none across power-off.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022701-1 | T.A2.562-W (device): core A, PD_HIGH off, SYNTH ungated: write/read SRAM1[0]; then gate and repeat | reads back; gated: a stall → watchdog [U] | 0 with PD_HIGH off: it is in PD_HIGH; gated without a stall: the AHB case is quiet too | F.022701-4, E.A22701-1 |
 | Q.022701-2 | T.A2.563-W (device): write 0xFFFFFFFF to SRAM1[0], read | 0x000FFFFF or a 20-bit sign extension [U which] | the full 32 bits kept | F.022701-12 |
 | Q.022701-3 | T.A2.564-W (device): line masked, run one slot, write only +0x810 = 0, clear ICPR, read pending | stays cleared (IACK is the one) [U] | pending returns: +0x80C = 0x11 needed | R.022701-3 |
-| Q.022701-4 | T.A2.565-W (device): a pattern in SRAM1, pulse SOFTRST0[15], read | kept [U] | zeros | whether a reset clears SRAM1 |
+| Q.022701-4 | T.A2.565-W (device): a pattern in SRAM1, pulse SOFTRST0[15], read | kept [U] | zeros | whether a reset clears SRAM1 (§ 8) |
 | Q.022701-5 | T.A2.566-W (device): core A writes SRAM0[0] at 0x60050000, reads 0x62044000 | the same value or a fault [U] | a different value without fault | F.022701-1 |
 | Q.022701-6 | T.A2.567-W (device): core A enables line 1, core B runs one slot | not pending on core A [U] | pending | F.022701-10 |
 | Q.022701-7 | T.08.035-W (meter + device): core-B share and current draw with and without SYNTH on an MP3 stream | ~8-10 % core B saved; a measurable current difference | no measurable energy gain: drop the option | R.022701-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.02 Address map, core A](../00-overview/02-address-map-core-a.md) — the AHB window; [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) — PD_LOGIC; [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md) — bridge cycles; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — quiet loss; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — line 1.
 - Down: C7.12.03 SYNTH and IMDCT36: accuracy cost vs battery (opt-in only) — when it may be used; C7.11.01 The codec module contract: a decode step that never waits, programs for open and seek — the MP3 module's choice; [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) — gate and reset at start-up; C5.03.01 The checker in the kernel: passes, tables, where it runs — data-only range.
 - Sideways: [A2.26.01 IMDCT36: the MP3 inverse-MDCT accelerator](../26-imdct36/01-imdct36-block.md) — its twin; [A2.25.01 HIFIACC: the block and its modes](../25-hifiacc/01-block-and-modes.md) — the DMA-fed accelerator.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch27 (pp. 424-425), fig. 1-1, fig. 2-1, fig. 3-4, pp. 43, 48, tables 2-1, 2-2, 5-1.

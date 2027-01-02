@@ -37,7 +37,7 @@ with tests HU1-HU4 and F1-T14.
 ## 3. Derivation
 **D1. Faulting holes are good, silent holes and aliases are bad.** A wild pointer into a faulting hole stops at once (on core A,
 for the tested holes). A hole that reads zeros and drops writes hides the bug; an aliasing slot turns a wild store into a
-register write (a CRU or GRF register reached through an alias is a class C/P/R event, A2.00.10 Registers with whole-chip effects). The kernel cannot change the
+register write (a CRU or GRF register reached through an alias is a class C/P/R event, [A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md)). The kernel cannot change the
 hardware but can know the classes and reject every non-RAM, non-owned address in its checks rather than relying on faults. ∎
 
 **D2. Why diagnostic builds disable write buffering.** Under F.020008-13 the fault handler cannot attribute a store fault; with
@@ -80,7 +80,12 @@ C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and ra
 | C.020008-1 | a peripheral register | wild store through a slot alias | idle audit against shadows | re-init block | R.020008-1, R.020008-4 |
 | C.020008-2 | program state | wild store into a silent hole (lost write) | none | none | checks before stores |
 
-## 8. Open questions
+## 8. Protection and security
+An attacker probing the map (K3 with native code) learns nothing secret from holes (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**), but an alias is an extra path to dangerous
+registers if validators compare exact register addresses; whole-slot rejection (R.020008-4) closes it. Holes on the PD_HIGH side
+and the vendor region are untested probe targets.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | HU1: do APB slots alias above their registers? Read WDT_TORR at 0x4012_0004, 0x4012_1004, 0x4012_8004 (WDT harmless to read) | T.02.003-D | bus fault or 0 at the high offsets | the TORR value repeats | whether validators must treat whole slots as the block |
@@ -92,11 +97,11 @@ C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and ra
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.02 Address map, core A](02-address-map-core-a.md), [A2.00.03 Address map, core B](03-address-map-core-b.md).
-- Down: C2.07.05 Null and low addresses on both cores (null and low addresses), C10.03.06 Imprecise fault attribution (imprecise attribution).
-- Sideways: [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md) (write buffer), [A2.20.05 The 0x6009_0000 "DISPLAY2" window](../20-usb-otg/05-display2-window.md) (DISPLAY2 window), A2.28.01 Protection features the chip does and doesn't have (no FPB remap).
+- Down: C2.07.05 Null and low addresses on both cores (null and low addresses), C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention (DMA and core-B gadgets), C10.03.06 Imprecise fault attribution (imprecise attribution).
+- Sideways: [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md) (write buffer), [A2.20.05 The 0x6009_0000 "DISPLAY2" window](../20-usb-otg/05-display2-window.md) (DISPLAY2 window), [A2.28.01 What the chip lacks for security](../28-absent-security-hardware/01-what-the-chip-lacks.md) (no FPB remap).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T31, REC:T32, TRM-RKNanoD-1.0, stock-V1.7.8, REC:M3, v7M-ARM, REC:T35, REC:T22, munix@8e4d7b4, NOTES:hardware, NOTES:specs.

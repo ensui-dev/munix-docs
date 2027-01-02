@@ -82,14 +82,19 @@ from "never written". A register the set-up changes (PDN 0xFE → 0xF6, or the c
 | C.030110-4 | I2C bus | stuck SDA after a glitch | timeout | bus clear + block reset | R.030110-2 |
 | C.A30110-1 | the DAC's whole set-up | written while the I2C controller's clock was gated: every store lost | read-back differs from the set-up value (R.A30110-1) | ungate, full set-up | R.A30110-1 |
 
-## 8. Open questions
+## 8. Protection and security
+K3 can imitate any fault (write registers, stop clocks). The scrub is **detection**, bounded by its events; it cannot stop K3, which can
+rewrite after each read (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Against K0 (bad luck: ESD, brown-out) the scrub plus R.030110-3 is sufficient: faults fail silent or are corrected
+at the next quiet moment. Nothing persists in the DAC across a power cycle.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Recovery path after a forced DAC reset while playing | T.03.117-W | a 5 ms GPIO2_2 drop is detected at the next event or access; muted; set-up re-run at the limited level | not detected or re-init at the old level | R.030110-1, R.030110-3 |
 | Pin states during a SoC reset: silence before the start code runs? | T.03.123-W | silence until entry hygiene | sound or a pop before it | R.030110-6 |
 | Do ESD-class upsets happen in the field? | T.03.031-D | counters stay near zero | counts > 0 per week | whether C-16's accepted exposure holds |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.04 CS43198: power-up and power-down sequences](04-power-sequences.md) — the one home of the unresponsive state and of the power-down order.
 - [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../../physics/05-esd-latchup-emc/01-esd.md) — where the upsets come from.
 - [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](../../physics/05-esd-latchup-emc/02-latch-up.md) — the worst case of back-powering.
@@ -103,7 +108,7 @@ from "never written". A register the set-up changes (PDN 0xFE → 0xF6, or the c
 - [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md) — which registers are scrubbed.
 - [A3.02.05 RT6863: behaviour under brown-out, overload and heat](../02-rt6863-amplifier/05-faults.md) — the amplifier's faults.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

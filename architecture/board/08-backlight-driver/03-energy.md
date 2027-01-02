@@ -50,14 +50,18 @@ panel's energy page) [D]. Rendering savings matter only after the lit time and t
 ## 7. Corruption modes
 None: energy states damage nothing; LED wear is negligible (F.030803-6).
 
-## 8. Open questions
+## 8. Protection and security
+Battery drain by an app holding full brightness: timeouts always apply (kernel-owned policy,
+C8.02.04 Kernel-owned backlight policy: programs cannot override it). Nothing persists. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Current per level | T.03.231-B | 100 costs 60-80 mA more than 1 | < 30 mA | § 3.1 |
 | LED supply source (efficiency) | T.03.232-B | regulated rail (maximum brightness unchanged 4.1 vs 3.5 V) | lower at 3.5 V (cell) | F.030803-5 |
 | A light sensor on the board | T.03.035-C | none | a sensor found | O.030803-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — why the current follows the duty.
 - [A3.08.02 Backlight driver: from PWM setting to LED current and light](02-pwm-to-current.md) — the level table behind F.030803-3.
 - [A3.07.08 JD9853 panel: energy](../07-jd9853-panel/08-energy.md) — the transfer energy used in § 3.2.
@@ -67,7 +71,7 @@ None: energy states damage nothing; LED wear is negligible (F.030803-6).
 - C4.02.10 Screen — the screen lever (mechanism).
 - D6.00.05 Screen time and brightness: the largest energy choices the user sees — the default level, timers and any cap.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

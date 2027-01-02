@@ -28,23 +28,26 @@ in silence (C-16), never periodically during music. Status: routes SETTLED; the 
 | F.021504-12 | The stock image carries a dead ALC5633 codec driver at I2C1A 0x38 (an evaluation-board leftover, no callers) | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021504-13 | The DAC bus runs at 390.6 kHz (400 requested; CLKDIV 0x00030003 at pclk 25 MHz) on the device; a DAC register write takes 163-165 µs and a read 201-216 µs end to end; the player opens I2C1 once at 400 kHz | [M REC:M7a-M7d, REC:T22 2027-01-01 item 9, REC:T24] + [V munix@8e4d7b4] | REC:T22; MUNIX@8e4d7b4 services/player/player.c |
 | F.021504-14 | UART0A shares the I2C1C pads (GPIO2_12/13), so a console on UART0A excludes the DAC | [V RK-DS-1.8 pin table] | RK-DS-1.8 |
+| F.A21504-1 | munix@8e4d7b4's player read the DAC's INT_STATUS2 register every 500 ms while the DAC was up (in a loop that also ran during playback) **MUNIX, fixed in main (4133902)** | [V munix@8e4d7b4] | MUNIX@8e4d7b4 services/player/player.c |
 | F.A21504-2 | The public tree at 8e4d7b4 has no RTC driver: nothing opens I2C0 | [V munix@8e4d7b4] | MUNIX@8e4d7b4 (absence) |
 | F.A21504-3 | With I2C0's pclk gated a store to its CLKDIV was lost silently and a read returned the old value; no stall | [M REC:T22 2027-01-01 item 10] | REC:T22 |
 
 ## 3. Derivation
-**D1. Stray route selections** [D from F.021504-5/-6]: a stray route selection can put I2C2 on POWERHOLD (the player switches off) or
-I2C0 on the Bluetooth pins (the RTC is cut off). The I2C registers cannot do this; the GRF can.
+**D1. Stray route selections** [D from F.021504-5/-6]: the I2C2 route-C select with GPIO2_A5/A6 muxed to I2C2 turns POWERHOLD into
+I2C2 SDA (idle high via the pull-up, or released): if it drops, the supply opens unless PLAYON or VBUS hold it → **the player switches
+off** (power lost) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; the I2C0 route-B select with GPIO2_C0/C1 muxed to I2C0 puts RTC traffic on the Bluetooth UART pins: garbage
+reaches the module, the RTC is cut off (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). The I2C registers cannot do this; the GRF can.
 
 **D2. JTAG1 vs DAC.** Core-B debugging over JTAG1 and the DAC exclude each other on the I2C1C pads [F.021504-4]; if the GRF selects JTAG1
-there, the DAC is cut off [D]. The pads stay muxed to I2C in production (stock and today).
+there, core B's debug port is exposed on those pads and the DAC is cut off [D]. The pads stay muxed to I2C in production (stock and today).
 
 **D3. Cost per DAC access in stock.** Open / reset (1 ms delay) / close around each register [F.021504-7] → a two-register volume change
 ≥ 2 ms [D]; auto-increment (F.021504-9) would write both volume registers in one 7-byte frame (≈ 120 µs of bus time saved, ≈ 140 µs with the measured overhead, A2.15.02 O.021502-3).
 Today a volume change of two registers costs 2 × 163-165 µs [M F.021504-13].
 
 **D4. Reads during music.** Each DAC read is ≈ 0.2 ms of I2C traffic [M F.021504-13] on the bus whose every write changes the analog
-path; C-16 settles that reads happen only at level changes, before unmute and in silence. A status read every 500 ms would
-cost ≈ 0.4 ms/s of bus time and ≈ 0.04 % of core A [D]; C-16 excludes it during music.
+path; C-16 settles that reads happen only at level changes, before unmute and in silence. A 500 ms status poll during playback,
+as munix@8e4d7b4's player did (F.A21504-1), costs ≈ 0.4 ms/s of bus time and ≈ 0.04 % of core A [D] — cheap, but a periodic read during music, which C-16 excludes (**MUNIX, fixed in main (4133902)**).
 
 **D5. A gated controller reads as "configured".** A gated I2C controller keeps and returns its last register values while writes
 vanish [F.A21504-3]: reading CLKDIV back after writing the *same* value proves nothing; only a read-back that differs from the reset
@@ -53,10 +56,10 @@ value and from the previous value proves the clock is on [D].
 ## 4. Hardware constraints
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.021504-1 | I2C1 reaches the DAC's level, clocking and power-down order; I2C0 reaches the wall clock; each bus needs one owner, and I2C2 has none | D1 | 0 | wrong level; wrong time | SETTLED (forced by F.021504-1/-2) | C7.09 level and safety (I2C1); C3 time service (I2C0); C1.01.14 |
+| R.021504-1 | I2C1 reaches the DAC's level, clocking and power-down order; I2C0 reaches the wall clock; each bus needs one owner, and I2C2 has none | D1 | 0 | hearing harm (wrong level); wrong time | SETTLED (forced by F.021504-1/-2) | C7.09 level and safety (I2C1); C3 time service (I2C0); C1.01.14 |
 | R.021504-2 | Selecting I2C2 route C takes POWERHOLD and PLAYON; I2C0 route B takes the Bluetooth UART pins: those route values are forbidden on this board | D1 | 0 at run time; a build-time pin-table check | the player switches off; RTC traffic into the module | SETTLED (forced by F.021504-5/-6) | C13 builder pin table; C1.01.14 |
-| R.021504-3 | The volume registers act at once; their single writer must cap the value and the rate | F.021504-10 | ~8 B · ~20 B · one compare per write | a sudden level jump | SETTLED (forced by F.021504-10) | C7.09.01 volume path; C7.09.02 start limit mechanism (values are D1's) |
-| R.021504-4 | Muxing the I2C1C pads to JTAG1 cuts the DAC off | D2 | 0 | the DAC is cut off | SETTLED (forced by F.021504-4) | — |
+| R.021504-3 | One write to the DAC's volume registers can move the output to full level at once (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); the single writer of those registers must cap the value and the rate | F.021504-10 | ~8 B · ~20 B · one compare per write | a sudden 0 dB output (a sudden level jump) | SETTLED (forced by F.021504-10) | C7.09.01 volume path; C7.09.02 start limit mechanism (values are D1's) |
+| R.021504-4 | Muxing the I2C1C pads to JTAG1 exposes core B's debug port and cuts the DAC off (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | D2 | 0 | core-B debug port exposed; the DAC is cut off | SETTLED (forced by F.021504-4) | C11.01.01 SWD/JTAG |
 | R.021504-5 | The RTC's STOP bit freezes time while off and its VL bit reports a supply loss; neither is visible without reading them at boot | F.021504-11 | ~8 B · ~40 B · one 2-byte read at boot | frozen or implausible time | WORKING (RTC map [S rel]) | C3 time service; A2.17.01 |
 | R.A21504-1 | A gated controller keeps old values and drops writes without a fault; its set-up is proven only by reading back a written value that differs from the reset and previous values | D5, F.A21504-3 | 0 B · ~8 B · 1 APB load per set-up | a silently unconfigured bus (e.g. SCL at the reset divider) | SETTLED (forced by REC:T22) | B5.01.09 door op 9 (I2C init and re-time) |
 
@@ -64,7 +67,7 @@ value and from the previous value proves the clock is on [D].
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.021504-1 | the DAC within t_PUD after GPIO2_2 release | NAK on the address: wait ≥ 1.5 ms before the first transaction | — |
-| E.021504-2 | the RTC's STOP bit found set at boot | time froze while off: clear STOP, mark the time unreliable | — |
+| E.021504-2 | the RTC's STOP bit found set at boot | time froze while off: clear STOP, mark the time untrusted | — |
 | E.021504-3 | a console wanted on UART0A | excludes the DAC (shared pads) | — |
 | E.021504-4 | the RTC's alarm/timer drives its INT low | the effect on the SoC is unknown (wiring unknown) [U] | T.A2.531-C |
 
@@ -77,25 +80,36 @@ value and from the previous value proves the clock is on [D].
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.021504-1 | output level | a wrong value in the volume registers | a read-back at each level change (C-16: event-triggered, not periodic) | rewrite | one owner; the driver's level limit; rate and start caps (C7.09) |
+| C.021504-1 | the listener's hearing | a write on the DAC's bus that sets its volume registers to full level (a jump from e.g. −30 dB to 0 dB) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | a read-back of the volume registers at each level change (C-16: event-triggered, not periodic) | electrically yes; physiologically not necessarily | I2C1 single owner and kernel-only; the driver's level limit; rate and start caps (C7.09) |
 | C.021504-2 | DAC operation | CS43198 clocking/power registers (PDN, MCLK source, ASP) wrong: loss of clock with the output on can wedge it; a wrong rate → wrong pitch/noise | NAKs, status registers read at the next level change or in silence | silence (GPIO1_4 low), GPIO2_2 cycle, t_PUD ≥ 1.5 ms, re-init | as above |
-| C.021504-3 | wall time | the RTC's STOP bit set → time freezes while off | time does not advance across a power cycle; VL not set | clear STOP; the lost time is gone | I2C0 kernel-only; STOP check at boot |
-| C.021504-4 | wall time | a wrong time written to the RTC | a date before the build date | the owner sets the time | plausibility window |
+| C.021504-3 | wall time | the RTC's control_status_1 bit 5 STOP set → time freezes while off (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | time does not advance across a power cycle; VL not set | clear STOP; the lost time is gone | I2C0 kernel-only; STOP check at boot |
+| C.021504-4 | wall time | RTC time registers 0x02-0x08 written (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | a date before the build date | the owner sets the time | plausibility window |
 | C.021504-5 | RTC current / INT line | CLKOUT, alarm, timer registers | — | rewrite | kernel-only |
 | C.021504-6 | power (player off) | the I2C2C route selected with GPIO2_6 | — | none (power lost) | R.021504-2 |
 
-## 8. Open questions
+## 8. Protection and security
+- I2C1 controls the analog output level and the DAC's power state: code reaching it could produce a sudden 0 dB output (hearing harm,
+  C11.05.01), mute the player, or wedge the DAC (denial of service) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. I2C0 controls the wall clock (a rollback defeats time-based logic
+  such as certificate or update expiry, or app trial periods) and the RTC oscillator (STOP) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Containment: I2C0-2 and their aliases
+  kernel-only in the checker/VM; no I2C pass-through interface; the RTC only through the time service with plausibility rules.
+- Physical access: an attacker (or a probe) on the board's I2C pads or test points drives the DAC or the RTC directly; the SoC cannot prevent it (**hardware**: no software can fix it).
+  The DAC's critical registers are verified at each level change and before unmute (C-16), and the RTC is never trusted beyond a
+  plausibility window.
+- JTAG1 on the I2C1C pads: R.021504-4 (C11.01.01). Weakest path: kernel bugs and core-B code. Persistence: the RTC keeps a planted time
+  while its backup supply lasts.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021504-1 | T.A2.531-C (board continuity): the RTC's INT/CLKOUT wiring | unconnected or to a GPIO | — | E.021504-4 |
 | Q.021504-2 | T.A2.532-H (document search): the AT85163S maximum SCL | 400 kHz | lower: keep 200 kHz | A2.15.02 O.021502-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.15.01 I2C controllers (I2C0-2)](01-block.md) — routes and the route select; [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) — the route fields; [A3.01.01 CS43198 DAC: identity and role on the board](../../board/01-cs43198-dac/01-identity-and-role.md) and [A3.01.03 CS43198: registers used, and the safety registers](../../board/01-cs43198-dac/03-registers-used-and-safety-registers.md) — the DAC; [A3.15.01 AT85163S RTC: identity and registers](../../board/15-at85163s-rtc/01-identity-and-registers.md) — the RTC and its relatives' register map; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — what a gated access does.
-- Down: C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — the level limit and the event-triggered reads (C-16); C7.09.02 Start limit mechanism: the start clamp and the crash flag — the start cap's mechanism; C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences — the DAC contract; C1.01.35 Clock chip (AT85163S on I²C bus 0) — the RTC contract; [B5.01.09 I2C controller init, re-time and bus recovery (door operation 9)](../../startup/07-door-operations/09-i2c-init-recover.md) — I2C init with read-back.
+- Down: C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — the level limit and the event-triggered reads (C-16); C7.09.02 Start limit mechanism: the start clamp and the crash flag — the start cap's mechanism; C1.01.22 CS43198 (the DAC): one driver for the chip, its level limit and its sequences — the DAC contract; C1.01.35 Clock chip (AT85163S on I²C bus 0) — the RTC contract; C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit — hearing harm; [B5.01.09 I2C controller init, re-time and bus recovery (door operation 9)](../../startup/07-door-operations/09-i2c-init-recover.md) — I2C init with read-back.
 - Sideways: [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](03-bus-recovery.md) — the DAC power-cycle path; [A2.17.01 No on-chip RTC: wall time from the external RTC and TIMER1](../17-rtc/01-no-on-chip-rtc.md) — time plausibility; [A2.14.03 Unused UARTs and the serial consoles](../14-uart/03-unused-uarts-and-consoles.md) — UART0A on the same pads.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch22.5; RK-DS-1.8 pin table (balls A1, A2, C1, C2, D5, E5).

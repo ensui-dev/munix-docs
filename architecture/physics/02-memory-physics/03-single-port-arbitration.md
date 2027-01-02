@@ -29,7 +29,7 @@ Measured DMA slow-downs (8-38 %) exceed the pure slot model (T.02.100-W).
 | F.010203-9 | Code-RAM penalty: `LDR` from the RAM the code is fetched from costs 1.87 (48 MHz) / 3.48 (200 MHz + response) vs 1.24 / 2.27 from another RAM (+0.63 / +1.22); dependent chains +1.13 at 48 MHz (J6); stores to the code RAM +1.14 (H7) | [M REC:T10] | REC:T10 R1-R3 2026-12-21/22/26 rows B3, J6, H7; one unit, room temperature |
 | F.010203-10 | Literal-pool loads (`LDR Rx,[PC,#imm]`) are DCode reads of the code RAM: they "might add a cycle because of contention with the fetch unit" | [V] | DDI 0337G § 18.3 |
 | F.010203-11 | DMAC1: 6 channels, DMAC2: 2; DesignWare AHB DMAC; channel priority 0-7 per channel, reset value = channel number; source and destination sides arbitrate separately; `LOCK_CH`/`LOCK_B`, `MAX_ABRST` (0 = no limit); block size ≤ 4,095 items (home: A2.08.04 priority and hold) | [V] | RKNanoD TRM V1.0 § 8.1, § 8.3, table 8-5 |
-| F.010203-12 | A DW DMAC channel moves data store-and-forward per burst (reads a burst into its FIFO, then writes it): floor 2 bus cycles per item [S]; best measured 2.25 cycles/word (PMU-SRAM ↔ SYSRAM0, different masters, MSIZE 4, 48 MHz); 3.1-4.3 in the same RAM; 10-12 across the bridge [M] | [S] + [M REC:M3b] | Linux `drivers/dma/dw/` (the DW databook is not held); REC:M3b R2 2026-12-26, 48 MHz, one unit |
+| F.010203-12 | A DW DMAC channel moves data store-and-forward per burst (reads a burst into its FIFO, then writes it): floor 2 bus cycles per item [S]; best measured 2.25 cycles/word (PMU-SRAM ↔ SYSRAM0, different masters, MSIZE 4, 48 MHz); 3.1-4.3 in the same RAM; 10-12 across the bridge [M] | [S] + [M REC:M3b] | Linux `drivers/dma/dw/` (the DW databook is not read first-hand); REC:M3b R2 2026-12-26, 48 MHz, one unit |
 | F.010203-13 | Equal channel priorities let a 4 KiB memory copy on channel 2 (225-352 µs) starve the I2S channel 5 into an underrun; reset priorities cured it | [M REC:M3b] | REC:M3b R1 2026-12-22 → R2 2026-12-26, one unit |
 | F.010203-14 | DMA copies across the bridge slowed by 8-12 % (into HIGHRAM1) and 32-38 % (into HIGHRAM0) while core B ran a 35 MB/s load loop with its code in HIGHRAM0 | [M REC:M3b] | REC:M3b R2 2026-12-26, one unit |
 | F.010203-15 | DMAC1 master 1 slower than master 2 on SYSRAM0: 92 vs 66 µs per 4 KiB (−28 % on master 2) | [M REC:M3b] | REC:M3b R2 2026-12-26, one unit |
@@ -204,7 +204,19 @@ On core A: a buffered APB store draining + an APB load in flight ≈ 2 × 2 pclk
 | C.010203-1 | a deadline (audio underrun, panel glitch, card timeout) | contention changes timing that software assumed fixed | underrun counters, timeouts | protocol-level retry; silence (zero-behind ring) | R.010203-3; TIMER-based timing |
 | C.010203-2 | the I2S stream | a bulk DMA burst holding the I2S channel's master past the FIFO slack | underrun counter | zero-behind ring plays silence | § 3.6 priorities and master split (R.A10203-1) |
 
-## 8. Open questions
+## 8. Protection and security
+
+* **Contention is observable.** One master's access pattern changes another's load latency (1.24 → 1.87 cycles for two buses of one core,
+  [M] REC:T10): a covert channel of kbit/s between the cores with a TIMER as clock [est]. Core B runs only code built into the image (C5),
+  so this matters only if third-party modules are ever allowed.
+* **The same physics makes table lookups constant-time** on this cacheless chip: one port per RAM and a uniform SRAM read time mean
+  `T[secret]` costs the same for every index **if the table lies wholly in one RAM, word-aligned, not across a RAM boundary**; contention
+  adds noise that depends on other masters, not on the index (C11.01.07 side channels).
+* **Denial of service by a master (weakest path).** Native code that programs two DMA channels to copy in one RAM, or core B hammering a
+  SYSRAM port, can starve a core under fixed priority (§ 3.4) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Only the kernel programs DMA (C2.05.03); core B runs built-in code only.
+  Detection: underrun and timing watches. Persistence: none; the effect ends with the traffic.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -215,7 +227,7 @@ On core A: a buffered APB store draining + an APB load in flight ≈ 2 × 2 pclk
 | Core-B penalty for data loads from HIGHRAM0 (its code RAM) | T.08.037-W — core B loads from a word in HIGHRAM0 while running from HIGHRAM0 | ~1.9 cycles at 100 MHz (as core A's B3) | 1.24 → no penalty: read-only data placement on core B is moot | R.010203-1 for core B |
 | DMA cost vs MSIZE | T.02.107-W (described in A1.02.02) | MSIZE 16 ≈ 2.3 cycles/word | ≥ 3 | O.010203-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.01 SRAM cell and array](01-sram-cell-and-array.md) — single-port macros behind one converter per RAM.
@@ -235,8 +247,9 @@ On core A: a buffered APB store draining + an APB load in flight ≈ 2 × 2 pclk
 - **Sideways:**
   - [A1.09.10 Worst-case execution time on a cacheless in-order core](../09-mathematics/10-wcet.md) — how contention enters a WCET bound.
   - [A1.09.08 Real-time scheduling theory](../09-mathematics/08-real-time-scheduling.md) — the interference term in response-time analysis.
+  - C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM — constant-time tables and the contention covert channel.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 fig 1-1, fig 2-1, table 2-2, ch8 (§ 8.1, § 8.3, table 8-5), § 12.2, ch15.
 - Arm DDI 0337G §§ 1.5, 12.1-12.4, 12.11, 18.3; AMBA 3 AHB-Lite (IHI 0033A); Arm PL301/NIC-301 arbitration class.

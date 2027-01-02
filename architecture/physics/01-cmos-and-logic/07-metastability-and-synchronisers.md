@@ -147,7 +147,19 @@ Rules that apply this law (home elsewhere):
 | C.010107-1 | input state (a missed or doubled key/wheel event) | an asynchronous edge consumed by a re-arm, or a bounce burst counted | plausibility checks (detent counts, key pairing) | next sample corrects the level | R.010107-2/-3 |
 | C.010107-2 | CPU availability | a level interrupt on an input held at its active level storms (re-fires on every return) | IRQ rate counter; watchdog | mask, re-enable later | the ISR masks every pending bit it does not own; rate limit (C10.05.05 interrupt storms) |
 
-## 8. Open questions
+## 8. Protection and security
+
+- A program that can write GPIO interrupt configuration can create a storm (level type on an input held active); with the watchdog
+  clock also gated, a permanent hang until the 8 s hardware cut. Defence: GPIO registers kernel-only; the ISR masks foreign pending
+  bits; per-tick rate limit (A2.07.02 rmw and ownership, C10.05.05 interrupt storms). Weakest path: any native code can write the
+  GPIO block (no MPU); the effect ends at reset (not persistent) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+> ⚠ **Can make the player unusable until reset:** with the watchdog's clock gated, an interrupt storm keeps the player hung. Holding Power for about 8 s cuts the power and restarts the player.
+
+- The Power key path is hardware-filtered only for wake (≥ 200 µs pulse) and otherwise software-debounced; its 8 s hardware cut is
+  outside software entirely and cannot be captured by an app (C8.04.03 eight second wall).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -157,7 +169,7 @@ Rules that apply this law (home elsewhere):
 | Cause and worst case of the USB artefact | **T.03.028-W**, **T.03.244-B** (home C8.04.02 vbus window) | pulses ≤ ~250 ms | > 500 ms | C-9 |
 | τ and T_w of the chip's flops | None: no test can measure them from software, and § 3.2 holds for any τ below ~1 ns at these clocks | — | — | — |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../../chip/07-gpio/03-interrupts-debounce-wake.md) — EXT_PORT, LS_SYNC, the
   2-pclk debounce and the wake paths; [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../../chip/07-gpio/01-banks.md) — the three GPIO banks and their interrupt
@@ -176,7 +188,7 @@ Rules that apply this law (home elsewhere):
   timing; R1.01.09 C-9 The PLAYON mask after a VBUS change
   — the open conflict on the mask length.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch. 19 (pp. 320-326, § 19.4.1), §§ 5.3.3-5.5.2, t2-1, § 3.7, ch. 4 (GRF_SOC_USB_STATUS).
 - [S] Dally & Poulton, *Digital Systems Engineering* ch. 10; R. Ginosar, IEEE Design & Test 28(5), 2011; J. Ganssle, "A Guide to

@@ -31,10 +31,10 @@ DWT/FPB and priority bits open (T.02.056, T.02.053, T.02.054, T.02.055).
 | F.020114-13 | `GRF_CPU_ID` 0x500100FC bit 0: 0 = core A, 1 = core B (one binary can branch per core). `GRF_SOC_STATUS1` 0x500100E4: core B's sleeping (0), deep sleep (1), **lockup** (2), halted (3) bits, readable by core A (untested, T.02.063). Register home: [A2.06.01 GRF: register map and write masks](../06-grf/01-registers.md) | [V] | TRM-RKNanoD-1.0 ch4 |
 | F.020114-14 | Core B's debug port (CAL-JTAG, GPIO2_12/13, iomux GRF_GPIO2B_IOMUX[11:8]) shares pins with the CS43198's I2C1C bus: core B cannot be debugged while the DAC is in use; core A cannot see a hung core B's PC except through core B's own fault handler writing shared RAM, or that debugger | [V] | TRM-RKNanoD-1.0 ch6.5 table 6-2 · stock-V1.7.8 |
 | F.020114-15 | Stock core-B text output: print requests (mailbox ch3) are forwarded by core A to UART0, which V1.7.8 never initialises; core-B fault dumps go to UART1, which on the AP30 is the Bluetooth module's link | [V] | stock-V1.7.8 |
-| F.020114-16 | **No isolation between the cores:** one shared map, no firewall, no TrustZone, no master-ID filter, no per-core peripheral enables. Core B reaches the same peripherals as core A, the CRU, GRF and PMU included (stock modules write the CRU), and can program DMAC1/DMAC2. Core A can always stop core B (assert `cal_core`, gate `hclk_cal_core`, power PD_HIGH down) and see its lockup state: fault containment by kill switch, not protection | [V] | TRM-RKNanoD-1.0 ch2.1, ch3.4, ch3.7, ch4, ch5, ch7 · stock-V1.7.8 |
+| F.020114-16 | **No isolation between the cores:** one shared map, no firewall, no TrustZone, no master-ID filter, no per-core peripheral enables. Core B can write the CRU (stock modules do), hence reset core A (SOFTRST3 bit 1), trigger a global reset (CRU_GLB_SRST_FST_VALUE = 0xFDB9), gate core A's clocks, reprogram the PLL, write GRF pin muxes and PMU power control, and program DMAC1/DMAC2 (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**). Core A can always stop core B (assert `cal_core`, gate `hclk_cal_core`, power PD_HIGH down) and see its lockup state: fault containment by kill switch, not protection | [V] | TRM-RKNanoD-1.0 ch2.1, ch3.4, ch3.7, ch4, ch5, ch7 · stock-V1.7.8 |
 | F.020114-17 | Core B's DWT, FPB, ROM table and priority-bit count are unmeasured; a core-B DWT would compare the addresses core B issues, so it could watch core B's null window | [U] [V] → T.02.053-W, T.02.054-W, T.02.052-W, T.02.055-W | v7M C1.8 |
 | F.020114-18 | Null pointers on core B: address 0 + small offsets alias HIGHRAM0's start (the vector/boot words, or a stack placed there), so a null store is a silent RAM write, not a dropped ROM store as on core A | [V] [D] | TRM-RKNanoD-1.0 fig 2-1 |
-| F.020114-19 | Core B's main stack: stock V1.7.8 and munix (build map of an earlier snapshot; not re-checked at munix@8e4d7b4) keep it in HIGHRAM1; the alternative is HIGHRAM0's bottom behind the two boot words (faults at 0x00FFFFFC if that address errs, untested T.02.012-D) — C-6 | [V] [U] → T.02.012-D | NOTES:specs (build map) |
+| F.020114-19 | Core B's main stack: stock V1.7.8 and munix (build map of an earlier snapshot; not re-checked at munix@8e4d7b4) keep it in HIGHRAM1 (MUNIX: above the control block, so an overflow runs into the control block silently; **MUNIX, not fixed**); the alternative is HIGHRAM0's bottom behind the two boot words (faults at 0x00FFFFFC if that address errs, untested T.02.012-D) — C-6 | [V] [U] → T.02.012-D | NOTES:specs (build map) |
 | F.020114-20 | At 200 MHz with single-cycle HIGHRAM, random imprecise bus faults appeared when core A wrote HIGHRAM1 (Echo Mini study); with core B at 100 MHz and multi-cycle enabled they stopped. Threshold on the AP30 untested (home [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md)) | [S] | EXT-echo-mini-newfw-ETUDE |
 
 
@@ -78,7 +78,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | --- | --- | --- | --- | --- | --- | --- |
 | R.020114-1 | Every address that crosses from core B's view to core A or a DMA programming interface is in the 0x0100_0000 form; core-B images are linked at 0x0100_0000 so no low-alias address is ever formed except the two reset words | F.020114-3; 3.1 | RAM 0 · code ≈ 4 B per boundary translation (compare + add) or 0 when linked at 0x0100_0000 · 1-2 cycles per crossing pointer · battery 0 | DMA or core A reads the boot ROM / PMU-SRAM instead of HIGHRAM | SETTLED | C3.06.02 dispatcher (link address); C1.01.07 DMAC2 and HIFIACC (addresses programmed) |
 | R.020114-2 | Core A diagnoses core B only through GRF_SOC_STATUS1, a heartbeat word and records core B's own fault handler writes to shared RAM; CAL-JTAG is never muxed in a product (it would take the DAC's I2C) | F.020114-13, -14 | RAM 4 B heartbeat + the record area (owned by C10.08.01) · code ≈ 20 B · one APB load (≈ 2 pclk) per liveness check · battery 0 | no diagnosis of a hung core B, or a dead DAC bus | SETTLED | C3.06.08 core-B liveness and kill; C10.04.04 core-B watch |
-| R.020114-3 | Core-B fault output never goes to UART1 while the Bluetooth module is powered; core-B records go to shared RAM for core A to keep | F.020114-15 | RAM: the shared record area (owned by C10.08.01) · code 0 extra · 0 · battery 0 | diagnostic bytes fed into the Bluetooth chip's parser | SETTLED (derived from F.020114-15) | the UART1 driver; C10.08.01 breadcrumb record |
+| R.020114-3 | Core-B fault output never goes to UART1 while the Bluetooth module is powered; core-B records go to shared RAM for core A to keep | F.020114-15 | RAM: the shared record area (owned by C10.08.01) · code 0 extra · 0 · battery 0 | diagnostic bytes fed into the Bluetooth chip's parser | SETTLED (derived from F.020114-15) | C11.03.09 bytes from the Bluetooth module (UART1); C10.08.01 breadcrumb record |
 | R.020114-4 | The CPU handler's dispatcher sets VTOR to its own table at every start and never relies on vectors surviving a PD_HIGH power-down | F.020114-5, -8 | RAM 0 · code ≈ 8 B · one PPB store per core-B start · battery 0 | vectors from stale or zeroed RAM | SETTLED | C3.06.12 start sequence; C3.06.02 dispatcher |
 
 Rules elsewhere resting on these facts (not restated): each line enabled in exactly one NVIC, core B keeps shared lines disabled
@@ -87,7 +87,7 @@ mailbox/DMAC2/HIFIACC on restart → C3.06.12 Starting a core: the kernel's half
 HIGHRAM response cycle before raising core B's clock → [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md); kill (never waits on core B: forced reset of core B, DMAC2 and HIFIACC; stops every DMAC1 channel not owned by a live core-A driver;
 re-asserts SFC/EBC reset and gate; re-scrubs CRU/GRF/PMU, C-34) → C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help; core-B stack placement (C-6) →
 C2.04.03 Core B's stacks; core B's clock and parameter refresh → C4.01.03 Core B's clock: the shares of the work placed on it, rounded up the T-144 ladder, chosen by the clock handler;
-core B runs only trusted code; core B time from TIMER ch1 (C-32)
+core B runs only trusted code → C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention; core B time from TIMER ch1 (C-32)
 → C3.03.01 The time base: one crystal-locked TIMER channel for both cores.
 
 
@@ -106,7 +106,7 @@ core B runs only trusted code; core B time from TIMER ch1 (C-32)
 | E.020114-9 | a null store on core B | silent write into HIGHRAM0's first words (boot words or stack) | DWT null watch on core B if it has a DWT (C2.07.05 Null and low addresses on both cores) | T.02.053-W |
 | E.020114-10 | core B reset in the middle of a bridge access | unknown: hang or corruption of the last word | the outcome is unknown, so no rule may assume the last word landed; the kill **never** asks core B to park and never waits on it (forced reset, C-34); only power-off parks core B first (C3.06.09) | owned by C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help |
 | E.020114-11 | core B at 200 MHz without the HIGHRAM response cycle | imprecise bus faults on core A's HIGHRAM stores [S EXT-echo-mini-newfw-ETUDE] | set the cycle before raising the clock | owned by [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) |
-| E.020114-12 | core B writes the CRU | a fault on core B can affect the whole system | core B runs only trusted, built-in code | — |
+| E.020114-12 | core B writes the CRU (reset core A, global reset, gate clocks) | the whole system is at core B's mercy (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) | core B runs only trusted, built-in code | — |
 | E.020114-13 | core B's SysTick after a clock change, calibrated from a stale parameter | wrong delays | [A2.01.09 SysTick: the core's 24-bit timer](09-systick.md) R.020109-4 | — |
 
 
@@ -128,7 +128,15 @@ data (HIGHRAM0 code, HIGHRAM1 data, rings) → C3.06.07 Placement: which core a 
 | C.020114-2 | core A's data, by core B | no MPU, one shared map | ownership protocol; per-region CRC for shared control blocks | per the ownership protocol (C3.07) | C3.07.13 Message passing between the cores, the placement equation, the revocation proof |
 | C.020114-3 | data read through a core-B low-alias pointer by core A/DMA | untranslated alias address | — | — | R.020114-1 |
 
-## 8. Open questions
+## 8. Protection and security
+Hardware gives no isolation between the cores (F.020114-16): native code on core B can read and write all memory and every peripheral,
+reset core A and program both DMA controllers; an MPU that could have confined codecs on core B does not exist (F.020114-1). What core A can
+rely on: it can always stop core B, see its lockup state (if T.02.063 confirms), and core B cannot touch core A's NVIC/SCS (private), so core A's
+vector table and masks can be damaged by core B only through RAM, not through the SCS. Hence core B runs only trusted, built-in code and core A
+validates every value it takes from core B (C3.07.17 The kernel trusts no value written from the other core,
+C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Which lines reach core B's NVIC? Core B enables lines 0-40 one at a time with interrupts masked, core A raises the matching block harmlessly (TIMER, PWM, GPIO by DDR loopback, DMAC software request, UART loopback), core B reads ISPR; also core A for line 40, and lines 32/33 | T.02.056-W | core B sees at least the lines stock implies (1, 7, 40, mailbox A→B) and the measured ones (6, 19, 20) | none of the shared peripheral lines (then 6/19/20 were special wiring) | which lines core B keeps disabled; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) |
@@ -139,7 +147,7 @@ data (HIGHRAM0 code, HIGHRAM1 data, rings) → C3.06.07 Placement: which core a 
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A2.00.03 Address map, core B](../00-overview/03-address-map-core-b.md), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md), [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md),
   [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md), [A2.09.03 Mailbox: interrupt routing, clocks and power dependence](../09-mailbox/03-routing-and-power.md).
 - **Down:** C3.06.12 Starting a core: the kernel's half (control block, READY protocol, the start code on core B), C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help,
@@ -147,6 +155,6 @@ data (HIGHRAM0 code, HIGHRAM1 data, rings) → C3.06.07 Placement: which core a 
   R1.01.06 C-6 Core B's main stack: HIGHRAM0 bottom or HIGHRAM1.
 - **Sideways:** [A2.01.01 Identity and build options of the two cores](01-identity-and-options.md), [A2.01.09 SysTick: the core's 24-bit timer](09-systick.md), [A2.01.10 Debug units: DWT, FPB, DebugMonitor, DEMCR, ROM table, debug ports](10-debug-units.md), [A2.01.13 The ARMv7-M memory model as it applies to these cores](13-armv7m-memory-model.md), [A2.08.02 DMAC2: two channels on the core-B side, HIFIACC use](../08-dmac/02-dmac2.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:M3, TRM-RKNanoD-1.0, REC:M3b, stock-V1.7.8, REC:T10, EXT-echo-mini-newfw-ETUDE, ARM-DDI0403E, munix@8e4d7b4, REC:T35 2027-01-01, NOTES:hardware, NOTES:specs.

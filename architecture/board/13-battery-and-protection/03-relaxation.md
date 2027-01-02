@@ -52,12 +52,15 @@ None beyond the filter rules: relaxation is cell chemistry; the only lever is no
 ## 7. Corruption modes
 None: no data is involved; a wrong number only.
 
-## 8. Open questions
+## 8. Protection and security
+None: no security role.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Relaxation of this cell | T.03.253-W | unplug at a charging level of ~60 %, screen off, log 40 min at rest: mV falls another 15-50 mV after the first 3 s, most of it in 10 min; the number never rises | flat within 5 mV after 3 s (slow steps unnecessary, harmless) | R.031303-2, F.031303-2, F.031303-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — the two time scales of a cell's response.
 - [A3.13.01 Battery: the cell and its charge curve](01-cell-and-percent-curve.md) — the curve's slope and R_path.
 - C4.04.02 Software fuel gauge: the right curve, resistance, relaxation — the gauge's filter and direction rules.
@@ -66,7 +69,7 @@ None: no data is involved; a wrong number only.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](04-low-voltage-and-peaks.md) — the thresholds a late reading could delay.
 - [A3.14.01 Regulators and rails](../14-regulators-and-rails/01-ldo-and-rails.md) — the margin that absorbs a late decision.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -158,7 +158,7 @@ C2.01.05 Core A's vector table; generated direct vectors (C-11) → C3.01.07 Dir
 | E.020105-15 | two lines at the same group priority pending together | lower exception number first | no assumption beyond that | — |
 | E.020105-16 | a buffered APB store outstanding when an interrupt asserts | interrupt processing acts as a memory barrier [V DDI 0337H § 3.5], so the store completes before or during stacking; how much it delays stacking is [U] | bound B_inst with the measured answer | T.02.076-W |
 | E.020105-17 | PLL relock window: core on 24 MHz | the 24 MHz row of 3.3: ≤ ~1 µs | budgets cover it | — |
-| E.020105-18 | Where today's vector table lives: two readings disagreed (a const `rk_code_vectors` in .text in SYSRAM1, or the table at 0x03004000 in .data in SYSRAM0); munix@8e4d7b4:soc/rknanod/first/first.c sets VTOR = 0x03004000 (`MAIN_DATA`, line 101) on one path and the const `rk_code_vectors` (line 127; defined in `soc/rknanod/src/vectors.c:75`) on the other | — | C-31 option (a): live vectors at 0x03004000; settle in C2.01.05 Core A's vector table / R4.02.01 Findings register: overview and index | T.02.064-W (placement cost) |
+| E.020105-18 | Where today's vector table lives: two readings disagreed (a const `rk_code_vectors` in .text in SYSRAM1, or the table at 0x03004000 in .data in SYSRAM0); munix@8e4d7b4:soc/rknanod/first/first.c sets VTOR = 0x03004000 (`MAIN_DATA`, line 101) on one path and the const `rk_code_vectors` (line 127; defined in `soc/rknanod/src/vectors.c:75`) on the other | — | C-31 option (a): live vectors at 0x03004000; settle in C2.01.05 Core A's vector table / | T.02.064-W (placement cost) |
 
 
 
@@ -180,7 +180,15 @@ switch from handlers (rejected) → C3.02.01 The context switch in PendSV: O(1),
 | C.020105-1 | an exception frame on a stack | overflow from below, stray pointer store | wrong PC/xPSR on return: INVSTATE (T bit 0), INVPC (bad EXC_RETURN), jump into data; UsageFault catches some; DWT guard band; canary (C2.04.05 Stack overflow detection without an MPU) | end the thread; a kernel frame → reset | stack proofs; 0 (hardware) / 3-6 cycles per switch (canary) |
 | C.020105-2 | the vector table (in RAM, writable) | stray store, DMA overrun | wrong handler at interrupt time, often much later than the store; DWT write-watch over the table, or a CRC compared in idle (228 bytes, ~700 cycles) | rewrite the table from a copy in the image; reset if the copy is also bad | table in a DMA-forbidden bank (C2.01.05 Core A's vector table); 0 (DWT) / ~700 cycles per check |
 
-## 8. Open questions
+## 8. Protection and security
+A thread cannot forge an exception return: EXC_RETURN values are special only in handler mode, and a thread branching to
+0xFFFFFFFx fetches from an execute-never region → MemManage [V v7M B1.5.8, B3.1] ([A2.01.12 Privilege, CONTROL and the configuration register CCR](12-privilege-and-control.md)). The
+vector table is the classic hijack point: one store into the SVCall slot and an `SVC` give privileged execution of chosen code (the
+theorem in C5.00.01 What the silicon enforces); a DWT write-watch only detects it after
+the store ([A2.01.10 Debug units: DWT, FPB, DebugMonitor, DEMCR, ROM table, debug ports](10-debug-units.md)); DMA and core B writes are invisible to core A's DWT. Level-high lines limit erratum
+838469's damage (a lost level interrupt returns) but not for pulse-type or software-pended exceptions.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Entry/exit split at 200 MHz: SysTick free-running as a cycle counter, CVR read just before pending a line and as the handler's first instruction, best of 1,000; also SVC's +5 cycles | T.02.069-W | entry 12-15 cycles | > 18: a hidden cost in the vector or fetch path | E_entry in 3.3 |
@@ -193,7 +201,7 @@ switch from handlers (rejected) → C3.02.01 The context switch in PendSV: O(1),
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A2.01.02 Pipeline, buses and the timing model](02-pipeline-and-timing-model.md), [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md) (C1, C2, D), [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (41 level lines).
 - **Down:** C3.01.05 The interrupt epilogue: barrier, read-back, idempotent handlers, erratum 838469, C3.01.07 Direct vectors: generated at build time, one per source; lines of loaded modules,
   C3.02.01 The context switch in PendSV: O(1), DSB first, CONTROL + ISB only on change, C3.02.03 Event-to-thread latency: ~1-2.5 µs plus masking; faster needs run in handlers,
@@ -201,6 +209,6 @@ switch from handlers (rejected) → C3.02.01 The context switch in PendSV: O(1),
   R1.01.11 C-11 Interrupts of loadable kernel modules: run-time registration or generated vectors.
 - **Sideways:** [A2.01.06 NVIC, priorities, masks and the system control registers](06-nvic-and-priority.md), [A2.01.07 Faults, escalation, imprecise bus faults and lockup](07-faults-and-lockup.md), [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, ARM-DDI0337G, TRM-RKNanoD-1.0, REC:M3, REC:T10, REC:T0, REC:T35 2027-01-01, REC:T22 2027-01-01, ARM-DDI0403E, munix@8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, ARM-DDI0337G, TRM-RKNanoD-1.0, REC:M3, REC:T10, REC:T0, REC:T35 2027-01-01, REC:T22 2027-01-01, ARM-DDI0403E, munix@8e4d7b4, REC:T34.

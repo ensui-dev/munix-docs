@@ -65,13 +65,19 @@ be damaged by then (the aliased write happened), which is what the probe, if ado
 | C.030602-1 | The owner's files at low addresses | a firmware write above the real capacity | only the blocks' location check | the owner's backups | R.030602-1..3 |
 | C.030602-2 | The firmware's own index | aliased by the owner's later copies from a computer | block CRC + location | rebuild | — |
 
-## 8. Open questions
+## 8. Protection and security
+A fake card is a supply-chain fault, not an attack; a hostile card could also alias on purpose to make "verify then use" fail. Defence: verify
+RAM copies (C9.06.07 Verify the RAM copy, never re-read after verifying; cards from elsewhere come back unharmed); location in every
+block. Residual: the owner's own files on a fake card are at risk from any writer, computers included; the firmware can only avoid adding to
+it. Persistence: damage written through an alias stays on the card.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Probe and fallback work on an aliasing card model | T.03.216-E | emulated card of claimed 64 GB, real 8 GB (a mod R): the probe flags it; without the probe the first index read-back flags it | no detection | R.030602-1/2 |
 | Probe on a real counterfeit card | T.03.217-W (needs the probe adopted and a known fake card) | flagged at first use, no foreign cluster written | a foreign cluster changed | R.030602-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.06.01 microSD cards: variety and limits](01-variety-and-limits.md) — the range of genuine cards.
 - C6.00.02 SD protocol facts the kernel stands on — CID and CSD as the kernel reads them.
 - C6.03.04 What MUNIX keeps on a card — the block format and allocation of the firmware's card files.
@@ -79,7 +85,7 @@ be damaged by then (the aliased write happened), which is what the probe, if ado
 - C9.06.07 Verify the RAM copy, never re-read after verifying; cards from elsewhere come back unharmed — why the RAM copy is checked.
 - [A3.06.03 microSD cards: cards from other players](03-cards-from-other-players.md) — the foreign-card write rule that bounds the probe.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

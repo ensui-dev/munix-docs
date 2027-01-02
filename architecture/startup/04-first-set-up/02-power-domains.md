@@ -11,7 +11,7 @@ sleep flow, which MUNIX does not use, so the start-up does not touch it. **PD_HI
 the high matrix) resets to powered, and the ROM and the loader leave it powered; after a SYSRESETREQ core B and DMAC2 may even still be
 running. The start-up therefore brings PD_HIGH to a **defined off state**: core B held, the PD_HIGH blocks held in reset, their clocks
 gated, the domain off and its status polled (≈ 1.4 µs), and reports it in the record. Every later on/off is part of DOOR-4 (core-B start,
-stop, hold) or DOOR-11, decided by the kernel's PD_HIGH policy. Status:
+stop, hold) or DOOR-11, decided by the kernel's PD_HIGH policy. Today nobody defines PD_HIGH before the player starts core B (**MUNIX, partly fixed**). Status:
 WORKING.
 
 ## 2. Facts
@@ -26,17 +26,17 @@ WORKING.
 | F.B30202-6 | PMU_PWRDN_CON has no write mask: it needs one writer | [V TRM-RKNANOD-V1.0 ch5.4] | TRM-RKNANOD-V1.0 |
 | F.B30202-7 | Stock firmware powers PD_HIGH down at boot and up when core B starts, without polling the status | [V AP30-STOCK-FW] | AP30-STOCK-FW |
 | F.B30202-8 | Today's power-on and power-off code polls PMU_PWRDN_ST with a timeout; it is called only from the player's core-B start (off if powered, then on) | [V MUNIX@8e4d7b4 soc/rknanod/coreb/coreb.c:123-164, services/player/player.c:221-225] | MUNIX@8e4d7b4 |
-| F.B30202-9 | Whether SYSRESETREQ stops core B is not measured; PD_HIGH blocks keep running unless reset | [U] | T.S1-07 |
+| F.B30202-9 | SYSRESETREQ does not stop core B (it runs on, with a DMA copy, until the next start); PD_HIGH blocks keep running unless reset | [M REC:T39 (core B); D (other blocks)] | REC:T39; T.S1-07 |
 | F.B30202-10 | Both MaskROM-entry paths release core B's reset with every clock on; with PD_HIGH powered, core B then runs whatever HIGHRAM holds | [V AP30-LOADER-STUDY § MaskROM hand-over] | AP30-LOADER-STUDY |
 | F.B30202-11 | The chip's sleep flow cannot play audio and wakes through a PD_LOGIC reset (core A restarts from the ROM); its wait counters count the PMU clock, so "1 ms" holds only while PD_PMU runs from the 24 MHz crystal | [V TRM-RKNANOD-V1.0 ch5 PWRMODE_CON, SOFT_CON; D] | TRM-RKNANOD-V1.0 |
 | F.B30202-12 | In the sleep flow the PLL can be powered down by hardware (PWRMODE_CON bit 7 pll_pd_en) or by software before entry; which is required is not settled | [V TRM-RKNANOD-V1.0 ch5 PMU_PWRMODE_CON, PMU_PLLLOCK_CNT; U] | TRM-RKNANOD-V1.0 |
 | F.B30202-13 | Energy: PD_HIGH off versus clocks gated saves only ≈ 15-80 µA of leakage; gating PD_HIGH's clocks with core B idle saves ≈ 0.3-2 mW at 100 MHz | [D; U figures] | AP30-ENERGY-NOTES |
 
 ## 3. Derivation
-**Claim 1: PD_HIGH's state at entry is not defined by anything before the start-up.** After a power-on it is powered with every clock on
-and core B held (F.B30202-2); after a SYSRESETREQ it is whatever the previous run left, possibly core B running and DMAC2 active
-(F.B30202-9). Left alone, the kernel and every service before the first core-B start would run beside an unknown second CPU and a live bus
-master [D].
+**Claim 1: PD_HIGH's state at kernel entry is undefined today.** After a power-on it is powered with every clock on and core B held
+(F.B30202-2); after a SYSRESETREQ it is whatever the previous run left, possibly core B running and DMAC2 active (F.B30202-9); after a
+MaskROM path core B may even run stale code (F.B30202-10). Nothing between the reset and the player's core-B start changes it today (**MUNIX, partly fixed**). So the
+kernel and every service before the player run beside an unknown second CPU and a live bus master [D].
 
 **Claim 2: a defined off state is the cheapest defined state.** Off = `cal_core` asserted, DMAC2 / HIFIACC / mailbox / HIGHRAM resets
 asserted while their clocks still run (a synchronous reset needs its clock), then the clocks gated, then PMU_PWRDN_CON bit for PD_HIGH set,
@@ -83,21 +83,25 @@ PWRMODE_CON, SOFT_CON or PMU soft-reset register [D].
 |---|---|---|---|---|---|
 | C.B30202-1 | SYSRAM written by core B or DMAC2 | left running across SYSRESETREQ | none | reboot | R.B30202-1 before any RAM use |
 
-## 8. Open questions
+## 8. Protection and security
+Decoder modules fed by hostile files run on core B (today); holding it at start ends any leftover core-B activity from a previous run, including activity a
+hostile file may have caused.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does SYSRESETREQ stop core B? | T.S1-07 (core B counts in HIGHRAM1; the image reads twice at entry) | frozen | counting | urgency of R.B30202-1 |
 | Which record holds with `hclk_cal_core` gated and PD_HIGH **on** (the case REC:T35, which had PD_HIGH off, did not test): hang (REC:M3 run 2) or silent zeros? | T.B3.020-D | either; no prior expectation (REC:T35 does not cover this case); both readings stay in the documents until this test | — (both outcomes decide) | C-71; whether a gated-clock access is a watchdog case |
 | Stuck PWRDN_ST in the emulator | T.B3.002-E | PD_HIGH_FAULT recorded, no PD_HIGH access | hang | R.B30202-4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../../chip/05-pmu/02-pd-high-switching.md) — the hardware order and timings.
-- [A2.05.05 PMU_SOFTRST_CON: the PD_PMU soft resets](../../chip/05-pmu/05-pd-pmu-soft-resets.md) — why some PMU registers are never written.
+- [A2.05.05 PMU_SOFTRST_CON: the one-store power-off and the other PD_PMU resets](../../chip/05-pmu/05-pd-pmu-soft-resets.md) — why some PMU registers are never written.
 - [B5.01.04 Core-B start, stop and hold (door operation 4)](../07-door-operations/04-coreb-start-stop-hold.md) — the operation that owns every later PD_HIGH switch.
 - [B3.02.09 Core B at hand-over: held, PD_HIGH off, nothing loaded until the kernel asks DOOR-4](09-core-b-held.md) — core B's side of the same defined state.
 - C4.02.08 PD_HIGH policy — when the kernel asks for PD_HIGH on or off.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-TRM-RKNANOD-V1.0 (table 5-1, fig 5-3, ch5.4, PWRMODE_CON, SOFT_CON, PLLLOCK_CNT); AP30-RECOVERY-RECORDS (REC:M3); AP30-STOCK-FW;
+TRM-RKNANOD-V1.0 (table 5-1, fig 5-3, ch5.4, PWRMODE_CON, SOFT_CON, PLLLOCK_CNT); AP30-RECOVERY-RECORDS (REC:M3; REC:T39); AP30-STOCK-FW;
 MUNIX@8e4d7b4; AP30-ENERGY-NOTES.

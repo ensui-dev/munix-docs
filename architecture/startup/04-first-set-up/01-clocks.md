@@ -11,7 +11,8 @@ lock; the **start-up** then sets the first operating point of the table held by 
 PLL 144 MHz (VCO 432 = 24 × 18, REFDIV 1, lock ≤ 62.5 µs, estimated 14 µs), core A 144 MHz with pclk fixed at 36 MHz (PV-36), core B's
 divider parked for the new PLL output although core B stays held, no response cycle anywhere. Until the SRAM margin test passes, the same
 call runs today's 200 MHz point with the response cycle as the documented way back. A lock failure is **recorded** (CLK_ENOLOCK, 24 MHz),
-never hidden. The kernel reads the result back from the hand-over record and the CRU and never repeats the set-up. Status: table settled; sequence WORKING.
+never hidden. The kernel reads the result back from the hand-over record and the CRU and never repeats the set-up. Today the first stage
+and the kernel both run the full 200 MHz sequence and both discard the lock result (**MUNIX, partly fixed**). Status: table settled; sequence WORKING.
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
@@ -24,7 +25,7 @@ never hidden. The kernel reads the result back from the hand-over record and the
 | F.B30201-6 | Lock worst case 1500 reference cycles after REFDIV (the reading the measurement supports): bound = 1500 × REFDIV / 24 MHz = 62.5 µs at REFDIV 1, 375 µs at REFDIV 6; measured 328 cycles = 82 µs at REFDIV 6 (estimate 13.7 µs at REFDIV 1). The TRM's 138 µs is the chip-reset wait, not the lock time | [V prelim DS-RKNANOD-V1.8 table 3-5 note 2; V TRM-RKNANOD-V1.0 § 3.8; M REC:M4D] | DS-RKNANOD-V1.8 |
 | F.B30201-7 | SYSRAM and PMU-SRAM need the response cycle (GRF_INTER_CON0 bits 6, 12, 13) above about 150 MHz and HIGHRAM (bits 14, 15) likewise; violating it returns wrong data without a fault | [V TRM-RKNANOD-V1.0 ch12.3.1] | TRM-RKNANOD-V1.0 |
 | F.B30201-8 | One PLL feeds core A (CLKSEL0[2:0]), core B (CLKSEL0[14:12]) and every PLL-select peripheral; the two cores choose independently from the same ladder F, F/2 … F/8 | [V TRM-RKNANOD-V1.0 fig 3-2, CLKSEL0] | TRM-RKNANOD-V1.0 |
-| F.B30201-9 | Today the first stage sets 200 MHz (REFDIV 6, FBDIV 100, POSTDIV 1 × 2, pclk /8 = 25 MHz) and the kernel sets the same again at entry | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:130-132, soc/rknanod/system/system.c:104-106, soc/rknanod/clk/clk.c:118] | MUNIX@8e4d7b4 |
+| F.B30201-9 | Today the first stage sets 200 MHz (REFDIV 6, FBDIV 100, POSTDIV 1 × 2, pclk /8 = 25 MHz) and the kernel sets the same again at entry; both discard the ENOLOCK result (**MUNIX, partly fixed**) | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:130-132, soc/rknanod/system/system.c:104-106, soc/rknanod/clk/clk.c:118] | MUNIX@8e4d7b4 |
 | F.B30201-10 | Today's PLL setter: slow mode → dividers 1, APB /2 → power down, factors → response bits before the rise → power up → lock poll (5 ms timeout) → dividers → normal mode; on timeout it clears the response bits and returns ENOLOCK with the core in slow mode (24 MHz) | [V MUNIX@8e4d7b4 soc/rknanod/clk/clk.c:77-136] | MUNIX@8e4d7b4 |
 | F.B30201-13 | After a switch from 200 MHz to the crystal the next three GRF stores were lost; a DSB and a short wait before them fixed it; the upward switch and the wait's minimum are not measured (home: A2.04.06 F.020406-12) | [M] [U] | REC:T40; T.A2.910-W |
 | F.B30201-11 | The CRU is not reset by SYSRESETREQ; today's planned reboot restores slow mode, dividers, all gates on and resets released (except core B's) before the reset | [D from REC:M13a; V MUNIX@8e4d7b4 soc/rknanod/include/rknanod/pmu.h:52-87] | MUNIX@8e4d7b4 |
@@ -61,7 +62,7 @@ the timeout.
 
 **Claim 5: once, in the start-up; the kernel reads back.** No reset lies between the start-up and the kernel (B4.00.01 F.B40001-1), so a
 second run of the sequence in the kernel re-derives what the registers already say: ≈ 0.11 ms at today's settings (82 µs lock + ≈ 30 µs of
-fixed delays), 364 B of kernel code and a second lock poll (F.B30201-9). With the record, the kernel compares 6 registers
+fixed delays), 364 B of kernel code and a second discarded lock result (F.B30201-9; **MUNIX, partly fixed**). With the record, the kernel compares 6 registers
 (≈ 0.4 µs) [D].
 
 **Claim 6 (cost of the first set-up at T-144).** Slow-mode entry and dividers ≈ 1 µs; PLL power cycle and factors ≈ 1-2 µs of stores plus
@@ -101,7 +102,10 @@ in all, against ≈ 0.11 ms × 2 today [D from F.B30201-6].
 | C.B30201-1 | any SRAM read | a response bit off above 150 MHz (way-back table only) | none (no ECC); the kernel's read-back of the bits | reboot | bits before the rise (R.B30201-4) |
 | C.B30201-2 | core B's first instructions | core B's divider left for an older PLL output | none | restart core B | R.B30201-3 |
 
-## 8. Open questions
+## 8. Protection and security
+The CRU and GRF answer any code; a stray masked write changes one clock. One writer (DOOR-1) and the read-back audit (B5.00.03).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Clock registers at start-up entry | T.S1-06 | CLKSEL0[3:0] = 0, APLL 48 MHz normal, pclk /2 | other | the record's entry copy; Claim 1 |
@@ -110,7 +114,7 @@ in all, against ≈ 0.11 ms × 2 today [D from F.B30201-6].
 | SRAM margin above 144/148/150 MHz | Q1 of the clock study | error-free ≥ 160 MHz | first error < 158 MHz | table choice (C-3) |
 | Lock time vs Fref | Q3 of the clock study | ∝ REFDIV (≈ 13.7 µs at REFDIV 1) | not | Claim 6 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](../07-door-operations/01-clk-regime-and-operating-points.md) — the performer this page calls, with T-144 as data.
 - [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../../chip/04-cru/09-reachable-operating-points.md) — what the PLL and dividers can reach.
 - [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) — PLL formulas, lock and limits.
@@ -120,6 +124,6 @@ in all, against ≈ 0.11 ms × 2 today [D from F.B30201-6].
 - C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — takes over from the first point and decides every later one.
 - C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back — T-144 versus the way back.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (§ 3.8, § 3.10, fig 3-2, CLKSEL0, ch12.3.1); DS-RKNANOD-V1.8 table 3-5 [V prelim]; AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:M4D, REC:M13a, REC:T40); MUNIX@8e4d7b4; AP30-CLOCK-STUDY-2027-01.

@@ -59,14 +59,18 @@ energy [D].
 None known: energy states do not corrupt data; an awake panel behind a dark backlight risks image retention
 ([A3.07.03 JD9853 panel: the sleep state machine](03-sleep-state-machine.md) C.030703-2).
 
-## 8. Open questions
+## 8. Protection and security
+Battery denial by keeping the panel awake: prevented by the kernel-owned screen policy
+(C8.02.04 Kernel-owned backlight policy: programs cannot override it). Cost: none. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Panel current awake / asleep / 60 against 42 Hz (F.030708-1, -2) | T.03.224-B | 15 mA order, SLPIN ~0 | > 25 mA, or no difference awake against asleep | § 3.1-3.2 |
 | Panel bus IO voltage (F.030708-4, -9) | T.03.004-B | VCC_1 3.3 V | 1.8 V (bus term × 0.3) | F.030708-4, § 3.3 |
 | Render cycles per pixel (F.030708-5) | none (a software figure; measured with the UI, not the chip) | 5-20 cycles | — | F.030708-5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../../physics/01-cmos-and-logic/01-switching-energy.md) — the C V² law behind the bus term.
 - [A3.07.03 JD9853 panel: the sleep state machine](03-sleep-state-machine.md) — sleep timing and what sleep keeps.
 - C4.03.02 Screen on — the screen-on budget.
@@ -75,7 +79,7 @@ None known: energy states do not corrupt data; an awake panel behind a dark back
 - [A3.08.03 Backlight: energy](../08-backlight-driver/03-energy.md) — the backlight, the larger consumer.
 - [A3.07.05 JD9853 panel: bus timing limits](05-bus-timing.md) — the bus whose energy F.030708-4 counts.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

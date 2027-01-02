@@ -101,7 +101,16 @@ mixed period inside the bounds (C-24).
 | C.030801-1 | Brightness (off or full) | stray write to DUTY / PERIOD or the GPIO2_4 mux (no MPU) | shadow vs register at each policy tick (one APB read, ~15.5 cycles) | rewrite from the shadow | C8.08.01 Corruption and scrub across display and input: one owner per register, shadow and scrub every second and on wake |
 | C.030801-2 | LED life | hours at high current | none | — | irrelevant: 20,000 h = 13.7 years at 4 h/day |
 
-## 8. Open questions
+## 8. Protection and security
+Full brightness at a near-empty battery deepens the sag (earlier brown-out): the hardware consequence is a higher peak load below ~3.5 V; the cap
+itself is policy (D6.00.05 Screen time and brightness: the largest energy choices the user sees).
+Flash safety (≤ 3 large transitions per second, WCAG 2.3.1) and app limits are
+C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second and
+C8.02.04 Kernel-owned backlight policy: programs cannot override it. A panic screen turns the light on
+with a plain GPIO write, fewest dependencies [D]. Only code that can write GPIO2 or the PWM block (attacker class K3) can change the light;
+nothing persists. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Driver turn-on delay and shut-off time (room and cold, full and low battery); with them, which part it is | T.03.230-B | scope GPIO2_4 and LED current with single pulses 2-10 µs and pauses 100-500 µs: t_d 4-6 µs, shut-off 311-390 µs, longer at lower supply | other numbers: retune R.030801-1 | § 3.1, § 3.3 floor, F.030801-3 |
@@ -109,7 +118,7 @@ mixed period inside the bounds (C-24).
 | LED supply source | T.03.232-B | maximum brightness unchanged at 4.1 vs 3.5 V (regulated rail) or lower at 3.5 V (cell) | — | F.030801-13, A3.08.03 efficiency |
 | Does the PWM reach the audio output | T.03.021-W | no tone at 15 kHz; possibly faint at 3.75 kHz | a tone at 15 kHz | C8.02.02 band design |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — the flicker law and the general driver behaviour behind § 3.
 - [A2.12.02 PWM0 channel 0: the backlight channel](../../chip/12-pwm/02-backlight-channel.md) — the channel's registers, shadowing and clock.
 - [A2.12.01 PWM block (PWM0 / PWM1)](../../chip/12-pwm/01-block.md) — the block facts used in § 3.5.
@@ -124,7 +133,7 @@ mixed period inside the bounds (C-24).
 - R1.01.18 C-18 The backlight PWM pause bound — the settled pause bound.
 - R1.01.24 C-24 PWM PERIOD/DUTY update order on a running channel — the write order and the mixed period.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

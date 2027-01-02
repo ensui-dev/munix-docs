@@ -31,9 +31,10 @@ decision in the kernel, register writes behind the door).
 | F.B50101-10 | The storage hosts' cclk_in divides the PLL output (or the crystal) by CLKSEL7: a relock changes the card clock unless the ratio is rewritten in slow mode | [V] | TRM-RKNANOD-V1.0 ch3.7 CLKSEL7 |
 | F.B50101-11 | The CRU is not reset by SYSRESETREQ; CRU and GRF stores take a per-bit write mask in bits 31:16 (single masked stores, no read-modify-write); APLL_CON2 has no mask | [V] [M] | TRM-RKNANOD-V1.0 ch3.7; REC:M13a |
 | F.B50101-12 | Today `rk_clk_set` (`soc/rknanod/clk/clk.c`): slow mode → core ÷1, APB ÷2 → RSTMODE, PD, CON2 → factors → response bits 6/12/13 set iff the new clock ≥ 150 MHz → PD off → lock poll, 5 ms timeout → core divider → APB divider → normal mode; about 30 µs of fixed 2 µs and 10 µs guards | [V] | MUNIX@8e4d7b4 |
-| F.B50101-13 | Today, on lock timeout, `rk_clk_set` clears the response bits and returns ENOLOCK with the system still in slow mode (24 MHz) | [V] | MUNIX@8e4d7b4 |
+| F.B50101-13 | Today, on lock timeout, `rk_clk_set` clears the response bits and returns ENOLOCK with the system still in slow mode (24 MHz); both callers (`soc/rknanod/first/first.c`, `soc/rknanod/system/system.c`) discard the result (**MUNIX, partly fixed**) | [V] | MUNIX@8e4d7b4 |
 | F.B50101-14 | Today the PLL is set only at start (the first stage, then the kernel entry again, both 200 MHz from REFDIV 6 / FBDIV 100 / POSTDIV 1·2, Fref 4): no run-time relock exists | [V] | MUNIX@8e4d7b4 |
 | F.B50101-15 | Today's response-cycle threshold is 150 MHz compared with `>=` on the system side and on core B's side (`soc/rknanod/clk/clk.c`, `soc/rknanod/coreb/coreb.c`); the stock firmware switches the system bits from 180 MHz and core B's from 300 MHz | [V] | MUNIX@8e4d7b4; AP30-STOCK-FW |
+| F.B50101-16 | Today's `rk_clk_set` leaves core B's divider, the HIGHRAM bits 14/15 and the storage hosts' CLKSEL7 ratio for the old PLL output, and runs with interrupts open and no clock lock (the dividers and bits: **not a fault with today's steps of 50 and 200 MHz; a condition for any step that changes the PLL** (36/72/144 would): `rk_clk_set` has only start-up callers (first.c, system.c); at run time `rk_clk_core_div` (soc/rknanod/coreclk) leaves the PLL alone and changes only core A's and the APB divider, and `coreb_start` sets core B's divider and the HIGHRAM cycles after each power-up [MUNIX@0c459d1]; telling the parts of a change: **MUNIX, partly fixed**) | [V] | MUNIX@8e4d7b4 |
 | F.B50101-17 | The stock firmware's clock change masks its audio service, tells core B (mailbox), suspends DMAC1 channels 0-4 while the I2S channel 5 keeps running, programs, resumes, notifies core B again and re-times SysTick, the card clocks and the LCD bus timing | [V] | AP30-STOCK-FW |
 | F.B50101-19 | After a switch from 200 MHz to the crystal the next three GRF stores were lost; a DSB and a short wait before them fixed it; the upward direction and the wait's minimum are not measured | [M] [U] | REC:T40; T.A2.910-W |
 | F.B50101-18 | No maximum core frequency is printed in the TRM or the datasheet; the stock firmware runs core A at 150 MHz (÷3 of 450) without the system bits and core B up to 450 MHz with the HIGHRAM bits from 300 MHz: evidence the paths tolerate these clocks, not a specification | [V absence] [V] | TRM-RKNANOD-V1.0 ch3; DS-RKNANOD-V1.8; AP30-STOCK-FW |
@@ -65,7 +66,7 @@ it is the way back and not the default.
 **Claim 4: the order inside a relock is forced by four hazards.** (a) A bank above ~150 MHz without its bit corrupts silently
 (F.B50101-5): in a relock, write each bank's bit for the *new* clock **inside slow mode**, where every bank runs from the crystal and any bit value is safe: one store serves a rise and a fall (today's code does the same, F.B50101-12); the store follows a DSB and a short wait after the switch to the crystal and is read back, and slow mode is left only if the bits read back as written (F.B50101-19); on a mismatch the system stays on the crystal and reports it. A divider-only change with the PLL running has no slow mode: there the bit is set **before** the clock can rise past the bound and cleared only **after** the fall (C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how long to stay R.C40107-2, R.C40107-15). (b) In slow mode
 every PLL-fed divider can be set for the *new* PLL output before normal mode returns (F.B50101-10); if it is not, the first cycle after
-normal mode runs the consumer at new-PLL / old-ratio: core B at 200 MHz without bits after 200 → 400, the card at 72 MHz
+normal mode runs the consumer at new-PLL / old-ratio: core B at 200 MHz without bits after 200 → 400 (today's defect: **MUNIX, not fixed**), the card at 72 MHz
 after 144 → 288. The storage hosts' CLKSEL7 fields are a declared pair with op 5 (B5.00.03 Claim 2, decided 2027-01-02): op 1 derives each
 host's new ratio from the card-clock limit op 5 stored (Hz, per host) and the new PLL output, never from the old ratio, and writes only that
 host's half through the write mask (0x9F00 / 0x009F); op 5 writes its ratio only under the clock lock, so no relock runs between its
@@ -140,7 +141,15 @@ labelled; the timing model is to be confirmed by SC-2.
 | C.B50101-4 | a card command or data block | card clock above 50 MHz after a relock (old ratio) | CRC errors on the bus | the storage driver's recovery | R.B50101-4 step "ratios in slow mode" |
 | C.B50101-5 | core B's timing (heartbeat, timeouts, PCM scrub) | clock changed, core B not told | core B's heartbeat rate check (SC-8) | the kernel's notify | R.B50101-10 |
 
-## 8. Open questions
+## 8. Protection and security
+Detection and repair, not prevention: any native code can write the CRU and the GRF (no MPU, no block refuses an unprivileged access), so
+a stray or hostile store can change a clock or clear a response bit (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). What this operation gives: one owner of every clock field (the
+build-checked ownership table), read-back after each switch, a CRC'd table, and refusal instead of guesses. The weakest path is a store
+that clears a response bit while the clock is high: silent corruption until the next idle audit. A checked app cannot form the door's
+address; a trusted-image bug can, and only the audit finds it. Persistence: none (CRU state is rebuilt at every boot by the start stage's
+op-1 call).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Are the 2 µs guards needed around divider and mode writes? | SC-1 | no fault, CRC clean, no underrun over 10⁶ toggles | any fault | O.B50101-2 |
@@ -155,7 +164,7 @@ labelled; the timing model is to be confirmed by SC-2.
 | Every table row legal and self-consistent | T.B5.101-H | builder check passes for all rows (PLL ranges, bits iff clock > bound, fallback chain ends in an enabled point) | any row fails | R.B50101-2 |
 | Refusals, BUSY and read-back mismatch behave as specified | T.B5.102-E, T.B5.103-E | codes and r1 as § 4 | another code or a hang | R.B50101-8 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../../chip/04-cru/09-reachable-operating-points.md) — every point the PLL and dividers can reach; this page holds a chosen subset as data.
 - [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) — PLL fields, slow mode, lock, VCO window.
 - [A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md) — the hardware procedure this operation implements.
@@ -171,6 +180,6 @@ labelled; the timing model is to be confirmed by SC-2.
 - [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](../06-setup-door/03-register-ownership-table.md) — op 1 is the only writer of the clock fields.
 - [B5.01.17 What stays out of the door: hot paths and the panic path](17-what-stays-out-of-the-door.md) — the mailbox notify and the WDT kick stay kernel operations.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · DS-RKNANOD-V1.8 · CM3-TRM-r2p0-DDI0337 · MUNIX@8e4d7b4 · REC:T10 · REC:M4D · REC:M13a · AP30-STOCK-FW · REC:T22 · REC:T35 · REC:T40

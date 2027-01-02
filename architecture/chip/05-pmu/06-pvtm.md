@@ -46,20 +46,20 @@ confounds heat with a sagging rail unless the battery voltage is read alongside.
 **3.3 Entropy** [D]: for a Gaussian of deviation σ ≥ 1 rounded to integers, H_min ≈ log₂(σ·√(2π)). With C = 10⁶ (5 ms at
 200 MHz ring): σ_C ≈ 1 → H_min ≈ 1.3 bits; C = 10⁷: σ_C ≈ 3.2 → ≈ 3.0 bits. Slow drift with temperature and supply is not entropy: use the
 **difference of consecutive counts**. Supply noise from periodic digital activity can pull the ring (injection locking), making counts more
-regular, so the credit stays conservative until measured: **0.5 bit per 5 ms sample** → 256 credited bits = 512 samples ≈ 2.6 s,
-once per device. Pool, conditioning and SP 800-90B health tests are not described here.
+regular (an attacker needs K7 supply access) (**hardware**: no software can fix it), so the credit stays conservative until measured: **0.5 bit per 5 ms sample** → 256 credited bits = 512 samples ≈ 2.6 s,
+once per device. Pool, conditioning and SP 800-90B health tests are in C11.04.03 Pool and health tests: SHA-256 pool, SP 800-90B tests, the credited bits a key needs.
 
 ## 4. Hardware constraints
 Forced by the facts above; no design choices. Each row names the document that applies it (column "applied in").
 
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.020506-1 | The count mixes process, temperature and supply sag with no absolute calibration, and no voltage can be adjusted: a raw count can serve as a diagnostic or entropy input, never as a control input (no clock or power decision without a calibrated threshold and T.02.188-W) | F.020506-11; § 3.2 | RAM 0 · code 0 · cycles 0 · battery 0 [D] | decisions on an uncalibrated, supply-confounded reading | SETTLED (forced by F.020506-9, -11) | C10.06.02 Heat: no sensor, indirect signs, margins |
-| R.020506-2 | The ring's standing current is unknown (F.020506-14): it costs nothing only if the oscillator (PVTM_CON0 bit 1) and `clk_pvtm` run just for a measurement and are switched off / gated after | F.020506-14 | RAM 0 · code ≈ 8-12 B (two masked writes) · cycles ≈ 2 × 2 pclk per measurement · battery: the ring's current only while measuring [U] [D] | unknown standing current | SETTLED (forced by F.020506-14) | C4.02.07 Gate masks |
+| R.020506-1 | The count mixes process, temperature and supply sag with no absolute calibration, and no voltage can be adjusted: a raw count can serve as a diagnostic or entropy input, never as a control input (no clock or power decision without a calibrated threshold and T.02.188-W) | F.020506-11; § 3.2 | RAM 0 · code 0 · cycles 0 · battery 0 [D] | decisions on an uncalibrated, supply-confounded reading | SETTLED (forced by F.020506-9, -11) | C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits; C10.06.02 Heat: no sensor, indirect signs, margins |
+| R.020506-2 | The ring's standing current is unknown (F.020506-14): it costs nothing only if the oscillator (PVTM_CON0 bit 1) and `clk_pvtm` run just for a measurement and are switched off / gated after | F.020506-14 | RAM 0 · code ≈ 8-12 B (two masked writes) · cycles ≈ 2 × 2 pclk per measurement · battery: the ring's current only while measuring [U] [D] | unknown standing current | SETTLED (forced by F.020506-14) | C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits; C4.02.07 Gate masks |
 | R.020506-3 | PVTM_CON2 sets the PMU's low clock, which stretches every sleep-flow counter (up to 0.51 s each): it is safe only in low-power code (none exists), and a PVTM driver must write only CON0/CON1 and PMU_SOFTRST_CON bit 3 | F.020506-3; [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](03-sleep-flow.md) F.020503-10 | RAM 0 · code 0 · cycles 0 · battery 0 [D] | sleep-flow counters stretched to 0.51 s each | SETTLED (forced by F.020506-3, F.020503-10) | [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](../../startup/06-setup-door/03-register-ownership-table.md) |
-| R.020506-4 | The measurement starts only on the documented edge (write 0, wait 1 µs, write 1, wait 1 µs), signals completion only through `freq_done`, and a ring that is not running gives a constant or zero count without any error: a count is usable only after that edge, a bounded wait for `freq_done` (24 MHz timer) and a check that it varies (constant = credit 0) | F.020506-1, -4 | RAM 0 · code ≈ 30-50 B · cycles ≈ 2 µs + the window (≈ 1-5 ms) per sample · battery: the ring's current during the window [D] | stale or zero counts credited as entropy | SETTLED (forced by F.020506-1, -4) | — |
+| R.020506-4 | The measurement starts only on the documented edge (write 0, wait 1 µs, write 1, wait 1 µs), signals completion only through `freq_done`, and a ring that is not running gives a constant or zero count without any error: a count is usable only after that edge, a bounded wait for `freq_done` (24 MHz timer) and a check that it varies (constant = credit 0) | F.020506-1, -4 | RAM 0 · code ≈ 30-50 B · cycles ≈ 2 µs + the window (≈ 1-5 ms) per sample · battery: the ring's current during the window [D] | stale or zero counts credited as entropy | SETTLED (forced by F.020506-1, -4) | C11.04.03 Pool and health tests: SHA-256 pool, SP 800-90B tests, the credited bits a key needs |
 
-The optional thermal response (dim the screen first) has its home in [A3.00.13 Thermal](../../board/00-board/13-thermal.md); the entropy sources and their credits are not described here.
+The optional thermal response (dim the screen first) has its home in [A3.00.13 Thermal](../../board/00-board/13-thermal.md); the entropy sources and their credits in C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits.
 
 
 
@@ -77,7 +77,7 @@ The optional thermal response (dim the screen first) has its home in [A3.00.13 T
 | O-id | Change | Gain | Cost | Confidence | Prerequisite | Used by (B/C home, disposition) |
 |---|---|---|---|---|---|---|
 | O.020506-1 | Record a PVTM count at boot in the hardware record | diagnoses slow chips / sagging supply in rare-fault reports | RAM 4 B in the record · code ≈ 30-50 B · cycles ~1 ms once per boot · battery ≈ 0 | medium | R.020506-4 | pending in [B4.00.01 The hand-over record: layout, and why each field crosses](../../startup/05-handover-record/01-record-layout.md) |
-| O.020506-2 | PVTM as an on-device entropy source | a physical noise source without a TRNG | RAM 104 B (SHA-256 state) · code: pool + credits + health tests + PVTM driver 100-160 B resident (code-room figure; see the kernel ledger, ledger-8e4d7b4) · cycles ≈ 2.6 s once per device (512 samples × 5 ms) · battery: negligible (once) | medium (credit pending T.02.189-W) | — | pending |
+| O.020506-2 | PVTM as the on-device entropy source when the installer wrote no key | a physical noise source without a TRNG | RAM 104 B (SHA-256 state) · code: pool + credits + health tests + PVTM driver 100-160 B resident (code-room figure; see the kernel ledger) · cycles ≈ 2.6 s once per device (512 samples × 5 ms) · battery: negligible (once) | medium (credit pending T.02.189-W) | C11.04.03 Pool and health tests: SHA-256 pool, SP 800-90B tests, the credited bits a key needs | pending in C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits |
 
 
 
@@ -87,19 +87,25 @@ The optional thermal response (dim the screen first) has its home in [A3.00.13 T
 | C.020506-1 | key quality | over-crediting a ring whose counts supply noise makes more regular | SP 800-90B health tests (RCT, APT) | discard the batch | credit 0.5 bit / sample until measured; differences of counts |
 | C.020506-2 | PMU clock timing | a stray write to PVTM_CON2 or PMU_SOFT_CON bit 1 | idle audit (GRF canary) | rewrite | R.020506-3 |
 
-## 8. Open questions
+## 8. Protection and security
+The PVTM's value to an attacker is low; its importance is as the only physical noise source (F.020506-16). An attacker who controls the
+supply (K7) can bias it by injection locking (**hardware**: no software can fix it); health tests **detect** a degenerate source, they do not prevent a subtle bias. A stray
+store to PVTM_CON2 alters the PMU's low clock only in the (unused) flow. Defence: registers owned by the kernel (GRF never mapped), the
+credit policy, health tests. Cost as O.020506-2.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Is the PVTM a usable thermometer? | T.02.188-W | read every 10 s from a cold start through 30 min of charging + loud playback + full backlight: a monotonic drift of a few % in the count | no change above noise (useless as a thermometer here) | the thermal response ([A3.00.13 Thermal](../../board/00-board/13-thermal.md)); R.020506-1 thresholds |
-| PVTM frequency, stability and entropy per sample | T.02.189-W | `freq_cnt` at cal_cnt = 24,000 (1 ms): tens to hundreds of MHz-equivalent, varying by a few LSBs; 10⁶ consecutive count differences at three window lengths give ≥ 0.5 bit / sample at 5 ms (NIST SP 800-90B `ea_non_iid` on the host) | constant count (ring not running or locked: credit 0), or below credit (lower it) | entropy credits |
+| PVTM frequency, stability and entropy per sample | T.02.189-W | `freq_cnt` at cal_cnt = 24,000 (1 ms): tens to hundreds of MHz-equivalent, varying by a few LSBs; 10⁶ consecutive count differences at three window lengths give ≥ 0.5 bit / sample at 5 ms (NIST SP 800-90B `ea_non_iid` on the host) | constant count (ring not running or locked: credit 0), or below credit (lower it) | entropy credits (C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits) |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../../physics/03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) (RC and ring oscillators), [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../../physics/01-cmos-and-logic/08-pvt-corners.md) (PVT corners), [A2.06.01 GRF: register map and write masks](../06-grf/01-registers.md) (GRF register map, where the PVTM offsets are listed).
-- Down: [A3.00.13 Thermal](../../board/00-board/13-thermal.md) (board thermal).
-- Sideways: [A2.05.05 PMU_SOFTRST_CON: the PD_PMU soft resets](05-pd-pmu-soft-resets.md) (PVTM reset bit), [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](03-sleep-flow.md) (PVTM as PMU low clock), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) (gate 0x5A), A2.28.01 Protection features the chip does and doesn't have (what the chip lacks).
+- Down: C11.04.02 Entropy sources: PVTM, controlled HIGHRAM1 power-up, flash busy times, key timing — physics and credits (entropy sources), C11.04.03 Pool and health tests: SHA-256 pool, SP 800-90B tests, the credited bits a key needs (pool and health tests), [A3.00.13 Thermal](../../board/00-board/13-thermal.md) (board thermal).
+- Sideways: [A2.05.05 PMU_SOFTRST_CON: the one-store power-off and the other PD_PMU resets](05-pd-pmu-soft-resets.md) (PVTM reset bit), [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](03-sleep-flow.md) (PVTM as PMU low clock), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) (gate 0x5A), [A2.28.01 What the chip lacks for security](../28-absent-security-hardware/01-what-the-chip-lacks.md) (what the chip lacks).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, munix@8e4d7b4, ledger-8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, munix@8e4d7b4.

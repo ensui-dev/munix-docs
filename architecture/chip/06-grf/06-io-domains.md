@@ -120,7 +120,11 @@ Only PMU-domain pins (GPIO2) can wake the chip (F.020606-2, -14); that rule has 
 |---|---|---|---|---|---|
 | C.020606-1 | an external chip's state (DAC, BT) | back-powering through pads of a higher domain; half-reset, garbage, latch-up at worst [S] | the chip does not answer or answers wrongly | full power-off of that chip with all its inputs low  | R.020606-1/-2/-3; [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](03-pin-ownership-56-pins.md) R.020603-4 |
 
-## 8. Open questions
+## 8. Protection and security
+None specific to the domains: a stray or hostile pin write can create the back-powering cases above (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) only by reaching the GRF/GPIO, which
+the kernel-only rule covers ([A2.06.01 GRF: register map and write masks](01-registers.md) § 8). The domains decide which pins can wake the chip (PMU only), which no app can change.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | IO domain voltages: meter on VCC_0/1/2/PMU, or inferred from the I2C level test | T-IO-1, home [A3.00.08 Voltage domains, level translation and back-powering](../../board/00-board/08-voltage-domains.md) | IO2 3.3 V (D1); others 3.3 V likely | a 1.8 V domain | D2's cases; R.020606-4 |
@@ -130,12 +134,12 @@ Only PMU-domain pins (GPIO2) can wake the chip (F.020606-2, -14); that rule has 
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains of the logic), [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](02-pin-mux-and-pulls.md) (pad pull mechanics), [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../../physics/04-buses-and-signals/08-io-pads.md) (IO pad physics), [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](../../physics/05-esd-latchup-emc/02-latch-up.md) (latch-up, back-powering).
 - Down: [A3.00.08 Voltage domains, level translation and back-powering](../../board/00-board/08-voltage-domains.md) (voltage domains on the board: translator, VL, back-powering), [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md) (CS43198 interfaces), [A3.00.10 IO power (what toggling and fighting pins cost)](../../board/00-board/10-io-power.md) (IO power),
   [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../07-gpio/03-interrupts-debounce-wake.md) (wake from GPIO2 only), C4.02.06 Pin table (pin table lever).
 - Sideways: [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](03-pin-ownership-56-pins.md) (pin roles), [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../18-mshc/07-sdmmc-host.md) (SDMMC host on IO2), [A2.15.01 I2C controllers (I2C0-2)](../15-i2c/01-block.md) (I2C on the PMU domain), [A2.23.01 I2S block (I2S0 / I2S1)](../23-i2s/01-block.md) (I2S1 on IO2).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): DS-RKNanoD-1.8, DS-RKNanoD-0.1, TRM-RKNanoD-1.0, DS-CS43198-DS1156F2, REC:M7a, stock-V1.7.8.

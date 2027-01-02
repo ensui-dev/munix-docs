@@ -67,19 +67,22 @@ firmware's free bytes (F.B50008-4); where the two layers share a bank, the build
 ## 7. Corruption modes
 None: costs have no corruption mode; see B5.00.04.
 
-## 8. Open questions
+## 8. Protection and security
+None beyond B5.00.04-05.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Door CRC cost on the device | T.S1-09 | ≈ 0.39 ms per 5 KB at 144 MHz | > 1 ms | audit period |
 | Builder reports and enforces the start-up line | T.B5.009-H | a line per bank; failure names it | silent overrun | R.B50008-1 |
 | The measured split of the ≈ 5.5 KB between start-up and kernel | kernel's code ledger (F2.00.01) | ≈ 1.5 KB run-once + ≈ 4.0 KB door | different | every older figure |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B0.00.03 The start-up budget: code, RAM, time and energy that start-up owns](../00-front/03-startup-budget.md) — the start-up's own budget page where the door's line sits.
 - F2.00.01 Budget model and the code ledger: four owners, per bank and per core — the ledger that replaces every superseded figure.
 - [B5.00.04 Where the door lives, its stored original, and repair by reload](04-placement-and-stored-original.md) — what the audit checks and how often.
 - C0.00.03 The kernel budget — the kernel's own line, including its door call sites.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 CM3-TRM-r2p0-DDI0337 (instruction timing); AP30-INTEGRITY-NOTES; MUNIX-BUILD-SIZES-2027-01.

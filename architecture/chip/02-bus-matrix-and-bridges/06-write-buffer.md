@@ -110,7 +110,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020206-1 | the last record write before a reset or power drop | store still in the buffer when the reset is requested or power drops | record checksum fails at next boot | keep the previous record (two slots) | `DSB` before `SYSRESETREQ`; records with magic + checksum + two slots |
 | C.020206-2 | data on the wire or on disk | DMA reads a buffer the core is still writing (missing barrier), or the core reuses a buffer the DMA still reads | none at once | — | `DSB` before start; ownership hand-over on the completion interrupt only |
 
-## 8. Open questions
+## 8. Protection and security
+The write buffer is not a security boundary. Its one relevance: an imprecise fault cannot be attributed to the faulting store, so a fault
+handler must not make trust decisions ("which task did this") from the stacked PC of an imprecise BusFault; attribution needs DISDEFWBUF or
+a `DSB` at the risky site (C10.03.06 Imprecise fault attribution).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | At 200 MHz / APB 8 (repeat at T-144, pclk 36), `STR` to an APB register followed by 8 `LDR` from SYSRAM0, timed; then the same with `DSB` between | T.02.104-W | loads overlap the APB store (the buffer holds it; DCode is a different bus) → ≈ 16 cycles total, not 16 + 10 | ≈ 26 → one shared buffer serialises both buses: APB stores in hot code cost their full time | F.020206-9, O.020206-1 |
@@ -119,11 +124,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) (memory model: F.020113-9 points here), [A2.01.05 Exception entry, return, tail-chaining and late arrival](../01-cortex-m3-cores/05-exception-entry-exit.md) (exception entry), [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../../physics/04-buses-and-signals/01-ahb-lite.md) (AHB-Lite data phase).
 - Down: C3.01.05 The interrupt epilogue: barrier, read-back, idempotent handlers, erratum 838469 (interrupt epilogue), C3.07.01 Theorem SC-DMB: sequential consistency at the RAM ports (SC-DMB), C3.07.16 DMA coherence without a cache (DMA coherence), C10.03.06 Imprecise fault attribution (imprecise attribution), [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) (entry hygiene: DSB before reset).
 - Sideways: [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](04-crossing-cost.md) (non-posting bridge), [A2.02.05 APB access cost and byte lanes](05-apb-access-cost.md) (APB stores), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](07-hang-on-gated-target.md) (stores that never complete), [A2.01.07 Faults, escalation, imprecise bus faults and lockup](../01-cortex-m3-cores/07-faults-and-lockup.md) (faults).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T31, REC:T32, REC:T10, ARM-DDI0337G, REC:T22 2027-01-01, REC:M3, munix@8e4d7b4.

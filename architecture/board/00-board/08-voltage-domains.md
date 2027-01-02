@@ -112,7 +112,15 @@ chip is not fed from the bus [D].
 | C.030008-1 | a chip's internal state (half-reset, ignores RESET, garbage, latch-up at worst) | back-powering through its inputs | the chip does not answer or answers wrongly | full power-off of that chip with all its inputs low | R.030008-4 / -5 / -7 |
 | C.030008-2 | DAC pin reliability (long term) | continuous clamp current if no translator exists (case C) | none | none | T.03.001-C, then R.030008-3 |
 
-## 8. Open questions
+## 8. Protection and security
+None specific to domains beyond the pin owner: code that reaches the GRF can create the overstress cases (a push-pull mux on
+GPIO2_12/13 or the I2S pins while the DAC is off, a UART high into an unpowered Bluetooth chip); the defence is the single board
+module that owns these pins (A3.00.04 R.030004-7) and checked code only. An overstress can persist as damage (the only lasting
+effect reachable from software here):
+C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good
+— which pin settings could damage a chip.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Level translator between SoC and DAC? | T.03.001-C | open SoC H1 ↔ DAC pin 34; both reach U9 ⇒ case (A) | direct continuity ⇒ case (B)/(C), out-of-spec report, R.030008-3 | R.030008-1 / -2 / -3 |
@@ -122,7 +130,7 @@ chip is not fed from the bus [D].
 | microSD VDD switched? | T.03.040-C | not switched | switched | R.030008-7 relevance |
 | I2C rise time on the DAC bus | T.03.007-W | within 300 ns at 400 kHz | slower | O.030008-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../../physics/04-buses-and-signals/08-io-pads.md) — the pad physics behind D2.
 - [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../../physics/04-buses-and-signals/09-back-powering.md) — the law behind D3 and D5.
 - [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](../../chip/06-grf/06-io-domains.md) — the SoC's IO domains and thresholds.
@@ -137,7 +145,7 @@ chip is not fed from the bus [D].
 - [A3.00.09 Signal integrity](09-signal-integrity.md) — the I2C pull-ups and rise times.
 - [A3.00.14 Control surface (every electrical lever)](14-control-surface.md) — the levers these domains constrain.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

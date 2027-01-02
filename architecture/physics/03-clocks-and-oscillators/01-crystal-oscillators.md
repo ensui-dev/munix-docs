@@ -164,7 +164,13 @@ sequences); RTC trust and host time (A3.15.02 vl flag and trust, C3.03.06 wall c
 | C.010301-2 | the quartz itself (slow) | sustained over-drive from a too-high bias | none in software (frequency drift over years) | none | R.010301-3 |
 | C.010301-3 | wall-clock time and file dates | RTC oscillator stopped or drifted | VL flag; comparison with host time | set from a host | R.010301-4 |
 
-## 8. Open questions
+## 8. Protection and security
+
+- Clock glitching by an attacker needs access to Y1's pads; no on-chip clock monitor exists [V absence, RKNanoD TRM V1.0] (C11.01.06 fault injection; **hardware** (no software can fix it)). Detection only; effects end at reset, damage written meanwhile persists.
+- The DAC's clock-source registers sit on the DAC's I2C bus, owned by the kernel's audio driver (a wrong order from a stray write
+  silences the DAC until a supply cycle: availability, not safety). Detection is the I2C NAK.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -175,7 +181,7 @@ sequences); RTC trust and host time (A3.15.02 vl flag and trust, C3.03.06 wall c
 | RTC drift on this board | **T.01.307-D**: set the RTC from the host, read it against host time after 7 days of normal use | within ±20 ppm (≤ 12 s/week) | > ±50 ppm: a crystal/load problem; correct from the host more often | R.010301-4 |
 | PMU wait on the slow clock | None: the low-power mode is not used; derive from the chosen divider if it ever is (A2.05.03) | — | — | E.010301-5 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.00.07 Clocks and crystals](../../board/00-board/07-clocks-and-crystals.md) — the five crystals and
   their nets; [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the PMU's oscillator and lock counters and their clock.
@@ -192,7 +198,7 @@ sequences); RTC trust and host time (A3.15.02 vl flag and trust, C3.03.06 wall c
   in the Bluetooth band; R1.05.01 Fact-level corrections
   — the crystal-bias correction.
 
-## 10. Sources
+## 11. Sources
 
 - CS43198 data sheet DS1156F2 § 4.5.1, t3-13, t3-14, t3-20, t4-3, t5-1; RKNanoD TRM V1.0 § 5.4 and ch. 5 registers; RKNanoD
   datasheet V1.8 t2-2, t2-8, t3-2 (preliminary); NXP PCF8563 Rev 11.1 (relative of the AT85163S); JD9853 Preliminary V1.01 § 8.4;

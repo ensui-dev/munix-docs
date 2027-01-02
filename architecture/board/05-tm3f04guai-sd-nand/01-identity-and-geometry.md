@@ -27,7 +27,7 @@ family table lists class 7); both write-protect bits are clear. The vendor rests
 | F.030501-9 | CSD = `007F0032 535A80EF EEBBFF9F 168000BF` | [M REC:M6a 2026-11-30] | `REC:M6a` · `NOTES:research` |
 | F.030501-10 | CSD decode: CSD_STRUCTURE 0 (v1.0); TAAC 0x7F = 8.0 × 10 ms = **80 ms**; NSAC 0; TRAN_SPEED 0x32 = **25 MHz**; CCC **0x535**; READ_BL_LEN 10 (1024 B); READ_BL_PARTIAL 1; WRITE/READ_BLK_MISALIGN 0; DSR_IMP 0; C_SIZE 959; C_SIZE_MULT 7; VDD_R_CURR_MIN/MAX codes 5/6; VDD_W_CURR_MIN/MAX codes 5/6; ERASE_BLK_EN 1; SECTOR_SIZE 127; WP_GRP_SIZE 31; WP_GRP_ENABLE 0; R2W_FACTOR 5 (×32); WRITE_BL_LEN 10 (1024 B); WRITE_BL_PARTIAL 0; FILE_FORMAT_GRP 0; COPY 0; **PERM_WRITE_PROTECT 0, TMP_WRITE_PROTECT 0**; FILE_FORMAT 0; CRC7 0x5F, end bit 1 | [D § 3.1 from F.030501-9; field layout V DS:TM3F-V1.5 § 9.3 p. 12 (same as S SPEC:SD-PL-3.01 § 5.3.2)] | `DS:TM3F-V1.5` · `SPEC:SD-PL-3.01` |
 | F.030501-11 | Capacity = (C_SIZE + 1) × 2^(C_SIZE_MULT+2) × 2^READ_BL_LEN = 960 × 512 × 1024 = 503,316,480 B = **983,040 sectors of 512 B = 480 MiB**; equals the loader's own sector count | [D § 3.1; M loader flash-info count 983,040] | `NOTES:spec-storage` |
-| F.030501-12 | CCC 0x535 = classes **0, 2, 4, 5, 8, 10**: basic, block read, block write, erase, application-specific, switch. **No class 6 (write protect: CMD28-30), no class 7 (lock: CMD42)** | [D decode; class contents S SPEC:SD-PL-3.01 § 4.7.3] | `SPEC:SD-PL-3.01` · `NOTES:research` |
+| F.030501-12 | CCC 0x535 = classes **0, 2, 4, 5, 8, 10**: basic, block read, block write, erase, application-specific, switch. **No class 6 (write protect: CMD28-30), no class 7 (lock: CMD42)**. CMD27 (PROGRAM_CSD) belongs to class 4, which the chip has | [D decode; class contents S SPEC:SD-PL-3.01 § 4.7.3] | `SPEC:SD-PL-3.01` · `NOTES:research` |
 | F.A30501-1 | The data sheet's generic CSD table gives CCC = `01x110110101b` (classes 0, 2, 4, 5, **7**, 8, 10, class 9 open) and TRAN_SPEED "32h or 5Ah"; this chip reports 0x535 (bit 7 = 0: no class 7) and 32h: the part reports less than its family table | [V DS:TM3F-V1.5 § 9.3 p. 12; M REC:M6a 2026-11-30; D comparison] | `DS:TM3F-V1.5` · `REC:M6a` |
 | F.030501-13 | A 512-byte block length is legal although WRITE_BL_LEN = 1024 and WRITE_BL_PARTIAL = 0: "Block Length set by CMD16 shall be 512 bytes regardless of WRITE_BL_LEN"; start address n × 512; the data sheet also states 512-byte sectors for the family | [S SPEC:SD-PL-3.01 § 4.3.4, Table 4-4; V DS:TM3F-V1.5 § 8 p. 9] | `SPEC:SD-PL-3.01` · `DS:TM3F-V1.5` |
 | F.030501-14 | Erase unit (CSD "sector"): (SECTOR_SIZE + 1) × WRITE_BL_LEN = 128 × 1 KiB = **128 KiB**; ERASE_BLK_EN 1 = single write blocks may also be erased | [M REC:M6a 2026-11-30; D] | `REC:M6a` · `NOTES:research` |
@@ -69,9 +69,13 @@ consequence (copies ≥ 1 erase group apart, aligned layouts) is derived in C6.0
 and C6.03.03 MUNIX's area: layout derived from the translation layer from this number.
 
 **3.5 Classes and lasting harm.** The CCC field advertises what the card supports; commands of unsupported classes are illegal
-[S SPEC:SD-PL-3.01 § 4.7.3]. So on this chip CMD42 (lock) and CMD28-30 (group write protect) should be answered with ILLEGAL_COMMAND. The data sheet's family table lists class 7 (F.A30501-1): the measured register, not the
-family table, describes this part, and the driver's command allow-list admits none of these commands:
+[S SPEC:SD-PL-3.01 § 4.7.3]. So on this chip CMD42 (lock) and CMD28-30 (group write protect) should be answered with ILLEGAL_COMMAND,
+and CMD27 (PROGRAM_CSD, class 4) is supported. The data sheet's family table lists class 7 (F.A30501-1): the measured register, not the
+family table, describes this part, but it also shows that the controller family implements the lock command somewhere. Whether this
+controller honours its own advertisement is a question no safe test can answer (the test would be the destructive command itself); the driver's command allow-list admits none of these commands (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**):
 [A3.05.05 TM3F04GUAI: lock and write-protect support](05-lock-and-write-protect-support.md).
+
+> ⚠ **Can make the player unusable for good:** the permanent write-protect bit (CMD27, PERM_WRITE_PROTECT) makes the internal flash read-only for good; a CMD42 lock, if the chip accepts one, shuts out everybody without the password, and the forced erase that clears it wipes the loader area too. Nothing known recovers either short of replacing the chip. The temporary write-protect bit (TMP_WRITE_PROTECT) can be cleared again. The driver never sends these commands; native code built into the image could.
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
@@ -102,9 +106,19 @@ family table, describes this part, and the driver's command allow-list admits no
 | id | what is damaged | how | detection | recovery | prevention |
 |---|---|---|---|---|---|
 | C.030501-1 | Any sector | block address sent to a byte-addressed card (or the reverse) | read-back of self-identifying blocks (C6.01.02 The torn-write model and the damage radius) | restore from backup | R.030501-1 |
-| C.030501-2 | The CSD itself | a stray register-write command | CSD read at init (T.03.207-W) | may be permanent | the driver's command allow-list ([A3.05.05 TM3F04GUAI: lock and write-protect support](05-lock-and-write-protect-support.md)) |
+| C.030501-2 | The CSD itself | CMD27 (class 4, supported; the data sheet marks PERM_WRITE_PROTECT, COPY, FILE_FORMAT writable once and TMP_WRITE_PROTECT writable) with a bad image or a WP bit (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | CSD read at init (T.03.207-W) | TMP_WP: rewrite; PERM_WP: none ⚠ **Can make the player unusable for good:** the permanent write-protect bit (CMD27, PERM_WRITE_PROTECT) makes the internal flash read-only for good; a CMD42 lock, if the chip accepts one, shuts out everybody without the password, and the forced erase that clears it wipes the loader area too. Nothing known recovers either short of replacing the chip. The temporary write-protect bit (TMP_WRITE_PROTECT) can be cleared again. | the driver's command allow-list ([A3.05.05 TM3F04GUAI: lock and write-protect support](05-lock-and-write-protect-support.md)) |
 
-## 8. Open questions
+## 8. Protection and security
+The chip's capabilities decide which lasting harms exist: no class 7 → no password lock of the internal chip by CMD42 (if the controller
+obeys its CCC); class 4 → CMD27 reachable, including PERM_WRITE_PROTECT, the one-way freeze of the whole chip (A3.05.05). Reach: any
+native code on core A can write the EMMC host's CMD register (no MPU) [V ARM:M3-TRM+ARMv7-M ARMv7-M ARM § B3.5 (MPU optional; absent
+here)], so only the driver's const allow-list (C6.01.03 The hard command allow-list)
+stops deputies; K3-class native code bypasses it (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Detection: read the CSD WP bits and CMD13 CARD_IS_LOCKED at every init (a few words,
+part of the init). Persistence: a PERM_WP freeze by hostile native code is permanent short of replacing the chip.
+
+> ⚠ **Can make the player unusable for good:** the permanent write-protect bit (CMD27, PERM_WRITE_PROTECT) makes the internal flash read-only for good; a CMD42 lock, if the chip accepts one, shuts out everybody without the password, and the forced erase that clears it wipes the loader area too. Nothing known recovers either short of replacing the chip. The temporary write-protect bit (TMP_WRITE_PROTECT) can be cleared again. MUNIX's command allow-list stops bugs and deputies; native code built into the image can bypass it.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Single-sector writes accepted | T.03.200-W | OK, no ADDRESS_ERROR / BLOCK_LEN_ERROR | either error bit | R.030501-3 |
@@ -114,7 +128,7 @@ family table, describes this part, and the driver's command allow-list admits no
 | Package size (F.030501-3) and fitted pull-ups (F.A30501-2) | T.03.035-C (board survey with callipers and continuity) | 6 × 8 mm body; pull-ups on CMD and DAT | 5.2 × 7.6 mm confirmed (another variant) | F.030501-3 |
 | DAT3 sits low with the pull-up on (F.030501-19) | T.03.209-B | ACMD42 changes the current by 0-66 µA | — | O.030501-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.02.06 NAND cells: charge storage, program and erase](../../physics/02-memory-physics/06-nand-cells.md) — how SLC / MLC / TLC cells store bits and why P/E cycles wear them.
 - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](../../physics/02-memory-physics/08-nand-pages-blocks.md) — pages, blocks and why erase units are larger than write units.
 - [A1.02.09 Flash translation layers: mapping, merges, write amplification](../../physics/02-memory-physics/09-ftl-theory.md) — what a controller's translation layer does with small writes.
@@ -129,7 +143,7 @@ family table, describes this part, and the driver's command allow-list admits no
 - [A3.05.02 TM3F04GUAI: write and read behaviour](02-write-behaviour.md) — read and write times, the 95 ms pauses.
 - [A3.06.01 microSD cards: variety and limits](../06-microsd-cards/01-variety-and-limits.md) — the other SD device, kept apart.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -42,6 +42,8 @@ indirect (a rising CRC error rate, the battery near cut-off); prevention is the 
 0.30 V with a new cell, 0.15 V with an aged or cold one, at a 0.3 A peak. The cable-removal dip (F.031402-8) subtracts another 0.6-0.7 V
 from the cell side for up to 1 ms: on any cell below about 3.9 V loaded the rail can leave its range for that time [D from A3.14.01 D2 and
 F.031402-8] — the reason for a write blackout after a VBUS edge (its length and rule live in C-40, C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce).
+**D4. Fault injection.** With no brown-out detector a short dip on the battery or VBUS can corrupt execution without resetting the chip
+[D from F.031402-3] (**hardware** (no software can fix it)); whether that matters is C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter's question.
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
@@ -68,7 +70,13 @@ None: hold-up cannot be extended in software, and adding capacitance is a hardwa
 | C.031402-1 | writes in flight | any supply loss | record CRCs | older copies | R.031402-1 |
 | C.031402-2 | computation and transfers | IO-rail sag without a reset | CRC error rate | power off | R.031402-2 |
 
-## 8. Open questions
+## 8. Protection and security
+Voltage glitching is possible for anyone with the case open or a modified charger; the chip offers no defence (no brown-out detector)
+[D]. The weakest path is physical and needs no code; it leaves no persistence by itself, only whatever a glitched write left. Integrity
+checks (CRCs) catch accidental corruption; against a party, only signatures checked at install time (C11.01.06). Cost: none beyond the
+existing checks.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Real hold-up of the 3.3 V rail | T.03.256-B | scope the rail (a test pad or a decoupling capacitor) at an 8 s cut with ~100 mA load: 3.3 → 2.97 V in 50-350 µs → C_rail = I × t / 0.33 V | > 1 ms (much larger capacitance) | F.031402-1, D1 |
@@ -76,9 +84,10 @@ None: hold-up cannot be extended in software, and adding capacitance is a hardwa
 | What drives NPOR | T.03.017-C | an RC or a supervisor | a supervisor with a threshold (then a board-level brown-out detector exists) | F.031402-3, F.031402-6 |
 | 256 or 512 cycles before rstn_pre | none (no effect on any rule; a scope on a reset line would show it) | 512 (the text) | 256 (the figure) | F.A31402-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.14.01 Regulators and rails](01-ldo-and-rails.md) — the rails, the board needs and the one IO-rail margin table.
 - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../../physics/08-energy-storage-and-heat/04-regulators.md) — dropout and hold-up laws.
+- [A2.28.01 What the chip lacks for security](../../chip/28-absent-security-hardware/01-what-the-chip-lacks.md) — the missing detectors and registers, chip-wide.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — what each reset leaves on the board.
 - [A3.05.03 TM3F04GUAI: power loss and resets during a write](../05-tm3f04guai-sd-nand/03-power-loss-during-write.md) — the storage side of a cut.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](../13-battery-and-protection/04-low-voltage-and-peaks.md) — the cell side of the sag.
@@ -87,7 +96,7 @@ None: hold-up cannot be extended in software, and adding capacitance is a hardwa
 - C10.01.02 Power loss at every point — the cut-anywhere analysis.
 - [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md) — how start-up lives without a reset cause.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

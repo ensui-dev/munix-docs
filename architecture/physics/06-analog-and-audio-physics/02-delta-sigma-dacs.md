@@ -119,7 +119,12 @@ and recover by the supply line [D]. Jitter physics: [A1.03.04 Jitter and phase n
 | C.010602-1 | DAC configuration (volume, OUT_FS, IIR, automatic behaviours) | I2C corruption (no CRC), ESD, reset | read-back; serial-port error | rewrite / full set-up | the read-back rule ([A3.01.03 CS43198: registers used, and the safety registers](../../board/01-cs43198-dac/03-registers-used-and-safety-registers.md)) |
 | C.010602-2 | DAC responsiveness | clock lost with the output on | NAK | supply cycle (GPIO2_2) | R.010602-2 |
 
-## 8. Open questions
+## 8. Protection and security
+
+The DAC's registers are a safety surface (volume, gain, IIR stability): one kernel driver writes them; apps and core B have no path ([A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](05-spl-and-hearing.md),
+C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit). A hostile DC stream is blocked by the HPF (R.010602-6). Persistence: the registers hold until the DAC's reset or power loss.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -128,7 +133,7 @@ and recover by the supply line [D]. Jitter physics: [A1.03.04 Jitter and phase n
 | Stock 0x10 vs 0x20 level | T.01.605-B: 1 kHz full scale, AC voltmeter | 0x10 3.0 dB lower (± 0.3) | equal or silent | R.010602-5 wording |
 | IIR update while playing | T.A1.003-D (proposed; change one section's coefficients during a tone, listen and record) | a click or none | — | E.010602-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.06.01 Sampling and quantisation: SNR = 6.02 N + 1.76, noise shaping, dither](01-sampling-and-quantisation.md) — the SNR law and why 24-bit words exceed this converter;
   [A1.03.04 Jitter and phase noise: jitter → SNR, which clock converts, what the kernel can and cannot affect](../03-clocks-and-oscillators/04-jitter-and-phase-noise.md) — jitter of the conversion clock; [A1.09.02 Digital filters: IIR and FIR in fixed point](../09-mathematics/02-filters.md) — filter stability and limit cycles.
@@ -136,7 +141,7 @@ and recover by the supply line [D]. Jitter physics: [A1.03.04 Jitter and phase n
   values chosen for each automatic behaviour; C7.10.08 The DAC's programmable IIR filter as a hardware EQ — the DAC IIR used as EQ.
 - **Sideways:** [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](03-steps-clicks-pops.md) — why a step is heard as a click; [A1.06.04 Headphone amplifiers and Class H: the DAC's rails, the VP condition, and the op-amp stage after it](04-headphone-amplifiers-class-h.md) — the Class H output stage after this DAC.
 
-## 10. Sources
+## 11. Sources
 
 - Cirrus Logic CS43198 DS1156F2 (Dec 2022): feature list, t3-4 p. 13, t3-7, t3-15 p. 20, t3-16, t3-17 p. 21, t3-20, § 4.1.7, 4.2.1, 4.3, 4.5.1,
   4.13, 5.4, 5.6, 5.8, 7.1.10, 7.5.1-7.5.9; CS43131 DS1155F2 (relative); CS4398 DS568 (relative).

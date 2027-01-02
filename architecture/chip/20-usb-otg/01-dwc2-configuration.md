@@ -44,7 +44,7 @@ reading rests on another SoC's manual and waits on a read-back test.
 | F.022001-25 | Device-mode registers 0x800-0xBFF: `DCFG` 0x800, `DCTL` 0x804, `DSTS` 0x808, `DIEPMSK` 0x810, `DOEPMSK` 0x814, `DAINT` 0x818, `DAINTMSK` 0x81C, `DTKNQR1/2` 0x820/0x824, `DVBUSDIS` 0x828, `DVBUSPULSE` 0x82C, `DTKNQR3`/`DTHRCTL` 0x830, `DTKNQR4`/`DIEPEMPMSK` 0x834, per endpoint n = 0..3: `DIEPCTLn` 0x900 + 0x20n, `DIEPINTn` +8, `DIEPTSIZn` +0x10, `DIEPDMAn` +0x14, `DTXFSTSn` +0x18; `DOEPCTLn` 0xB00 + 0x20n, `DOEPINTn` +8, `DOEPTSIZn` +0x10, `DOEPDMAn` +0x14. Fields and use: endpoint registers in [A2.20.03 USB endpoints, FIFO windows and throughput](03-endpoints-and-throughput.md), DCFG/DCTL/DSTS/masks in [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md) | [S public driver] | DWC2-public |
 | F.022001-26 | 0xE00 `PCGCCTL` (power and clock gating; [A2.20.02 USB PHY, clocks, resets and suspend](02-phy-and-suspend.md)); 0x1000 + 0x1000·n, n = 0..15: FIFO window n — a 32-bit write anywhere in the 4 KiB window pushes to TX FIFO n, a read pops the **shared RX FIFO** whichever window is used; windows 0-3 only are backed on this core; 0x10000-0x10FFF = window 15, not implemented ([A2.20.05 The 0x6009_0000 "DISPLAY2" window](05-display2-window.md)); 0x20000-0x3FFFF: direct FIFO-RAM debug window bypassing the FIFO pointers in the family layout | [S public driver] + [V stock V1.7.8 reads through endpoint n's window]; direct window [S public vendor address maps], present here [U] | DWC2-public; STOCK-V1.7.8; test T.A2.628-W |
 | F.022001-27 | Never touched by stock: `GUSBCFG`, `GOTGCTL`, `GRXFSIZ` / `GNPTXFSIZ` / `DIEPTXFn` (read nowhere, written nowhere), all host registers, `GRF_UOC_CON0`, `GRF_USBPHY_CON4-11`, the forced-session bits of `USBPHY_CON6`, `UOC_CON2` bits 1-6 (stock writes only bit 0), `UOC_CON1` bits 9/10 | [V stock V1.7.8] | STOCK-V1.7.8 |
-| F.022001-28 | MUNIX's driver today: one device-mode driver file (723 lines) plus a register header that names only the bits the driver uses; CPU FIFO copies only (no DMA); it reads GSNPSID, GHWCFG1-4, GRXFSIZ, GNPTXFSIZ, GNPTXSTS and DIEPTXF1-3 after the core reset and reports them; it writes none of the size registers | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/usb/usbd.c, soc/rknanod/include/rknanod/usbotg.h |
+| F.022001-28 | MUNIX's driver today: one device-mode driver file (723 lines) plus a register header that names only the bits the driver uses; CPU FIFO copies only (no DMA); it reads GSNPSID, GHWCFG1-4, GRXFSIZ, GNPTXFSIZ, GNPTXSTS and DIEPTXF1-3 after the core reset and reports them; it writes none of the size registers and does not compare the configuration registers against expected values | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/usb/usbd.c, soc/rknanod/include/rknanod/usbotg.h |
 | F.022001-29 | MUNIX's register header marks the size registers (GRXFSIZ / GNPTXFSIZ / DIEPTXFn) "never write" (decided in a MUNIX design review) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/include/rknanod/usbotg.h (the size registers marked read only) |
 | F.022001-30 | Interrupt line 5 (`usbc_int`), core A only; DMA: none; details in [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md) | [V TRM] + [M REC:M3b] | RK-TRM-1.0 table 2-1; REC:M3b |
 | F.A22001-1 | On the same DWC2 IP with dynamic FIFO sizing disabled, the FIFO size registers keep their power-on values and **cannot be changed** (other-SoC manual) | [S rel: RK312x OTG chapter] + [U for this core] | RK312X-OTG; test T.A2.627-W |
@@ -79,7 +79,7 @@ At 125 µs microframes a 64-byte periodic IN packet per microframe is 512 KB/s (
 192 kHz 24-bit stereo = 1.15 MB/s) [D, USB2.0 § 5.6]. This is the hardware input to the open decision on a USB audio class on the RKNanoD itself (C9.02.07 A USB audio class on the RKNanoD itself: FIFO layout, endpoint budget, the ≤ 250 µs deadline).
 
 **D4. A host cannot reach memory by itself** [D from F.022001-5]: the core has no bus master, so everything an attached host does to
-RAM goes through firmware code (control requests, CBWs/CDBs, OUT payloads).
+RAM goes through firmware code (control requests, CBWs/CDBs, OUT payloads): see § 8 and C11.03.08 USB host as a hostile input (and the player as a hostile device).
 
 **D5. Shared TX FIFO** [D from F.022001-18 bit 25 = 0]: EP0 IN and every non-periodic IN endpoint feed one 128-word FIFO; only one IN
 packet of any of them can wait at a time; the IN token learning queue (`DTKNQR1/2`) orders them. Throughput consequence: [A2.20.03 USB endpoints, FIFO windows and throughput](03-endpoints-and-throughput.md).
@@ -97,8 +97,8 @@ constants against the ones the driver was compiled for.
 | R.022001-3 | The core is slave-only: `GAHBCFG.DMAEn` (bit 5) must stay 0; HBstLen unused | F.022001-5 | 0 · 0 · 0 · 0 | undefined behaviour in a slave-only core | SETTLED (forced by F.022001-5) | C1.01.17 USB device controller |
 | R.022001-4 | Host mode drops the pull-up and may ask the PHY to drive VBUS, and the board's VBUS/ID wiring is untraced: `GUSBCFG` bits 29/30, `HPRT0` and `GRF_UOC_CON1` bits 9/10 are never written, `GRF_UOC_CON2` bit 3 (ID pull-up) stays at its power-on 1 (at 0 the controller took itself for the host, measured: [A2.06.05 GRF: USB PHY trims, UTMI override, VBUS bits and the UART bypass](../06-grf/05-usb-phy-controls.md) F.020605-25), and after every core reset `GINTSTS.CurMod` (bit 0) = 0 is asserted (one read) | F.022001-24, § 5 E.022001-1 | 0 B · ~8 B · 1 AHB load per core reset · 0 | a device that drops its pull-up and may ask the PHY to drive VBUS ([A2.20.06 VBUS sensing](06-vbus-sensing.md)) | WORKING | C9.02.05 USB controller states and their invariants: OFF in bounded time, reset at any time, no storage on EP0, clocks up, quiesce before a chip reset |
 | R.022001-5 | The registers are read-modify-write (`DIEPCTLn`, `DCTL`, `GRSTCTL`) with no hardware arbitration and one shared RX FIFO: all controller registers, FIFO windows and IRQ 5 need a single owner; its handler only masks the line and signals it | F.022001-30 | 0 · 0 · 0 · 0 | lost configuration bits, racing FIFO pushes | WORKING | C1.01.17 USB device controller |
-| R.022001-6 | Core B has no interrupt from the block and no clock authority over PD_LOGIC; with no MPU only placement keeps it and apps away | F.022001-30 | 0 · 0 · 0 · 0 | clock-state hazards | WORKING | — |
-| R.022001-7 | Descriptors are constants in the image, with only the classes the product declares | F.022001-10 | 0 · 0 · 0 · 0 | undeclared USB functions | WORKING | C9.02.06 The USB function set: fixed per image, in the manifest; no raw endpoint API; apps and a configured computer |
+| R.022001-6 | Core B has no interrupt from the block and no clock authority over PD_LOGIC; with no MPU only placement keeps it and apps away | F.022001-30, § 8 | 0 · 0 · 0 · 0 | BadUSB (§ 8); clock-state hazards | WORKING | C11.03.08 USB host as a hostile input (and the player as a hostile device) |
+| R.022001-7 | The controller can present any descriptors: they must be constants in the image, with only the classes the product declares | F.022001-10, § 8 | 0 · 0 · 0 · 0 | the controller can impersonate any USB device (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | WORKING | C9.02.06 The USB function set: fixed per image, in the manifest; no raw endpoint API; apps and a configured computer |
 | R.022001-8 | `GUID`, `GGPIO`, `GI2CCTL`, `GPVNDCTL`, `GLPMCFG`, `GPWRDN`, `GDFIFOCFG`, `HPTXFSIZ`, `DVBUSDIS`, `DVBUSPULSE` belong to absent or integration-specific features: never written | F.022001-17, F.022001-18, F.022001-23 | 0 · 0 · 0 · 0 | undefined or integration-specific effects [U] | WORKING | C1.01.17 USB device controller |
 
 ## 5. Edge cases
@@ -121,13 +121,28 @@ The throughput levers are in [A2.20.03 USB endpoints, FIFO windows and throughpu
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022001-1 | the controller's mode (device → host) | a stray mode change | CurMod = 1, ModeMis / ConIDStsChng interrupts, `UOC_CON1` / `UOC_CON2` read-back | restore the bit, core soft reset | kernel-only addresses; R.022001-4 |
+| C.022001-1 | the controller's mode (device → host) | stray write to `GUSBCFG` bit 29 or `UOC_CON1` bits 9/10, or `UOC_CON2` bit 3 written 0 (measured: REC:T40) (no MPU: any code on either core can form the address [M REC:T0, REC:M3]) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | CurMod = 1, ModeMis / ConIDStsChng interrupts, `UOC_CON1` / `UOC_CON2` read-back | restore the bit, core soft reset; across a reset the GRF keeps the wrong value, so the loader's USB stays dead until the 8 s cut ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | kernel-only addresses; R.022001-4 |
 | C.022001-2 | FIFO layout | a write to the size registers (if it took effect) | packets corrupted, host CRC/data mismatch | core reset restores the hardware values [U: whether reset restores them] | R.022001-1 |
 | C.022001-3 | nothing persistent | the block holds no persistent state | — | — | — |
 
 Data-path corruption (FIFO overrun, flushes) is in [A2.20.03 USB endpoints, FIFO windows and throughput](03-endpoints-and-throughput.md) § 7; state corruption in [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md) § 7.
 
-## 8. Open questions
+## 8. Protection and security
+**What a bug or hostile app on the player can reach.** No MPU [M REC:T0, REC:M3], no peripheral privilege check [M REC:T34: no block refused an unprivileged read] [V absence: RKNanoD TRM V1.0 (no privilege or access check in any block chapter)]: any code that forms
+0x60080000 controls the controller; the weakest path is core-B code, trusted and able to write every byte. The most serious threat is
+**impersonating another USB device to the attached computer ("BadUSB")** [D]: re-enumerate as a HID keyboard and type commands into the
+computer, or as a network adapter; the victim is another machine, and what it types there persists there (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: apps never get USB
+access (confinement / checker, C5.03.01 The checker in the kernel: passes, tables, where it runs); the USB driver is in the permanent base; descriptors are image
+constants (R.022001-7). Cost: none beyond confinement. Residual: a kernel bug or core-B code still reaches it. Denial of service, bus
+hangs and VBUS hazards: [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md) § 8, [A2.20.06 VBUS sensing](06-vbus-sensing.md) § 8; clock hazard: [A2.20.02 USB PHY, clocks, resets and suspend](02-phy-and-suspend.md) § 8.
+
+**What the attached computer can reach.** No direct memory access: the core has no bus master (D4). Everything goes through firmware
+parsing — control requests (descriptors, SET_ADDRESS, class requests), CBWs and SCSI CDBs, OUT payloads. Defence: every field
+range-checked before use (today's mass-storage service checks CBW length, LUN and block range, and is fuzzed on the host); stock lacks CBW
+case checking. Timing / volume attacks (floods of resets or malformed requests) cost only CPU in the owner task, bounded by the service guard
+([A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md)). Threat model: C11.03.08 USB host as a hostile input (and the player as a hostile device); vendor reboot path: C11.01.04 The vendor reboot CDB: K4 → K6 escalation without a button.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022001-1 | T.A2.627-W: with the core idle and flushed, write `GRXFSIZ` = 0x90, read back, restore 0x93 | reads 0x93 (fixed) | reads 0x90: sizing is dynamic despite GHWCFG2; D2 still holds | F.A22001-1, E.022001-4; D3's bound for that decision |
@@ -135,14 +150,14 @@ Data-path corruption (FIFO overrun, flushes) is in [A2.20.03 USB endpoints, FIFO
 | Q.022001-3 | T.A2.628-W: read 0x60080000 + 0x20000 with the core idle after a known FIFO push | the pushed word appears (direct-RAM window present) | zeros or a stall | F.022001-26; a debug aid only |
 | Q.022001-4 | none (documentation only): meaning of GHWCFG4 bit 6 (hibernation) and 29:26 in shared mode on 2.91a | — | — | F.022001-18; no constraint depends on it |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — block list; [A2.00.02 Address map, core A](../00-overview/02-address-map-core-a.md) — the 256 KiB window; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — line 5; [A2.00.07 DMA request lines](../00-overview/07-dma-request-lines.md) — none for USB; [A2.00.09 Reach table: which master and core can reach each block](../00-overview/09-reach-table.md);
   [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](../../physics/04-buses-and-signals/06-usb-hs-fs-signalling.md) — the physics.
 - Down: C9.02.01 The DWC2 as configured: FIFO layout, counters, queue, and why the RX FIFO is 147 words; C9.02.06 The USB function set: fixed per image, in the manifest; no raw endpoint API; apps and a configured computer; C9.02.07 A USB audio class on the RKNanoD itself: FIFO layout, endpoint budget, the ≤ 250 µs deadline; C1.01.17 USB device controller — driver contract; [B5.01.06 USB controller and PHY start and stop (door operation 6)](../../startup/07-door-operations/06-usb-core-and-phy.md) — door operation 6 starts and stops core and PHY per VBUS session.
 - Sideways: [A2.20.02 USB PHY, clocks, resets and suspend](02-phy-and-suspend.md); [A2.20.03 USB endpoints, FIFO windows and throughput](03-endpoints-and-throughput.md); [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md); [A2.20.05 The 0x6009_0000 "DISPLAY2" window](05-display2-window.md) — window 15; [A2.20.06 VBUS sensing](06-vbus-sensing.md);
-  [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](../../board/03-alc5686-usb-audio/01-identity-and-role.md) and [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md) — the other USB chip and the switch; R3.00.12 Register index.
+  [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](../../board/03-alc5686-usb-audio/01-identity-and-role.md) and [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md) — the other USB chip and the switch; C11.03.08 USB host as a hostile input (and the player as a hostile device); R3.00.12 Register index.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch14 (pp. 280-283), ch14.1.1, ch14.2.1-14.2.3, fig. 14-1; fig. 2-1; tables 2-1, 2-2, 5-1; p. 92 (GRF USB PHY text).
@@ -152,4 +167,4 @@ Data-path corruption (FIFO overrun, flushes) is in [A2.20.03 USB endpoints, FIFO
 - DWC2-public — public DWC2-family register headers (offsets, bit names; facts only) and public vendor address maps for the direct FIFO window.
 - STOCK-V1.7.8 — register use (what is never touched), overlays.
 - MUNIX@8e4d7b4 — soc/rknanod/usb/usbd.c, soc/rknanod/include/rknanod/usbotg.h.
-- REC:M13a (R1 2026-12-21, R2 2026-12-22), REC:M3b, REC:T0, REC:M3 (no MPU on either core), REC:T22 (2027-01-01), REC:T35 (2027-01-01), REC:T40 (2027-01-01).
+- REC:M13a (R1 2026-12-21, R2 2026-12-22), REC:M3b, REC:T34, REC:T0, REC:M3 (no MPU on either core), RK-TRM-1.0 (no privilege or access check in any block chapter), REC:T22 (2027-01-01), REC:T35 (2027-01-01), REC:T40 (2027-01-01).

@@ -84,7 +84,11 @@ frequency, gating and switching consumers off, never by voltage [D].
 |---|---|---|---|---|---|
 | C.031401-1 | computation and IO | a rail below its minimum (no brown-out detector: A3.14.02) | rising CRC errors, battery near cut-off | power off | R.031401-2 |
 
-## 8. Open questions
+## 8. Protection and security
+The regulators are out of software reach (no enable line known): nothing to attack from code. A physical attacker glitching VSYS meets no
+on-chip detector (C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter). No persistence. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Which part makes which rail; the latch's enable node | T.03.035-C | U13 / U14 bucks for 3.3 V and 1.2 V; linear regulators for 1.8 V and analog | another mapping | D2 |
@@ -93,7 +97,7 @@ frequency, gating and switching consumers off, never by voltage [D].
 | DAC VP on VSYS or a fixed rail | T.03.014-C | VP on VSYS | a fixed rail | A3.13.04 § 3.2 |
 | Peak system current | T.03.035-C with a current probe | ≈ 0.3 A | > 0.4 A (margin falls below 0.10 V aged: 3,450 − 128 − 250 = 3,072 mV) | D2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../../physics/08-energy-storage-and-heat/04-regulators.md) — dropout and quiescent-current laws.
 - [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](../../physics/01-cmos-and-logic/03-fixed-vdd-no-dvfs.md) — why a fixed VDD leaves only frequency and gating.
 - [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../../chip/00-overview/01-soc-overview.md) — the SoC's own supply facts.
@@ -106,7 +110,7 @@ frequency, gating and switching consumers off, never by voltage [D].
 - C4.00.04 Slowest feasible clock — energy by frequency, since voltage is fixed.
 - A4.01.02 Per-chip power: what each part draws in each state — the measured power of each consumer.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

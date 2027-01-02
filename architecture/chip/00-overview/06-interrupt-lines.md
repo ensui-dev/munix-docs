@@ -104,9 +104,15 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020006-1 | liveness of one core | interrupt storm from an uncleared level | the health path starves (idle and timer path both masked) → no kick → WDT | reset | R.020006-2, R.020006-4 |
 | C.020006-2 | shared device state | two cores handling one line | state audit | re-init block | R.020006-1 |
-| C.020006-3 | protection (class S) | NVIC ICER/IPR stores by a stray writer | idle audit of NVIC ISER/IPR against shadows | restore shadow | A2.00.10 Registers with whole-chip effects §5 |
+| C.020006-3 | protection (class S) | NVIC ICER/IPR stores by a stray writer | idle audit of NVIC ISER/IPR against shadows | restore shadow | [A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md) §5 |
 
-## 8. Open questions
+## 8. Protection and security
+NVIC registers are in the PPB: unprivileged code cannot write them (bus fault), except STIR when CCR.USERSETMPEND = 1 (kept 0)
+([A2.01.12 Privilege, CONTROL and the configuration register CCR](../01-cortex-m3-cores/12-privilege-and-control.md)). Privileged code on a core can change only its own NVIC; a peripheral's status bits (which drive the levels) are
+reachable by any native code on either core, so a stray store can raise or clear a level for the other core's handler. Defence:
+ownership and audit; residual: detection.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Which lines reach core B's NVIC (and does line 40 reach core A)? Core B enables lines 0-40 one at a time with interrupts masked, core A raises each source where harmless (TIMER, PWM, GPIO by DDR loopback, DMAC software request, UART loopback), core B reads ISPR | T.02.056-W | core B sees at least the lines stock implies (1, 7, 40, mailbox A→B) and the measured ones (6, 19, 20) | core B sees none of the shared peripheral lines (then 6/19/20 were special wiring) | R.020006-1 lists; which lines core B must keep disabled |
@@ -114,11 +120,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.01.06 NVIC, priorities, masks and the system control registers](../01-cortex-m3-cores/06-nvic-and-priority.md) (NVIC as silicon), [A2.00.01 SoC overview: the RKNanoD-G in the AP30](01-soc-overview.md).
 - Down: C3.01.01 The priority table (one table for both cores) (priority table), C3.01.05 The interrupt epilogue: barrier, read-back, idempotent handlers, erratum 838469 (epilogue), C3.01.07 Direct vectors: generated at build time, one per source; lines of loaded modules (direct vectors), C3.01.06 Storms and minimum inter-arrival: every line has a spacing bound (storms).
 - Sideways: [A2.00.07 DMA request lines](07-dma-request-lines.md) (DMA requests), [A2.00.09 Reach table: which master and core can reach each block](09-reach-table.md) (owners), R1.01.11 C-11 Interrupts of loadable kernel modules: run-time registration or generated vectors, R1.01.14 C-14 One priority table for every interrupt and handler level.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T0, stock-V1.7.8, REC:M3b, v7M-ARM, munix@8e4d7b4, REC:T22, REC:M3.

@@ -76,19 +76,22 @@ only for frequent reboots [D].
 ## 7. Corruption modes
 None: a budget has no corruption mode.
 
-## 8. Open questions
+## 8. Protection and security
+None.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Boot energy per boot | T.B0.001-M | a few mJ [D] | much more | whether reboot frequency matters for the battery |
 | Builder refuses loader-range overlaps | T.B0.002-H | refused | accepted | E.B00003-2 |
 | The measured lines per owner | kernel's code ledger | — | — | every older figure |
 
-## 9. Cross-links
+## 10. Cross-links
 - F2.00.01 Budget model and the code ledger: four owners, per bank and per core — the model and the ledger that replaces every figure here.
 - F2.00.03 Budget summary per bank and core — the generated sum of the four budgets.
 - [B5.00.08 What the door costs: per call, in bytes, in audit time, and whose budget pays](../06-setup-door/08-costs.md) — the door's bytes and cycles.
 - C0.00.03 The kernel budget — the kernel's page, including its door call sites.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX-BUILD-SIZES-2027-01; AP30-EMU-TIMELINE-2026-12.

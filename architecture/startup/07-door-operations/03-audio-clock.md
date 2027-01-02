@@ -28,6 +28,7 @@ order around it. Resident. Status: WORKING; the exact 176.4 kHz path waits on tw
 | F.B50103-7 | Stock waits 5 ms without a lock poll and skips reprogramming when the same family was set last | [V] | AP30-STOCK-FW |
 | F.B50103-8 | Today `rk_clk_audio_set` (`soc/rknanod/clk/clk.c`) gates the ACODEC clocks on, compares the entry with a remembered pointer (`audio_cur`), and if different writes PLLCFG0-5 in the TRM order with read-modify-write stores, waits 5 ms (`rk_clk_audio_lock_wait` lowers it to ≥ 200 µs for the device experiment) inside the call, enables the output divider, then sets MODE_CON bit 5 and CLKSEL3 (ACODEC PLL, ÷5) | [V] | MUNIX@8e4d7b4 |
 | F.B50103-9 | Today's table at munix@8e4d7b4: 44.1/88.2 kHz VCO 282.24 MHz ÷5; 48 kHz VCO 368.64 ÷6; 96/192 kHz VCO 368.64 ÷3; 176.4 kHz VCO 338.67 ÷3 = 63 ppm slow (the stock row runs 0.68 % fast) | [V] | MUNIX@8e4d7b4 |
+| F.B50103-10 | Today's call does not check I2S1's XFER before reprogramming; the player calls it after `stream_stop` (**MUNIX, not fixed**) | [V] | MUNIX@8e4d7b4 |
 | F.B50103-11 | Emulator re-clock: 18 ms with a 0.5 ms wait vs 22 ms with 5 ms | [E] | AP30EMU |
 | F.B50103-12 | The APLL counts 256 reference periods of digital lock; whether the ACODEC PLL has such a counter is unknown: 256 / 960 kHz = 267 µs, 256 / 192 kHz = 1.33 ms if it does | [V] [U] | TRM-RKNANOD-V1.0 ch3.10.1; T.08.003-W |
 | F.B50103-13 | ACODEC PLL registers have no write mask (plain 32-bit registers in the ACODEC window at 0x4009_0000 + 0x200) | [V] | TRM-RKNANOD-V1.0 ch9 register map |
@@ -91,7 +92,11 @@ home of the rate logic: C7.01.02].
 | C.B50103-1 | played pitch | stray write to PLLCFG0-5, CLKSEL3 or MODE_CON | the kernel's rate monitor; read-back at finish; owner audit | begin/finish again at the next stop | one owner (R.B50103-7) |
 | C.B50103-2 | the first milliseconds of a stream | wait too short | rate check after start | restart the stream | R.B50103-5 |
 
-## 8. Open questions
+## 8. Protection and security
+Any code that can write the ACODEC window or the CRU can retune or stop the audio clock (pitch change, denial of service); the ACODEC is
+not a bus master, so this is no path to data. Defences: one owner, the never-written list, the rate monitor (detection). No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | 176.4 kHz via MDIV 0 at VCO 282.24 MHz, comparison 960 kHz | T.08.031-W | 176,400 Hz ± 15 ppm, no DAC port error for 10 min | wrong rate or errors | exact row A |
@@ -102,7 +107,7 @@ home of the rate logic: C7.01.02].
 | begin/finish protocol: BUSY with XFER set, STEP before N, skip by read-back, CORRUPT on mismatch | T.B5.116-E | as § 4 | another code | R.B50103-1..3 |
 | Does the ACODEC PLL keep its setting over SYSRESETREQ? (read PLLCFG0-5 at entry after a planned reboot from playback) | T.B5.117-D | kept (the ACODEC is not reset by SYSRESETREQ) [U] | reset values | whether the skip works across reboots |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) — register fields and the hardware order this operation follows.
 - C7.01.02 PLL chain and exact rates — the rate equation, which rates are exact, refusing rather than approximating.
 - C7.06.02 Rate switching: the sequence and its floor — the kernel's order around this operation (mute, port down, stop I2S, op 3, restart).
@@ -110,6 +115,6 @@ home of the rate logic: C7.01.02].
 - [B5.01.13 DAC supply and I2S1 set-up per stream (door operation 13)](13-dac-power-and-i2s-init.md) — the I2S1 block set-up that precedes the first rate.
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](01-clk-regime-and-operating-points.md) — the system PLL; no system point can affect an audio rate.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · REC:M7b · AP30-STOCK-FW · ECHO-MINI-STUDY · AP30EMU · REC:T22 · REC:T35

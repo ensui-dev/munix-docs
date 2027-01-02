@@ -24,8 +24,8 @@ is authorised. Status: WORKING (facts from the loader study; costs derived; thre
 | F.B20008-3 | The loader muxes UART1A TX onto GPIO2_16, the Bluetooth module's RX, and prints a banner and one line per SD command at 115,200 Bd while the module's supply is off | [V AP30-LOADER-STUDY § hardware bring-up] | AP30-LOADER-STUDY |
 | F.B20008-4 | A line idling high into the unpowered module feeds it through its input; MUNIX therefore drives the Bluetooth supply off and both UART pads low as GPIO, with a comment naming the loader's text as the reason | [V MUNIX@8e4d7b4 boards/ap30/base/board.c:14-23] | MUNIX@8e4d7b4 |
 | F.B20008-5 | Reset → start-stage entry ≤ 0.42 s; about 95 % of the loader's stage C is UART printing; sectors are read one CMD17 each in 1-bit mode at 24 MHz; bss is zeroed byte by byte | [M one device run; V AP30-LOADER-STUDY § boot time] | AP30-EMU-TIMELINE-2026-12, AP30-LOADER-STUDY |
-| F.B20008-6 | force_jtag (GRF_INTER_CON0 bit 0) resets to 1, connecting core A's debug port to GPIO2_14 (TMS) / GPIO2_15 (TCK, also the panel reset); the loader never writes it | [V TRM-RKNANOD-V1.0 ch4; V AP30-LOADER-STUDY; V MUNIX@8e4d7b4 boards/ap30/base/board.c:39] | TRM-RKNANOD-V1.0, MUNIX@8e4d7b4 |
-| F.B20008-7 | Neither the ROM nor the loader touches the watchdog or the timers; the watchdog is not running at image entry | [V AP30-LOADER-STUDY; V MUNIX@8e4d7b4 soc/rknanod/system/system.c:113] | AP30-LOADER-STUDY, MUNIX@8e4d7b4 |
+| F.B20008-6 | force_jtag (GRF_INTER_CON0 bit 0) resets to 1, connecting core A's debug port to GPIO2_14 (TMS) / GPIO2_15 (TCK, also the panel reset); the loader never writes it (**hardware** (no software can fix it)); MUNIX clears it in its board start-up today, i.e. after the start stage (≈ 31 ms) as well | [V TRM-RKNANOD-V1.0 ch4; V AP30-LOADER-STUDY; V MUNIX@8e4d7b4 boards/ap30/base/board.c:39] | TRM-RKNANOD-V1.0, MUNIX@8e4d7b4 |
+| F.B20008-7 | Neither the ROM nor the loader touches the watchdog or the timers; the watchdog is not running at image entry; MUNIX arms it only at the end of the kernel's start (**MUNIX, not fixed**) | [V AP30-LOADER-STUDY; V MUNIX@8e4d7b4 soc/rknanod/system/system.c:113] | AP30-LOADER-STUDY, MUNIX@8e4d7b4 |
 | F.B20008-8 | The loader sets POWERHOLD (GPIO2_6 out high) at the start of its main routine (stage C), after the ROM and stage A; the supply is the OR of PLAYON (Power key), POWERHOLD and VBUS | [V AP30-LOADER-STUDY; S RKNANOD-EVK-SCH22] | AP30-LOADER-STUDY |
 | F.B20008-9 | After SYSRESETREQ the GPIO and CRU keep their state (the previous image's POWERHOLD, amp and DMA stay as left); the watchdog reset enters the reset tree at the CRU/IP stage and keeps GPIO2's levels (measured), so POWERHOLD stays high; the rails hold for ≈ 73 µs-0.33 ms after the supply opens | [M REC:M13a (failure-derived, see A2.00.12); M REC:T40 (GPIO2 over the watchdog reset); V TRM-RKNANOD-V1.0 fig 3-5; D rail hold-up] | AP30-RECOVERY-RECORDS, TRM-RKNANOD-V1.0 |
 | F.B20008-10 | The loader's storage waits have no timeout, and they run before its button check | [V AP30-LOADER-STUDY] | AP30-LOADER-STUDY |
@@ -48,8 +48,9 @@ The size of the back-powering current and whether it harms the module over years
 boot; at 10 boots a day that is ≈ 2 J, about 0.01 % of a 1200 mAh × 3.7 V ≈ 16 kJ cell [D]. The cost is user-visible latency: about half of
 the ≈ 0.79 s from reset to a lit menu (B0.00.05). An own loader saves ≈ 0.3-0.4 s (B2.00.07) [D].
 
-**Claim 4: harm 4 (force_jtag window) is functional.** While force_jtag = 1, GPIO2_15 belongs to the debug port, so the panel reset
-must not be driven before the clear (B3.01.06). The image moves the clear into its entry steps, before GPIO2_14/15 are driven (from the kernel to the start stage:
+**Claim 4: harm 4 (force_jtag window) is functional more than security.** While force_jtag = 1, GPIO2_15 belongs to the debug port, so the panel reset
+must not be driven before the clear (B3.01.06). For a probe the window adds little: a probe that can attach in 0.4 s can
+also halt the core at reset (a probe controls the chip regardless; **hardware** (no software can fix it)). The image moves the clear into its entry steps, before GPIO2_14/15 are driven (from the kernel to the start stage:
 31 ms earlier); only a replacement loader could close the remaining ≈ 0.4 s [D].
 
 **Claim 5: harm 5 (no watchdog over ROM + loader) makes a loader hang an "until the 8 s press or empty" event.** The loader's storage waits
@@ -74,10 +75,10 @@ the ROM's time [D].
 | storage waits without timeout before the button check | no button entry when the card hangs | nothing but the 8 s press (B2.00.05) |
 | a "shutdown" pulse that does not reset the storage host | host state left for the image | start stage sets the host up again |
 | a failed probe read keeps FW1's header in the buffer | FW2 "found" at the probed position | same window (the probed position is FW2's) |
-| a USB-mode request of ≈ 62 sectors or more overruns its buffer into the live stack and PMU-SRAM ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command. | the loader wedges; the PMU-SRAM breadcrumb and attempt pair damaged (the hand-over record is not there: it is written later, in the start stage's RAM) | tools send ≤ 16 sectors (B2.00.04) |
-| one USB op (0xFE) jumps into the middle of a ROM flash routine (**unconfirmed:** the effect was never tested) ⚠ **Can make the player unusable:** what op 0xFE does was never tested; at the least it crashes the loader until Power is held for about 8 s. Never send it. | undefined | tools never send it |
+| a USB-mode request of ≈ 62 sectors or more overruns its buffer into the live stack and PMU-SRAM (**original Hidizs firmware**) ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command. | the loader wedges; the PMU-SRAM breadcrumb and attempt pair damaged (the hand-over record is not there: it is written later, in the start stage's RAM) | tools send ≤ 16 sectors (B2.00.04) |
+| one USB op (0xFE) jumps into the middle of a ROM flash routine (**unconfirmed:** the effect was never tested) (**original Hidizs firmware**) ⚠ **Can make the player unusable:** what op 0xFE does was never tested; at the least it crashes the loader until Power is held for about 8 s. Never send it. | undefined | tools never send it |
 | marker 0x18EF left after a failed FW2 try turns the next soft reset into loader USB mode; VBUS loss there spins with POWERHOLD high | a dark player until re-plug or the 8 s press | start stage clears 0x18EF at entry (B6.00.04) |
-| records 1-2 copied without reading `count`; no check of image sections against its own RAM | garbage records; self-overwrite | builder always writes three records and refuses overlaps (B2.00.01) |
+| records 1-2 copied without reading `count`; no check of image sections against its own RAM (**original Hidizs firmware**) | garbage records; self-overwrite | builder always writes three records and refuses overlaps (B2.00.01) |
 | the MaskROM branch (marker 0x18BF) stores Hz where the ROM expects MHz and leaves the CPU on a PLL the ROM powers down; both MaskROM paths release core B | probable hang; core B runs stale HIGHRAM | never used (B2.00.04) |
 None of these can be fixed without an IDB write; all are listed for the own-loader decision.
 
@@ -110,8 +111,14 @@ keeping GPIO2 (harm 6b smaller).
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.B20008-1 | an internal-flash block being programmed | the loader's CMD0 after a watchdog reset or power loss mid-write | store CRCs | store recovery from the older copy | R.B20008-2 for resets MUNIX causes; only an own loader closes the rest |
+| C.B20008-2 | the PMU-SRAM breadcrumb and attempt pair | a USB-mode request overrunning the loader's buffer (**original Hidizs firmware**) | magic + CRC per copy | the attempt pair treated as damaged, not fresh (counted as K, B4.00.03 Claim 4); the breadcrumb as UNKNOWN (B6.00.02) | tools ≤ 16 sectors |
 
-## 8. Open questions
+## 8. Protection and security
+Harm 2 is a channel from the loader into another chip's parser; its content is fixed loader text, not attacker data, so it is a wear and
+power question, not an injection path. Harm 4 gives a probe-holding attacker (K7) nothing it does not already have. No harm here is a remote
+path.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | How much current flows into the unpowered Bluetooth module's RX during the loader's text? | T.B2.007-M: meter in the module's supply path, module unpowered, record a boot | a small back-feed current during the text, zero after the start stage's first stores | zero throughout (harm 2 only theoretical) | weight of harm 2 for the own-loader decision |
@@ -119,7 +126,7 @@ keeping GPIO2 (harm 6b smaller).
 | What a CMD0 during programming does, in the emulator's card model | T.B2.009-E | the block in flight is lost or torn; stores recover | store corruption not recovered | R.B20008-2's priority |
 | Watchdog reset on battery: reboot or off? | T.12.008-W | reboots (GPIO2 kept, POWERHOLD stays high) | off | Claim 6b |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.07 An own loader: the plan](07-own-loader-plan.md) — the shape that would remove these harms.
 - [B2.00.01 The stock loader as a function, and the state it leaves](01-loader-as-a-function.md) — the state the loader leaves.
 - [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../04-first-set-up/04-pins-and-board-lines.md) — the first stores that end harms 2 and 4.
@@ -131,8 +138,8 @@ keeping GPIO2 (harm 6b smaller).
 - [A2.00.12 Reset survival matrix](../../chip/00-overview/12-reset-survival-matrix.md) — what each reset kind keeps.
 - C6.01.05 Recovery from an uncertain card state — how stores survive the lost block.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (storage, hardware bring-up, boot time, handed to the image); AP30-EMU-TIMELINE-2026-12; AP30-RECOVERY-RECORDS (REC:M13a,
 currents); TRM-RKNANOD-V1.0 (ch4 GRF_INTER_CON0, fig 3-5 reset tree); SD-PLS-3.01 ([S]); RKNANOD-EVK-SCH22 ([S], supply OR);
-MUNIX@8e4d7b4 (boards/ap30/base/board.c, soc/rknanod/system/system.c).
+MUNIX@8e4d7b4 (boards/ap30/base/board.c, soc/rknanod/system/system.c); REC:T40.

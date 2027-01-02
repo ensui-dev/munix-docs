@@ -101,7 +101,12 @@ the noise floor at the jack and the Class H high-rail time for sensitive IEMs [D
 | C.010604-1 | output level (HV_EN / OUT_FS flipped) | I2C corruption / ESD | read-back at the next level change, unmute or silence (C-16) | rewrite while muted | the safety-register rule ([A3.01.03 CS43198: registers used, and the safety registers](../../board/01-cs43198-dac/03-registers-used-and-safety-registers.md)) |
 | C.010604-2 | the amplifier (overload) | shorted outputs through an adapter | battery sag only | unplug | hardware; user documentation |
 
-## 8. Open questions
+## 8. Protection and security
+
+The gain registers (OUT_FS, HV_EN, +1 dB) raise the maximum level by up to ≈ 3 dB over low gain: they are written only at DAC initialisation from settings by
+the kernel's DAC driver; programs cannot reach them ([A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](05-spl-and-hearing.md), C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -109,7 +114,7 @@ the noise floor at the jack and the Class H high-rail time for sensitive IEMs [D
 | Amplifier start-up time / turn-on pop | **T.03.120-W** (shared with [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](03-steps-clicks-pops.md)) | no thump at 50-100 ms | a thump | the unmute delay |
 | Balanced topology | board continuity of the 4.4 mm legs (C-26's test) | − legs driven by the second amplifier half | − legs at ground | § 3.6 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.01.01 CS43198 DAC: identity and role on the board](../../board/01-cs43198-dac/01-identity-and-role.md) — the DAC and its role; [A3.02.01 RT6863: identity, outputs and the level it can deliver](../../board/02-rt6863-amplifier/01-identity-and-outputs.md) — the amplifier's identity and the vendor levels; [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../08-energy-storage-and-heat/04-regulators.md) — VP and the minimum battery voltage.
 - **Down:** C7.09.05 Levels and headroom: full scale, gain settings, the low gain 0x20 — levels and headroom (HV_EN, OUT_FS); C7.06.04 Analog hold: power-up, pause, power-down of the DAC and the amplifier — holding the analogue path and the pause power-down; [A3.02.03 RT6863: pops, and its order with the DAC and the mute](../../board/02-rt6863-amplifier/03-pops-and-sequencing.md) — the amplifier's
@@ -117,7 +122,7 @@ the noise floor at the jack and the Class H high-rail time for sensitive IEMs [D
 - **Sideways:** [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](03-steps-clicks-pops.md) — steps and clicks; [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](05-spl-and-hearing.md) — SPL and the hearing dose at these output levels; R1.01.25 C-25 What the RT6863 is (headphone driver with pop suppression, or a plain dual op-amp) — conflict C-25; R1.01.26 C-26 The 4.4 mm balanced output: driven bridge or something else —
   conflict C-26; R1.01.27 C-27 Order of the amplifier enable and the DAC's output stage — conflict C-27.
 
-## 10. Sources
+## 11. Sources
 
 - CS43198 DS1156F2 §§ 4.3, 4.3.2, 5.4, t3-4, t3-15, t3-16, t3-17; SRT6863 datasheet pp. 1-3 ([S rel]); the vendor's product specification; amplifier-class
   textbooks ([S]); REC:M7b.

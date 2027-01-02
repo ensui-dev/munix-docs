@@ -26,7 +26,7 @@ of our code runs: only an own loader could change that. Status: WORKING.
 | F.B30206-5 | A reset (CMD0) of a card still programming may destroy the data contents | [S SD-PLS-3.01 § 4.3] | SD-PLS-3.01 |
 | F.B30206-6 | Host rules: every wait bounded; the busy bit clear before any command but CMD12/13; start_cmd clear before writing CMDARG/CMD; card clock changed only through the update-clock command with the CIU idle; cclk_in running for any controller reset; a barrier before the command store; after a possible programming reset: busy wait, CMD12, CMD0 last | [V TRM-RKNANOD-V1.0 ch10 MSHC; S SD-PLS-3.01] | TRM-RKNANOD-V1.0 |
 | F.B30206-7 | The card's longest write-busy is bounded by the SD specification's write timeout (250 ms for SDSC/SDHC, 500 ms for SDXC) and by an allocation-unit merge (≈ AU size / internal copy rate, e.g. 4 MiB / 20 MB/s ≈ 0.2 s); the often-quoted 3 s is a Linux driver timeout, a "dead card" bound, not a card property | [S SD-PLS-3.01 § 4.6.2; S Linux limit; D] | SD-PLS-3.01 |
-| F.B30206-8 | Today's first stage: identify → width 4 → 25 MHz → high speed → 50 MHz → DMA reads → the IDB partition map → the slot by marker → kernel data and code with CRC → CMD0 at 400 kHz before the jump | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:66-86, :137; soc/rknanod/mshc/sdcard.c:109-118, :305-320] | MUNIX@8e4d7b4 |
+| F.B30206-8 | Today's first stage: identify → width 4 → 25 MHz → high speed → 50 MHz → DMA reads → the IDB partition map → the slot by marker → kernel data and code with CRC → CMD0 at 400 kHz before the jump; built without the write path, so its identification's busy check is absent (**MUNIX, not fixed**) | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:66-86, :137; soc/rknanod/mshc/sdcard.c:109-118, :305-320] | MUNIX@8e4d7b4 |
 | F.B30206-9 | Today's kernel identifies the internal card again (retried while busy, with watchdog check-ins), and the card slot identifies the microSD on insertion | [V MUNIX@8e4d7b4 services/inflash/inflash.c:47, services/cardslot/cardslot.c:25] | MUNIX@8e4d7b4 |
 | F.B30206-10 | Sizes today: identification 884 B, host init 184 B, card clock 212 B, width 64 B, high speed 72 B, command engine 1,408 B (build measured for the start-up study) | [M nm] | MUNIX-BUILD-SIZES-2027-01 |
 | F.B30206-11 | The second identification is off the boot's critical path (the panel is): 0 ms to the menu; a 4-bit high-speed identification takes ≈ 7.5 ms | [E] | AP30-EMU-TIMELINE-2026-12 |
@@ -94,7 +94,11 @@ power-off fence and pacing (C6.01.04) [D].
 |---|---|---|---|---|---|
 | C.B30206-1 | a block in flight | the loader's CMD0 on a programming card after a watchdog reset or power loss | store CRCs | store recovery (C6) | own loader; R.B30206-4 for planned resets |
 
-## 8. Open questions
+## 8. Protection and security
+The storage write guard in the kernel's block layer is the only barrier against writes into the loader area or the slots at run time;
+software only. The live hand-over adds no new path: the card is the same card the start-up just read.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Live hand-over works on the device | T.S1-08 | TRAN, RCA match | error | R.B30206-1 |
@@ -102,7 +106,7 @@ power-off fence and pacing (C6.01.04) [D].
 | Busy at entry handled (emulator) | T.B3.010-E | wait, CMD12 + CMD13 | CMD0 sent | E.B30206-4 |
 | Which reset bit resets the SDMMC host? | T.B3.011-D | the TRM's SOFTRST1 bit 1 | another | the microSD host's entry state |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.01.05 Storage host set-up: init, reset, clock, width, pins, abort (door operation 5)](../07-door-operations/05-mshc-host.md) — the resident host operations.
 - C6.01.05 Recovery from an uncertain card state — the driver's identification used on a mismatch.
 - C6.01.04 Every storage wait is bounded, and waits sleep — T_wb used everywhere.
@@ -110,7 +114,7 @@ power-off fence and pacing (C6.01.04) [D].
 - [B2.00.08 Loader harms: what only an own loader can undo](../02-loader/08-loader-harms.md) — what only a replacement loader could change.
 - [B4.00.01 The hand-over record: layout, and why each field crosses](../05-handover-record/01-record-layout.md) — the card fields.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch10 MSHC); SD-PLS-3.01 (§ 4.3, § 4.6.2) [S, not held]; AP30-LOADER-STUDY (storage); AP30-RECOVERY-RECORDS (REC:M6a);
 MUNIX@8e4d7b4; MUNIX-BUILD-SIZES-2027-01; AP30-EMU-TIMELINE-2026-12.

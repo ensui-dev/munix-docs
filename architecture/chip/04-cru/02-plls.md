@@ -106,7 +106,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020402-2 | BYPASS (APLL_CON0 bit 15) glitches the output on entry and exit and is "not recommended in regular operation": it is not a usable way to move the cores to the crystal (slow mode is) | F.020402-9 | 0 [D] | glitch on entry and exit | SETTLED (forced by F.020402-9) | B5.01.01 (never used) |
 | R.020402-3 | A lock wait has a known bound only in Fref cycles (≤ 1,500 Fref cycles: 62.5 µs at REFDIV 1, 187.5 µs at 3, 375 µs at 6; measured 82 µs at 6) and there is no lock-loss event: a wait without a timer bound can hang forever, and normal mode without lock runs the chip on an unknown clock | § 3.2; F.020402-11, -15, -21 | RAM 0 · code ≈ 30 B (timer-bounded poll) · ≈ 62.5-375 µs worst case per lock depending on REFDIV · battery 0 [D] | a PLL that never locks freezes boot (stock) or runs the chip on a wrong clock | SETTLED (forced by F.020402-11, -15, -21) | B5.01.01 (bounded lock wait, refusal on timeout); C4.01.07 switch costs |
 | R.020402-4 | A factor set outside ch3.10 B/C and fig. 3-6 (VCO 400-1600 MHz, and ≤ 800 MHz while the analog supply voltage is unknown; Fref 1-40 MHz; FBDIV 16-1600; FOUTPOSTDIV ≥ 8 MHz) is outside the characterised range: the PLL may never lock or lock to a wrong frequency, and the lock bit may still rise [U] | F.020402-4, -5 | RAM 0 · device check ≈ 10 cycles per table use · builder check ≈ 20 lines [D] | PLL never locks or locks to a wrong frequency; the lock bit may still rise [U] | SETTLED (forced by F.020402-4, -5, -27) | C13 builder (table validation, C13.09); B5.01.01 (device check of the chosen row) |
-| R.020402-5 | APLL_CON2 has no write mask: every store replaces frac and the PD bits, so it tolerates one writer only, inside the slow-mode sequence, with every field set deliberately | [A2.04.01 CRU registers and write-mask semantics](01-registers.md) F.020401-10 | 0 (whole-word store by one owner) [D] | a stray whole-word store changes every field (class C) | SETTLED (forced by F.020401-10) | B5.00.03 register-ownership table (door op 1 owns APLL_CON2) |
+| R.020402-5 | APLL_CON2 has no write mask: every store replaces frac and the PD bits, so it tolerates one writer only, inside the slow-mode sequence, with every field set deliberately | [A2.04.01 CRU registers and write-mask semantics](01-registers.md) F.020401-10 | 0 (whole-word store by one owner) [D] | any stray whole-word store changes every field and can kill the clock (class C) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | SETTLED (forced by F.020401-10) | B5.00.03 register-ownership table (door op 1 owns APLL_CON2) |
 | R.020402-6 | The SRAMs are rated "about 150 MHz" single-cycle and "about 300 MHz" with the response bit, with no corner or margin printed; lock loss and glitches are invisible, so a core clock at the bound has no known margin | F.020402-21; [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) | the speed given up: at a 150 MHz bound with 10 % margin the top single-cycle clock is ≈ 135-144 MHz (T-144 = 4 % below) [D]; until T.A2.901-W measures the real margin | silent SRAM corruption at the top of the range (class G) | WORKING (the 10 % figure is a margin choice until T.A2.901-W) | C4.01.02 core clock regime (T-144 = 4 % below 150 until T.A2.901-W); B5.01.01 |
 
 E-VCO (lowest VCO that serves, never a higher one for jitter), E-XTAL (PLL-off playback) and E-150 are clock-policy rules; their home is
@@ -141,8 +141,16 @@ C4.01.04 System PLL VCO, C4.01.05 PLL-off playback: the crystal as a deeper stat
 |---|---|---|---|---|---|
 | C.020402-1 | an instruction fetch, a register write in any PLL_MUX_CLK block, an SRAM read | short pulse from a POSTDIV change in normal mode | none | none (silent) | R.020402-1 |
 | C.020402-2 | a bus transaction in flight | clock glitch during a frequency switch | CRC/timeout errors in the affected peripheral | retry | no bus-master activity across an APLL or divider switch except the I2S stream, whose clock is independent ([A2.04.06 Frequency-change procedure](06-frequency-change-procedure.md)) |
+| C.020402-3 | the whole clock tree | PD / FOUTPOSTDIVPD / FOUTVCOPD set in normal mode (stray store to the unmasked APLL_CON2) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** ⚠ **Can make the player unusable until reset:** with the PLL powered down the player looks dead and the watchdog is not expected to end it (not measured yet). Holding Power for about 8 s cuts the power and restarts the player. | none | 8 s Power cut | R.020402-1, -5 |
 
-## 8. Open questions
+## 8. Protection and security
+K3 code (or a DMA descriptor) can stop the PLL in one store (class C), push the VCO out of range, or glitch it (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: the CRU is never mapped for non-kernel code ([A2.04.01 CRU registers and write-mask semantics](01-registers.md) R.020401-4, [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](08-guard-facts.md)).
+Clock glitching from outside needs access to the crystal Y1's pads
+(K7, open case); there is no on-chip clock monitor to detect it [V TRM absence] (**hardware**: no software can fix it). Cost: none beyond confinement.
+
+> ⚠ **Can make the player unusable until reset:** a stopped PLL (clock death) leaves a player that looks dead, and the watchdog is not expected to end it (not measured yet). Holding Power for about 8 s cuts the power and restarts the player.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | PLL lock time and which "REF_CLK" the 1,500-cycle bound means | T.02.156-W | lock time measured with the 24 MHz timer at REFDIV 1, 2, 6 is phase-3 dominated: ~11, 21, 64 µs plus a few to ~20 µs (82 µs already seen at REFDIV 6) | grows with REFDIV well beyond 256·REFDIV/24 MHz + 20 µs (then 1500 Fref cycles is the working bound) | the lock timeout and O.020402-2 |
@@ -153,13 +161,13 @@ C4.01.04 System PLL VCO, C4.01.05 PLL-off playback: the crystal as a deeper stat
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](../../physics/03-clocks-and-oscillators/02-plls.md) (PLL physics), [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) (crystal oscillators), [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](../../physics/01-cmos-and-logic/06-timing-limits-of-synchronous-logic.md) (timing limits), [A2.04.01 CRU registers and write-mask semantics](01-registers.md) (register map).
 - Down: [A2.04.06 Frequency-change procedure](06-frequency-change-procedure.md) (change procedure), [A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md) (class C/G fields), C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back, C4.01.04 System PLL VCO, C4.01.05 PLL-off playback: the crystal as a deeper state, steady or between decode batches (clock policy, VCO, PLL-off
   playback), C10.02.01 PLL loss of lock (PLL loss of lock), C10.02.02 Clock death (clock death).
 - Sideways: [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../24-acodec/02-audio-pll.md) (ACODEC audio PLL), [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) (response cycles), [A3.00.05 Power tree](../../board/00-board/05-power-tree.md) (power tree: PLL supplies), R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it,
   R1.05.01 Fact-level corrections.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, DS-RKNanoD-1.8, REC:M4D, stock-V1.7.8, munix@8e4d7b4, REC:T0.

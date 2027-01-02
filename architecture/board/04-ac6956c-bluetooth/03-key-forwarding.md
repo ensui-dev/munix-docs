@@ -74,7 +74,13 @@ None: the rules cost one counter; no lever on the speaker or the module exists.
 |---|---|---|---|---|---|
 | C.030403-1 | the player / module stream-state agreement | words read as states, a turn without a word, an unprompted report word, a dropped word | the sound disagrees with the wish (only a listener hears it; polls cannot read the stream gate) | a new connection (the stream opens) and absolute gate commands | R.030403-1, R.030403-2 |
 
-## 8. Open questions
+## 8. Protection and security
+A nearby device (attacker class K5) can send play / pause and next / previous through the module; the player honours them only as
+playback requests, never as a privileged action (no volume above the start cap, no storage write, no reboot on a UART frame without a
+matching action on the device: C11.03.09 Bytes from the Bluetooth module (UART1)). Residual: an
+attacker in range can pause or resume the listener's music. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Quick presses on the speaker | T.03.152-W | answered by REC:T37C item 2: 0.26 s apart swallowed; 0.3-1.6 s apart each counted, sound and page agree | — | R.030403-3 |
@@ -82,16 +88,17 @@ None: the rules cost one counter; no lever on the speaker or the module exists.
 | Unprompted reports | T.03.155-W | none | one arrives → a word may come without a press, and counting breaks | R.030403-1, E.A30403-2 |
 | Next / previous words | T.A3.402-W (new: double / triple press on a second speaker model; stock's handling of `CAOK` / `CBOK` in an emulator trace) | double → `CBOK` = next | double → `CAOK` | R.A30403-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — the two gates and the counting rule these words feed.
 - [A3.04.04 Bluetooth profile rules (A2DP, AVDTP, AVRCP) that bind the player](04-profile-rules.md) — why either side may stop or start the stream.
 - [A3.04.06 Bluetooth module: the measured lag and why play/pause inverts](06-lag-and-inverted-play-pause.md) — the inverted play / pause and the owed answers under fast presses.
 - C9.05.03 The player's state is the source of truth; the stream is counted, module key words are presses with hold-off windows — the kernel's rule for whose state counts.
 - C9.05.08 What to change in today's Bluetooth service and driver, and what is already right — the steps from today's driver to counting.
 - C1.02.09 Bluetooth for programs: a wish and a page, never commands — the service interface apps see.
+- C11.03.09 Bytes from the Bluetooth module (UART1) — what a hostile module or device may and may not trigger.
 - F1.00.14 Bluetooth playback — the whole journey from pairing to the speaker's keys.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

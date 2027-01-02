@@ -75,14 +75,18 @@ If U8's VCC were below the SoC's 3.3 V output level, a high S would exceed VCC +
 |---|---|---|---|---|---|
 | C.030305-1 | a host's view of the device (and a mass-storage session) | the switch flipped under a live SoC session | host errors | soft-disconnect, wait, re-attach | R.030305-3 |
 
-## 8. Open questions
+## 8. Protection and security
+U8 has no state of its own (no persistence); whoever drives S decides which chip the host sees. Attacker class K3 can drive the select
+line (see A3.03.05 § 8) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). The part's own protection is electrical: power-off protection and VBUS-short tolerance on D± (F.030305-14).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | OE (pin 8) tied to ground or to a GPIO; which rail feeds VCC (pin 9)? | T.03.141-C | OE to ground; VCC on the 3.3 V system rail | OE on a GPIO (an isolation lever) or VCC switched | E.030305-3, O.A31801-1, D4 |
 | Which maker (second source with other timings)? | T.03.141-C (package underside, logo) | SG Micro | another 7227-type part: re-check F.030305-3/-4 against its sheet | F.030305-2 |
 | Hand-over state machine in the emulator | T.03.136-E | order, waits, VBUS loss at every step, exit from every step | any violation | R.030305-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../03-alc5686-usb-audio/05-usb-switch-7227.md) — U8's board role, reset level and the USB DAC hand-over.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — U8's row in the parts list.
 - [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](../../physics/04-buses-and-signals/06-usb-hs-fs-signalling.md) — the signalling law behind D1-D3.
@@ -90,7 +94,7 @@ If U8's VCC were below the SoC's 3.3 V output level, a high S would exceed VCC +
 - C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the kernel's step list for the hand-over.
 - [A3.17.02 U7 "A80Q": the analog audio switch ahead of the amplifier (candidate WSP6580Q)](../17-unidentified-parts/02-u7-a80q-audio-switch.md) — the analog switch on the other side of the USB audio chip.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

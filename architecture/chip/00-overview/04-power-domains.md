@@ -111,7 +111,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020004-2 | data read from or written to PD_HIGH (silent zeros, lost stores); system liveness only in the clock-gated case [U] | access into PD_HIGH while off or clock-gated | none for the silent case (read-back of a known value); WDT reset + step mark for a stall | restart the operation / reboot | R.020004-1 |
 | C.020004-3 | a DMA transfer | DMAC1 channel still reading HIGHRAM1 when the domain goes down | zeros streamed (silence or clicks), no fault [D from REC:T35] | reset DMAC | D2 (a) |
 
-## 8. Open questions
+## 8. Protection and security
+PMU_PWRDN_CON is reachable by any native code on either core (no mask, no privilege check): one stray store powers core B's world
+off (class B, [A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md)). Defence: single owner on core A, idle audit of PMU_PWRDN_CON against its shadow ([A2.00.10 Dangerous registers: the whole-chip catalogue](10-dangerous-registers.md) §5).
+Residual: detection, not prevention.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | HIGHRAM access with PD_HIGH off | T.02.186-W (home [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md)) | answered in one run by REC:T35: reads 0, stores lost, no fault, no reset | a stall or a bus fault on a repeat | whether an unguarded access is silent (now: yes, one run) |
@@ -121,11 +126,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](../../physics/01-cmos-and-logic/02-leakage-and-temperature.md) (leakage), [A2.00.01 SoC overview: the RKNanoD-G in the AP30](01-soc-overview.md).
 - Down: [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md) (PD_HIGH register sequence), C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag (core-B power use), C4.05.01 State machine (power states), C2.00.02 Bank roles (BM-1) (bank roles).
 - Sideways: [A2.00.05 Clock domains, by consumer](05-clock-domains.md) (clocks), [A2.00.12 Reset survival matrix](12-reset-survival-matrix.md) (reset survival), [A2.09.03 Mailbox: interrupt routing, clocks and power dependence](../09-mailbox/03-routing-and-power.md) (mailbox power), [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../05-pmu/03-sleep-flow.md) (sleep flow).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M3, stock-V1.7.8, DS-RKNanoD-1.8, REC:M3b, REC:T35, munix@8e4d7b4, NOTES:hardware, REC:T22 2027-01-01.

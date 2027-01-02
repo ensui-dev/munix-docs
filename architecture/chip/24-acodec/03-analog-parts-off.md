@@ -26,7 +26,7 @@ known. The PLL's power state is in A2.24.02. Status: reset states SETTLED; curre
 | F.022403-9 | The headphone driver is rated 1 Vpeak into 16 or 32 Ω; the datasheet gives only levels and S/N (100 dB A-weighted DAC → HP); analog block currents are not documented | [V prelim] + [U currents] | RK-DS-1.8 table 3-8 |
 | F.022403-10 | The board wiring of HPL_OUT (L5), HPR_OUT (K6), HP_VGND (L6), LINEOUT_L/R (L10/L9), MICBIAS_L/R (J7/J6) and VREF is unknown; a test image saw no DC change with the bias code (bias unconnected or not enabled) | [U] + [M REC:M7d] | test T.A2.544-C |
 | F.022403-11 | Stock writes no DAC, headphone, ADC, mic, reference, I2S-port or test register anywhere | [V stock V1.7.8] | STOCK-V1.7.8 |
-| F.022403-12 | Today's input-side driver (used only by test images): reference on (REF, 200 ms, then VAG buffer + bias), the ADC path per TRM 9.3.1, the LICFG4 power switches, I2S TX master 64 fs, and off paths; its reference-off call turns the reference off but leaves RTCFG0/1 and LICFG0 (the bias-voltage code) as written — harmless with the reference off. No product code calls it; HPLOCFG5 stays at its reset value | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/acodec/acodec.c |
+| F.022403-12 | Today's input-side driver (used only by test images): reference on (REF, 200 ms, then VAG buffer + bias), the ADC path per TRM 9.3.1, the LICFG4 power switches, I2S TX master 64 fs, and off paths; its reference-off call turns the reference off but leaves RTCFG0/1 and LICFG0 (the bias-voltage code) as written — harmless with the reference off. No product code calls it, and the product writes no power-down of the line-out stage (HPLOCFG5 stays at reset 0) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/acodec/acodec.c |
 | F.022403-13 | The ADC path works but nothing on the board is wired to its inputs: the player's microphone is on the Realtek USB-audio chip | [M REC:M7d] | REC:M7d; A3.03 (ALC5686) |
 | F.022403-14 | TRM analog power-up order (if the path were used): reference on with anti-pop (REF_PWD = 0, wait 200 ms, VAG buffer + bias on, **wait 6 s**), volume control (fade, zero cross), DACSR, clocks, I2S RX, 1 ms, DAC_EN, DACPOPD auto power-on; song switch: ATPO = 0, 1 ms, DAC off, I2S RX off, clocks off, PLL, I2S RX, DAC (no reference flow) | [V] | RK-TRM-1.0 9.3.1 pp. 149-150 |
 | F.022403-15 | No current figures exist for the ACODEC's analog REF, ADC, DAC and headphone amp; the analog state the loader and stock hand over is an unknown of the SoC | [V (absence)] + [U figures] | RK-TRM-1.0 ch9; RK-DS-1.8 |
@@ -41,9 +41,11 @@ write to a gated codec is lost silently (A2.24.01 F.022401-25), so the off state
 **D2. What a powered output can do.** With the headphone driver, the DAC and the reference powered, the headphone driver drives
 HPL_OUT/HPR_OUT/HP_VGND. Rated 1 Vpeak into 16 Ω → up to **62 mA peak** (I = V/R) [V prelim RK-DS-1.8 table 3-8; D]. Because the board wiring
 is unknown [F.022403-10]: floating → only bias current; tied to ground → the output stage drives a short, limited only by its over-current
-protection; tied to another net → audio or VAG injected there [D]. The line-out stage at line level has the
+protection, whose limit can be raised; tied to another net → audio or VAG injected there [D] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). The line-out stage at line level has the
 same issue (LINEOUT_L/R driven at VAG ~1.6 V with DAC data or silence). Mic bias up to 3.3 V on MICBIAS_L/R goes into an unknown net [D]. So
 nothing analog may be powered until the board is known (T.A2.544-C).
+
+> ⚠ **Can make the player unusable for good:** the codec's headphone driver, once powered, drives balls whose wiring is unknown; tied to ground it drives a short at up to 62 mA, which held for long may damage the output stage or the net it is tied to (MUNIX keeps the analog parts powered down and reads them back).
 
 **D3. The reference ramp (only if the path were ever used).** The VAG node and its decoupling capacitor are charged through a weak source so
 that the capless outputs, which sit at VAG [F.022403-8], rise below the audible band: a ramp with time constant τ ≫ 1/(2π · 20 Hz) = 8 ms puts
@@ -66,7 +68,7 @@ T.A2.543-B. The clock side (clk_acodec, pclk_acodec, the I2S0 gates) belongs to 
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.022403-1 | a test image left the reference or ADC on and the player starts | set-up writes RTCFG2 = 7, ADCCFG0 \|= 0xC0, LICFG4 = 0x33 (R.022403-2) | T.A2.545-D |
-| E.022403-2 | a stray write to the analog DAC/HP path | power and unknown board effects (D2); kernel-only access; a read-back of RTCFG2/HPLOCFG3/DACACFG2/TMCFG0 | T.A2.544-C |
+| E.022403-2 | someone writes the analog DAC/HP path (bug or app) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | power and unknown board effects (D2); kernel-only access; a read-back of RTCFG2/HPLOCFG3/DACACFG2/TMCFG0 | T.A2.544-C |
 | E.022403-3 | warm start (SYSRESETREQ) from a firmware that used the analog path | state kept (core-only reset); R.022403-2 powers it down | — |
 | E.022403-4 | the reference turned on alone (RTCFG2 = 0) | VAG appears on VREF and, if powered, on HP_VGND; bias currents on (unknown mA) | — |
 | E.022403-5 | DACPOPD automatic power-on (DACATPO = 1) with a signal on the ACODEC's I2S RX | the DAC could power itself on signal detect; impossible while I2S0 is held in reset and GRF_IOMUX_CON[12] = 0 (A2.23.01) | — |
@@ -80,28 +82,36 @@ T.A2.543-B. The clock side (clk_acodec, pclk_acodec, the I2S0 gates) belongs to 
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022403-1 | headphone-driver power state | the headphone driver powered with the DAC and the reference on: drives balls L5/K6/L6, up to 62 mA peak into unknown wiring | none from software (no current-sense register); a read-back of HPLOCFG3 | power down again; damage if shorted for long [U] | R.022403-1; read-back |
-| C.022403-2 | over-current limit | the over-current limit raised: with C.022403-1 into a short, more current | none | as C.022403-1 | never written (R.022403-4) |
-| C.022403-3 | line-out power state | the line-out stage on (its reset state) with the reference on: LINEOUT_L/R driven at VAG ~1.6 V with DAC data or silence | none | power down | reference off; O.022403-1 |
-| C.022403-4 | reference / bias | the reference block powered: bias currents on (unknown mA), VAG on VREF and on HP_VGND if powered | read-back | power it down | never in the product; test images turn it off |
-| C.022403-5 | mic bias | the mic bias raised (up to 3.3 V) with the reference on: voltage on MICBIAS_L/R (J7/J6) into an unknown net; a test image saw no DC change | none | power down | never written |
-| C.022403-6 | analog references | the reference trims or bias changed: no effect with the analog blocks off; on: wrong levels / distortion | — | rewrite | never written |
+| C.022403-1 | headphone-driver power state | the headphone driver powered with the DAC and the reference on: drives balls L5/K6/L6, up to 62 mA peak into unknown wiring (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) ⚠ **Can make the player unusable for good:** a powered headphone driver tied to ground drives a short that, held for long, may damage the output stage or the net it is tied to. | none from software (no current-sense register); a read-back of HPLOCFG3 | power down again; damage if shorted for long [U] | R.022403-1; read-back |
+| C.022403-2 | over-current limit | `HPLOCFG1.INC_OC_RANGE` = 1: with C.022403-1 into a short, more current, more heat ⚠ **Can make the player unusable for good:** a powered headphone driver tied to ground drives a short that, held for long, may damage the output stage or the net it is tied to. (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | none | as C.022403-1 | never written (R.022403-4) |
+| C.022403-3 | line-out power state | `HPLOCFG5` line-out on (its reset state) + `RTCFG2` reference on: LINEOUT_L/R driven at VAG ~1.6 V with DAC data or silence (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | none | power down | reference off; O.022403-1 |
+| C.022403-4 | reference / bias | `RTCFG2` = 0: bias currents on (unknown mA), VAG on VREF and on HP_VGND if powered (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | read-back | RTCFG2 = 7 | never in the product; test images turn it off |
+| C.022403-5 | mic bias | `LICFG0.MICBIAS_SEL` up to 3.3 V with the reference on: voltage on MICBIAS_L/R (J7/J6) into an unknown net; a test image saw no DC change (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | none | power down | never written |
+| C.022403-6 | analog references | `RTCFG1.VBG_TRIM` / `VAG_SEL`, `RTCFG0` bias: no effect with the analog blocks off; on: wrong levels / distortion (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | — | rewrite | never written |
 
 No lasting data corruption; possible hardware stress only if an output is shorted [U].
 
-## 8. Open questions
+## 8. Protection and security
+Reach: any code that can form 0x4009xxxx (A2.24.01 § 8). Worst effects here: analog outputs or bias powered into unknown board nets
+(possible current or heat; the board side must be learned before this is rated; lasting-harm class C11.05.04); a battery drain by powering
+the reference and ADC (class C11.05.02). **No eavesdropping path:** I2S0 can capture the ACODEC ADC, but the board's microphone is on the
+Realtek chip, not on the ACODEC inputs [F.022403-13]; a hostile app could still start I2S0 + ACODEC to draw power or to sense whatever (if
+anything) is wired to the ACODEC balls [U board] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Containment: kernel-only window; the power-down state written at set-up; a read-back
+(detection). Weakest path: kernel bugs and core-B code. Persistence: the analog state survives a core-only reset (D1).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022403-1 | T.A2.543-B (meter): idle, HPLOCFG5 = 0x00 vs 0x60, reference off both times | no measurable difference with the reference off | a difference (then O.022403-1 is needed) | R.022403-3 |
-| Q.022403-2 | T.A2.544-C (board continuity, power off): from each ball's nearest via (HPL_OUT, HPR_OUT, HP_VGND, LINEOUT_L/R, MICBIAS_L/R, VREF) to ground and to the jacks (needs the board reconstruction / photos) | all unconnected or grounded | connected to a jack or amp input (then C.022403-1/-3 become audible risks) | R.022403-1 strength |
+| Q.022403-2 | T.A2.544-C (board continuity, power off): from each ball's nearest via (HPL_OUT, HPR_OUT, HP_VGND, LINEOUT_L/R, MICBIAS_L/R, VREF) to ground and to the jacks (needs the board reconstruction / photos) | all unconnected or grounded | connected to a jack or amp input (then C.022403-1/-3 become audible risks) | R.022403-1 strength; § 8 rating |
 | Q.022403-3 | T.A2.545-D (device, read-only): read DACST, RTCFG0-2, ADCCFG0, DACACFG2, HPLOCFG3/5, LICFG4 at image entry after a stock boot and after a test image that used the input side | reset values of F.022403-1 after stock; test-image residue visible after one | unexpected powered bits after stock (stock or the loader powers something) | F.022403-15 (hand-over state), R.022403-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.24.01 ACODEC block: the internal codec, of which only the PLL is used](01-block.md) — registers, reset paths, the read-back set; [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](../../physics/06-analog-and-audio-physics/03-steps-clicks-pops.md) — why the reference ramps slowly; [A3.00.04 Pin table (board view)](../../board/00-board/04-pin-table.md) — the balls' (unknown) nets.
-- Down: C1.01.21 Unused blocks: the keep-off policy and the reasons — the keep-off policy; [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) and [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../../startup/04-first-set-up/10-board-chips.md) — writing the off state at start-up; C4.02.07 Gate masks — the codec's clocks.
+- Down: C1.01.21 Unused blocks: the keep-off policy and the reasons — the keep-off policy; [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../../startup/04-first-set-up/05-bus-masters-and-dma.md) and [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../../startup/04-first-set-up/10-board-chips.md) — writing the off state at start-up; C4.02.07 Gate masks — the codec's clocks; C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good and C11.05.02 Battery and power traps: drain, one-store power-off, charge safety outside software — harm classes.
 - Sideways: [A2.24.02 The ACODEC audio PLL: I2S1's master clock](02-audio-pll.md) — the one part that runs; [A2.23.01 I2S block (I2S0 / I2S1)](../23-i2s/01-block.md) — I2S0 held in reset; [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](../../board/03-alc5686-usb-audio/01-identity-and-role.md) — where the microphone really is.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch9 (9.3.1 pp. 149-150; 9.4; register summary pp. 150-152; pp. 175-176; fig. 9-1).

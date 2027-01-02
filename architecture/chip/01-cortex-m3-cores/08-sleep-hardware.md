@@ -106,7 +106,12 @@ bits (C4.02.01 Ranked levers).
 |---|---|---|---|---|---|
 | C.020108-1 | ordering of a store against whatever runs after the wake (e.g. a DMA start, a doorbell) | a store still buffered when the core sleeps completes late | none | none needed if prevented | `DSB` before every `WFI` (C3.04.01 The idle sequence and its proof: CPSID; check; DSB; WFI; CPSIE; ISB) |
 
-## 8. Open questions
+## 8. Protection and security
+Sleep instructions give no attacker anything: they are hints usable at any privilege (F.020108-15) and cannot mask interrupts, so an
+unprivileged `WFI` wakes on any interrupt that would pre-empt and the scheduler gets the CPU back [D from F.020108-2, -8]. The sleep bits
+(SCR) are in the PPB, privileged only. A stray privileged SLEEPDEEP write has an undocumented effect (R.020108-1).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does `WFI` gate HCLK here (saves power), and is the latency from `WFI` the same as from a running loop? (a) current with core A in a `WFI` loop vs a `B .` loop, USB meter; (b) TIMER-stamped latency to a pended line from both | T.02.075-B | (a) lower in `WFI`; (b) equal within 1 cycle | (a) equal: Rockchip does not gate HCLK; (b) `WFI` slower: a clock restart exists | 3.2; idle energy (C4.01.05 PLL-off playback: the crystal as a deeper state, steady or between decode batches) |
@@ -115,12 +120,12 @@ bits (C4.02.01 Ranked levers).
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md), [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../05-pmu/03-sleep-flow.md), [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../04-cru/02-plls.md).
 - **Down:** C3.04.01 The idle sequence and its proof: CPSID; check; DSB; WFI; CPSIE; ISB, C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable,
   C3.03.02 Alarms and tickless operation; the timer interrupt's worst case, C4.01.05 PLL-off playback: the crystal as a deeper state, steady or between decode batches, C3.07.15 Sleeping on a ring without losing a wake-up; doorbell suppression.
 - **Sideways:** [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md) (563915, 661722), [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md), [A2.01.09 SysTick: the core's 24-bit timer](09-systick.md), [A1.09.07 Concurrency theory: what two cores without a global monitor can and cannot build](../../physics/09-mathematics/07-concurrency-theory.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337G, ARM-EPM039114, TRM-RKNanoD-1.0, ARM-DDI0337H, munix@8e4d7b4.

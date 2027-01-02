@@ -164,7 +164,16 @@ Rules that apply this law (home elsewhere):
 | C.010303-3 | a storage command in flight | card clock on the PLL select moves mid-transfer | CRC / timeout | retry; never CMD0 while busy (C6.01.01 write counts when finished) | R.010303-1 (24M select or lock) |
 | C.010303-4 | everything (clock death, no watchdog) | mode mux / core source switched to a dead source (usb480m without PHY, PLL powered down in normal mode) | none | 8 s power-key reset | refusal list (A2.04.05 clock death ids) |
 
-## 8. Open questions
+## 8. Protection and security
+
+- The CRU is the most dangerous block after the PMU: a stray write can stop every clock including the watchdog's (only the 8 s key
+  ends it) or rescale every timing silently (A2.04.05 clock death ids). The CRU is kernel-only and never mapped for apps or core B; DMA
+  descriptor validation excludes 0x4018_0000-0x4018_FFFF; the clock manager takes rates and ids, not register values (A2.04.08 guard
+  facts). Weakest path: any native code can write the CRU (no MPU); not persistent past the 8 s cut.
+- CLKSEL11 test clock + the CLK_OBS mux would drive a clock onto GPIO2_3, the charger's status input (contention): never muxed on the
+  AP30 (A2.06.07 mux hazards).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -173,7 +182,7 @@ Rules that apply this law (home elsewhere):
 | What are STCLK_CON0/1 (SysTick calibration source?) | **T.02.057-W** | SYST_CALIB.TENMS follows STCLK_CON0 | no change | SysTick calibration (C-13) |
 | Fractional-divider jitter in practice | None: § 3.5 is a bound from the mechanism, and the integer ACODEC path is used | — | — | — |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../../chip/04-cru/03-clock-tree-and-selects.md) — every select and divider of the
   tree; [A2.04.01 CRU registers and write-mask semantics](../../chip/04-cru/01-registers.md) — masked and unmasked registers; [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](02-plls.md)
@@ -194,7 +203,7 @@ Rules that apply this law (home elsewhere):
   slave; R1.01.13 C-13 SysTick's role: profiling counter only, or the wheel sampler — the
   open conflict.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch. 3 (fig. 3-2..3-5, §§ 3.1-3.7, 3.10, 3.10.2), ch. 20 (watchdog); Arm DDI 0337G § 8.2.2; Arm DDI 0403E
   (SysTick registers).

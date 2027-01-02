@@ -84,14 +84,18 @@ floor to 48 MHz and waits for its grant before it calls `start_begin` (floors be
 | C.B50106-1 | the host's view of the device | a relock or clock floor breach during a session | bulk errors, resets by the host | the driver's re-enumeration | R.B50106-3 |
 | C.B50106-2 | PHY configuration | stray GRF write | the kernel's audit of UOC/USBPHY fields | stop + start | one owner per field |
 
-## 8. Open questions
+## 8. Protection and security
+USB is the outward-facing port: what a computer may see is decided by the kernel's session and a project choice, not by this operation.
+Op 6 adds no data path; it only brings the block up and down. A stray store can suspend the PHY (denial of service). No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Three-step start and stop from any step, bounded waits, refusal below 48 MHz | T.B5.136-E | as § 4–5 | a hang or a missing refusal | R.B50106-1, -3 |
 | PHY state at a loader-request reboot after a session (read the PHY's GRF fields in the loader's view: is it enumerated?) | T.B5.137-D | the loader enumerates after op 15's restore | invisible | R.B50106-5 |
 | USB during a forced relock | SC-7 | errors (confirms the ban) | clean (ban kept anyway) | R.B50106-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md) — PHY facts and the GRF controls.
 - [A2.06.05 GRF: USB PHY trims, UTMI override, VBUS bits and the UART bypass](../../chip/06-grf/05-usb-phy-controls.md) — the GRF fields.
 - C9.02.04 Attach classification: POWERED → HOST/COMPUTER, or a revisable CHARGER after 1 s; the pull-up stays on — the kernel decides that a session begins and calls op 6.
@@ -99,6 +103,6 @@ floor to 48 MHz and waits for its grant before it calls `start_begin` (floors be
 - [B5.01.15 Reset prepare: teardown before a planned reboot or a loader request (door operation 15)](15-reset-prepare.md) — PHY GRF power-on values before every reset.
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](01-clk-regime-and-operating-points.md) — no relock while the controller runs.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · REC:M13a · USB-2.0 · REC:T22 · REC:T35 · REC:M10a · REC:T26 · REC:T40

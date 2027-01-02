@@ -140,26 +140,33 @@ anything tested, so an hclk above 200 MHz must be refused while a fast setting i
 
 The panel itself is not harmed by timing alone (no electrical overstress) [D].
 
-## 8. Open questions
+## 8. Protection and security
+A stray TIMING write can only slow the display (C.022102-2: 80 ms frames, long store stalls that inflate interrupt latency) or make it write
+wrong bytes, including command bytes (C.022102-1), whose effect on panel registers persists until the next panel reset. Reach: any code
+forming 0x60070008 (no MPU [M REC:T0, REC:M3]; no block refused an unprivileged read [M REC:T34]; weakest path: core-B code) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**). Defence: the register is kernel-only and written only by the display
+service inside the clock-change sequence; cost none. EMI: a faster strobe means a higher repetition rate (30.8 MHz at 1/1/1 / 200 MHz);
+whether it couples into the audio path or the ADC is open (T.09.023-W). Residual: kernel bug or core-B code.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022102-1 | T.03.009-W: soak at 1/2/1 and 2/6/2 on battery ~3.5 V after 30 min in a fridge | no wrong pixel at 2/6/2; 1/2/1 likely fine too | any wrong pixel at 2/6/2: the 66 ns figure is optimistic for our IOVCC | R.022102-1, C-48 |
 | Q.022102-2 | T.A2.640-W: DMA flush, write TIMING mid-flush (same value) at the recorded settings | picture right | corruption: drain-before-TIMING is mandatory (today's driver already drains) | R.022102-4 |
-| Q.022102-3 | T.09.023-W: analog out into a quiet line input, FFT while flushing full frames at 60 fps with 1/1/1 vs 4/16/4 | no spur above the noise floor at the strobe or frame rates | a 60 Hz comb or a spur: slower edges (drive strength) or timing | [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../../physics/05-esd-latchup-emc/03-emc-and-coexistence.md) |
+| Q.022102-3 | T.09.023-W: analog out into a quiet line input, FFT while flushing full frames at 60 fps with 1/1/1 vs 4/16/4 | no spur above the noise floor at the strobe or frame rates | a 60 Hz comb or a spur: slower edges (drive strength) or timing | § 8 EMI; [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../../physics/05-esd-latchup-emc/03-emc-and-coexistence.md) |
 | Q.022102-4 | T.03.224-B: USB meter, backlight off, panel on: 60 fps full-frame flushes vs a static picture | 0.5-2 mA difference | > 5 mA: pad capacitance or the panel's write path costs more than modelled | D5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](../../physics/04-buses-and-signals/07-i8080-parallel-bus.md); [A2.21.01 VOP in MCU mode: the i8080 display controller](01-mcu-mode.md) — the block; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) — hclk;
   [A3.07.05 JD9853 panel: bus timing limits](../../board/07-jd9853-panel/05-bus-timing.md); [A3.07.06 JD9853 panel: refresh and scan](../../board/07-jd9853-panel/06-refresh-and-scan.md).
 - Down: C8.01.03 Bus timing policy: ≥ 66 ns by default, faster only as a per-unit proven option; C8.01.05 Clock-change rule: TIMING legal for the higher clock before hclk rises; VOP and DMA idle; C8.01.09 The tear-free theorem: F = 1 − (N − 1)\|T_r − T_w\| / T_f; C8.01.10 Pacing and rectangles: one flush per panel period, matched timing for animation, band padding, a flash limit;
   C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen; C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back; [B5.01.07 VOP init and bus timing (door operation 7)](../../startup/07-door-operations/07-vop-init-and-timing.md).
 - Sideways: [A2.21.03 VOP write queue, drain and DMA target](03-queue-and-dma.md) — drain before TIMING; C4.03.02 Screen on; [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md).
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch15.4.2 (TIMING fields, fig. 15-6), ch15.6 note 1.
 - JD9853-DS-1.01 — § 10.3.1 and fig. 10.1 (8080 write timing; preliminary).
 - STOCK-V1.7.8 — timing-for-clock routine and its place in the PLL change.
 - MUNIX@8e4d7b4 — soc/rknanod/vop/vop.c, boards/ap30/screen/screen.c, soc/rknanod/clk (rk_clk.h).
-- REC:M4, REC:M4D, REC:M4N, REC:T0, REC:M3 (no MPU on either core).
+- REC:M4, REC:M4D, REC:M4N, REC:T34, REC:T0, REC:M3 (no MPU on either core).

@@ -76,14 +76,18 @@ controller's low-power gating must still give edges during a write busy (T.03.20
 None known: the chip enters sleep by itself after commands complete and keeps its state while asleep [V DS:TM3F-V1.5 § 8.3 p. 9]. The only
 risk is indirect (a stopped clock during a busy, E.030504-1), which causes a timeout, not damage, if R.030503-4 holds.
 
-## 8. Open questions
+## 8. Protection and security
+Energy denial: a program that issues a command every < 5 ms keeps the chip awake (mA) and the pins toggling; the defence is the block server
+owning the host (no raw access for apps, C5.06.10) and per-task energy accounting (C4.03.07). Cost: none beyond the design. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Internal chip currents: active read, active write, awake idle, asleep; ACMD42 on / off (F.030504-9, -14, -15) | T.03.209-B | active 30-80 mA; asleep ~0.1 mA after 5 ms; ACMD42 difference 0-66 µA | sleep > 1 mA (the chip does not sleep: keep bursts even larger) | § 3.1, O.030504-2 |
 | Low-power clock safe for busy release | T.03.203-W | writes finish as with CLKENA 1 | busy never ends | R.030504-2 |
 | Pin power of running SD clocks (F.030504-7, -11) | T.03.010-B | 4-8 mA saved together with MCLK | < 1 mA | O.030504-1 priority |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../../physics/01-cmos-and-logic/01-switching-energy.md) — the C V² f law behind the pin figures.
 - [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md) — IO power of toggling lines.
 - [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../../chip/18-mshc/04-clocking-and-low-power.md) — the host's low-power clock bit.
@@ -94,7 +98,7 @@ risk is indirect (a stopped clock during a busy, E.030504-1), which causes a tim
 - [A3.05.02 TM3F04GUAI: write and read behaviour](02-write-behaviour.md) — read and write timing.
 - [A3.06.01 microSD cards: variety and limits](../06-microsd-cards/01-variety-and-limits.md) — card energy varies by make.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

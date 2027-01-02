@@ -91,7 +91,13 @@ None until the parts are identified; an identified EEPROM or rail switch may ope
 | C.031701-1 | an unknown device's state (e.g. EEPROM contents) | a write to an unknown I²C address by a bug | none | none | R.031701-4; an I²C address allow-list per bus |
 | C.031701-2 | pins on the GPIO2_14 net | driving against another output | none | none | R.031701-1, R.031701-2 |
 
-## 8. Open questions
+## 8. Protection and security
+Unknown parts are unknown attack surface: an EEPROM on I²C could hold a board identity that a hostile app might rewrite (if writable) —
+that would be **persistence** across power loss and reflashing; a switch could route the microphone. With no driver and an I²C address
+allow-list in the bus driver, only attacker class K3 (native code, no MPU) reaches them, and the weakest path (any code that can write the
+I²C controller) decides. Cost of the allow-list: a few bytes per bus.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | I²C address scan of I2C0A and I2C1C (address-only reads) | T.03.262-W | 0x51 on I2C0A, 0x33 on I2C1C, perhaps one more (U19) | nothing else: U19 is not on these buses | F.031701-7 |
@@ -103,7 +109,7 @@ None until the parts are identified; an identified EEPROM or rail switch may ope
 | U22 populated? | T.03.038-C | a part or an empty footprint, seen under magnification | — | F.031701-9 |
 | Why does GPIO2_14 read 0 at the hand-over? | T.03.015-W (pin states and GRF pull bits at image entry) | the loader left the GPIO2 pulls off | the pull is on and something drives the net | D3, F.031701-14 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.17.02 U7 "A80Q": the analog audio switch ahead of the amplifier (candidate WSP6580Q)](02-u7-a80q-audio-switch.md) — one of the five unidentified parts, with its own page.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — the full parts list with markings and confidence.
 - [A3.00.03 Nets](../00-board/03-nets.md) and [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — where GPIO2_14 and the I²C buses go, as far as traced.
@@ -115,7 +121,7 @@ None until the parts are identified; an identified EEPROM or rail switch may ope
 - R2.01.03 Board continuity tests (C) — the continuity tests that settle these parts.
 - R1.01.19 C-19 Jack-detect pulls in stock, and GPIO2_14's safe level — the open conflict on GPIO2_14's level.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

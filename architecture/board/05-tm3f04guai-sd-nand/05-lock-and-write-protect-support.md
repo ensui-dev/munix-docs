@@ -28,6 +28,8 @@ CARD_IS_LOCKED = 0 (a read). The defence is the same either way: a const command
 | F.030505-7 | CMD28 / 29 group write protect exists only if the card supports groups (WP_GRP_ENABLE); CMD38 erases ranges (irreversible) | [S SPEC:SD-PL-3.01 § 4.3.5, § 5.3.2] | `SPEC:SD-PL-3.01` |
 | F.030505-8 | If the internal chip were locked: the boot ROM's internal read fails → it skips that backend → tries microSD → MaskROM USB; the loader lives on the locked flash, so D-pad Right recovery is gone | [D from S loader notes (ROM and loader order)] | `NOTES:loader-recovery` |
 | F.030505-9 | If the internal chip were permanently write-protected: the player boots whatever is installed for ever; the loader's USB write command reports a good status whatever the storage did, so a recovery tool that does not read back would believe it succeeded | [D; S loader notes] | `NOTES:loader-recovery` |
+| F.030505-10 | Who can issue these: K3 (native code writing the host's CMD register), or a data-only attacker if the driver takes the command index from RAM (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | [D] | `NOTES:research` |
+| F.030505-11 | "K3 issuing CMD27 PERM_WRITE_PROTECT" is not securable; recovery = chip replacement (if the chip implements it) (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | [D] | `NOTES:research` |
 | F.030505-12 | CMD56 (class 8, application-specific, present) is vendor-defined and could reflash or reformat the card controller | [U] | `NOTES:research` |
 
 ## 3. Derivation
@@ -41,7 +43,7 @@ CMD42 SET_PWD or CMD27 PERM to the player's only internal chip: **never run**. T
 strongest lasting harm the hardware allows.
 
 **3.3 Cost of the defence.** A const bitmap or switch of allowed command indices in read-only memory plus one test before the host's CMD
-register is written: 16-24 B [E]. It stops deputies (a bug, or a data-only attacker steering the driver).
+register is written: 16-24 B [E]. It stops deputies (a bug, or a data-only attacker steering the driver), not K3 (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**).
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
@@ -66,21 +68,29 @@ None known: the check rides on the init reads the driver already does (CSD, CMD1
 | C.030505-1 | The whole chip's writability, for ever | CMD27 PERM_WP | CSD bit at init | none (chip replacement) | R.030505-1 (deputies only) |
 | C.030505-2 | Chip readable but read-only | CMD27 TMP_WP | CSD bit | a tool that sends CMD27 to clear it (not built) | R.030505-1 |
 
-## 8. Open questions
+## 8. Protection and security
+Reach: no MPU, so K3 native code can write the EMMC host directly [V ARM:M3-TRM+ARMv7-M ARMv7-M ARM § B3.5 (the MPU is optional; absent on
+this SoC)]; no software defence exists against that (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Deputies (K1 data-only attackers, bugs) are stopped by the const allow-list (16-24 B).
+Detection at init costs a few words. Persistence: PERM_WP by K3 is permanent; this is one reason apps from storage run only confined and
+unchecked native code from storage is refused (C11.03.13 Lasting harm through the SD protocol: CMD42, CMD27, CMD15 and friends).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Confirm at init: CCC, WP bits, CARD_IS_LOCKED, SCR (reads only) | T.03.207-W | CCC 0x535, WP 0, not locked | any WP bit or lock set: stop and report | R.030505-2 |
 | CMD56's effect on this controller (F.030505-12) | none (never sent: no safe test) | — | — | R.030505-1 keeps it out |
 
-## 9. Cross-links
-- A2.18.08 MSHC: stray stores and state-changing commands — what a stray store to the host can send.
+## 10. Cross-links
+- [A2.18.08 MSHC stray stores and dangerous commands](../../chip/18-mshc/08-stray-stores-and-dangerous-commands.md) — what a stray store to the host can send.
 - [A3.05.01 TM3F04GUAI: identity and geometry](01-identity-and-geometry.md) — the CSD decode these facts rest on.
+- C11.03.13 Lasting harm through the SD protocol: CMD42, CMD27, CMD15 and friends — lasting SD-protocol harms as a security matter.
 - C6.01.03 The hard command allow-list — the allow-list's contents and cost.
+- C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good — other lasting hardware harms.
 - C1.01.26 Internal SD NAND (TM3F04GUAI) — the SD NAND driver contract.
 - [A3.06.01 microSD cards: variety and limits](../06-microsd-cards/01-variety-and-limits.md) — on cards class 7 is mandatory and the lock harm is real.
 - R1.01.39 C-39 Contents of the SD command allow-list — C-39, the list's contents.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

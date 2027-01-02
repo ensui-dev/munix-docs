@@ -65,7 +65,7 @@ series (0.38-0.66 ms) and a far jump (0.38 ms every second jump) [M REC:T22 2027
 | R.030601-2 | A driver must never send CMD23, ACMD23, CMD20, CMD38 / discard, cache flush, CMD27, CMD42, CMD56 to a card (contents of the list: C-39) | F.030601-12, F.030601-15 | 0 · 16-24 B [E] · one compare per command · 0 | a card lock-up, undefined blocks, a permanent lock | SETTLED (forced by F.030601-12, F.030601-15) |
 | R.030601-3 | Card writes that are AU-aligned, front-to-back, with ≤ 2 open write streams stay in every card's fast regime; AU from ACMD13 (4 MiB if undefined) (choice of writer pattern: C6.03.04 What MUNIX keeps on a card) | § 3.2 | 0 · ~60 B [E] · one ACMD13 per mount · 0 | the 33 KB/s collapse on cheap cards | WORKING |
 | R.030601-4 | Single-sector reads waste most of the command cost; stream reads ≥ 128 KiB and metadata windows ≥ 8 sectors amortise it (choice of sizes: C6.01.06 Read cost and large reads) | § 3.3 | ring RAM · 0 · fewer commands · less energy per byte | about 5× (200 MHz: 0.12 ms against 0.0225 ms a sector) to 33× (48 MHz: 0.84 ms against (0.82 + 256 × 0.0221) / 256 = 0.025 ms) the time per byte | WORKING |
-| R.030601-5 | A card can answer differently on two reads: what is used must be checked in the RAM copy that is used | F.030601-19 | 0 · 0 · 0 · 0 | data that changed after its check is used | SETTLED (forced by F.030601-19: the bus only protects transfers) |
+| R.030601-5 | A card is hostile content and a possibly hostile controller (it can answer differently on two reads): what is used must be checked in the RAM copy that is used | F.030601-19 | 0 · 0 · 0 · 0 | time-of-check / time-of-use attacks | SETTLED (forced by F.030601-19: the bus only protects transfers) |
 | R.030601-6 | A card whose CSD write-protect bit is set cannot be written: mount read-only and say so instead of retrying | F.030601-20 | 0 · ~30 B [E] · 0 · 0 | endless retries | WORKING |
 
 ## 5. Edge cases
@@ -92,7 +92,17 @@ series (0.38-0.66 ms) and a far jump (0.38 ms every second jump) [M REC:T22 2027
 | C.030601-2 | Card controller tables | a cut during a write or background clean-up | mount failure | none | as above |
 | C.030601-3 | Transfer data | ≥ 4 bit flips on one line in one block | passes CRC16 with ≈ 2^-16 | own CRCs | negligible next to card faults |
 
-## 8. Open questions
+## 8. Protection and security
+Lasting harms through the card protocol: CMD42 lock or forced erase (class 7 on every card > 2 GB) and CMD27 PERM_WP; only K3 native code or a
+deputy with a RAM-held command index can send them (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: const allow-list (16-24 B), detection of locked / protected cards at init. A
+hostile card controller can lie per read, return huge counts, loops or out-of-volume pointers: bounded walks and overflow-checked LBA
+arithmetic (C6.02.04 Hostile volumes: every field checked, every walk bounded). A slow card is a denial of
+service (3 s per command): timeouts and a UI that never waits on storage. Persistence: a lock or PERM_WP outlives the player; the card's
+owner loses it everywhere.
+
+> ⚠ **Can make the card unusable for good:** a CMD42 lock or forced erase, or a CMD27 permanent write protection, outlives the player: the card stays locked, wiped or read-only in every device. MUNIX's command allow-list stops bugs and deputies, not native code built into the image.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | 100,000 card writes: distribution | T.03.211-W | most < 5 ms, a few dozen > 20 ms, none > 250 ms | any > 500 ms (the SDXC rule broken) | R.030601-1 |
@@ -103,23 +113,24 @@ series (0.38-0.66 ms) and a far jump (0.38 ms every second jump) [M REC:T22 2027
 | Card read cost per command at both clocks (new conflict) | none yet (proposed for R2: timed CMD18 of 1, 8, 32, 128 sectors at 48 and 200 MHz, no sleeps) | t_cmd ≈ 0.1-0.15 ms at 200 MHz | ≥ 0.5 ms at 200 MHz (the card, not the host, is slow) | § 3.3, C6.01.06 |
 | Card energy, sleeping or not (F.030601-16) | T.03.209-B (card part) | 0.1-0.5 mA clock-stopped | > 1 mA | O.030601-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.02.06 NAND cells: charge storage, program and erase](../../physics/02-memory-physics/06-nand-cells.md) — TLC / QLC cells and their paired pages.
-- A1.02.07 NAND wear, retention and read disturb — wear, retention and read disturb.
+- [A1.02.07 NAND wear, retention and read disturb](../../physics/02-memory-physics/07-nand-wear-retention-disturb.md) — wear, retention and read disturb.
 - [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../../chip/18-mshc/07-sdmmc-host.md) — the SoC's SD 2.0 host that bounds every card.
 - C6.00.02 SD protocol facts the kernel stands on — the protocol facts the kernel relies on.
 - C7.03.02 Sizing the input ring (the home of C-5) — input buffers sized against card pauses.
 - C6.01.07 The stall budget and the pacing of work that can wait — pacing from the slowest busy seen.
 - C6.01.03 The hard command allow-list — the allow-list.
-- C6.02.04 Damaged volumes: every field checked, every walk bounded — how a card is read.
+- C6.02.04 Hostile volumes: every field checked, every walk bounded — a card as hostile input.
 - C1.01.27 microSD card and slot — the microSD driver contract.
+- C11.03.13 Lasting harm through the SD protocol: CMD42, CMD27, CMD15 and friends — lock and PERM_WP as lasting harms.
 - [A3.06.02 microSD cards: fake capacity](02-fake-capacity.md) — cards that claim more than they store.
 - [A3.06.03 microSD cards: cards from other players](03-cards-from-other-players.md) — cards that come from another device.
 - [A3.06.04 microSD slot and card detect](04-slot-and-detect.md) — the slot and its detect line.
 - [A3.05.02 TM3F04GUAI: write and read behaviour](../05-tm3f04guai-sd-nand/02-write-behaviour.md) — the internal chip, kept apart.
 - R1.01.39 C-39 Contents of the SD command allow-list — C-39.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

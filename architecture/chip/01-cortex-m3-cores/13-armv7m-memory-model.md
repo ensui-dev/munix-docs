@@ -89,7 +89,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020113-2 | No unaligned access, `LDM`, `STM`, `LDRD`, `STRD` or `memcpy` on Device memory (0x4000_0000-0x5FFF_FFFF) or on the Normal-mapped register blocks (0x0106_0000-0x0107_FFFF, 0x6000_0000+); register structs are never `packed` | F.020113-12, -14, -2 | RAM 0 · code: word-wise copy loops instead of `memcpy` on registers (≈ +8 B per site) · cycles 0 (same number of accesses) · battery 0 | UNPREDICTABLE accesses; FIFOs popped or pushed twice | SETTLED | C1.01.01 driver contract template (register access helpers); C13.07.02 UB and compiler calls (no `memcpy` on registers) |
 | R.020113-3 | Every register write at 0x6000_0000 (DMAC1, MSHC, VOP, USB, IMDCT, SYNTH, SFC, EBC) and at 0x0106_0000 (HIFIACC, DMAC2) whose side effect is depended on is followed by `DSB` (or a read-back) before the dependent action | F.020113-2, -3, -9 | RAM 0 · code 2 B per site · 1 cycle + the drain of the one outstanding store (≤ one AHB slave access) per site · battery 0 [D] | an action taken before the peripheral saw its configuration | SETTLED | C1.01.06 DMAC1 service, C1.01.15-16 MSHC, C1.01.17 USB device, C1.01.18 VOP (writes at 0x6000_0000); C3.07.16 DMA coherence |
 | R.020113-4 | Barriers are placed exactly where the architecture requires them (3.1), nowhere "just in case", and never omitted to save time: a barrier costs 2-4 cycles plus the drain of whatever is outstanding, bounded by one APB access (≈ 2 pclk: ~80 ns at pclk 25, ≈ 56 ns at pclk 36) or one bridge store | F.020113-15, -16; 3.1 | RAM 0 · code 2 B per barrier · 2-4 cycles + drain per required barrier; 0 for the avoided ones · battery 0 [M H5] | either missing ordering, or 2-16 wasted cycles per blanket barrier (at 200 MHz / APB 8; 2-10 at T-144) | SETTLED | C3.07.01 theorem SC-DMB; C3.01.05 interrupt epilogue |
-| R.020113-5 | Kernel data structures are naturally aligned; parsers of file formats assemble unaligned fields from bytes or `memcpy` into aligned locals instead of unaligned pointer casts (an unaligned store at the end of a buffer can half-complete into a gap) | F.020113-11, -13 | RAM: a few bytes of aligned locals per parser · code ≈ +4-8 B per field assembled from bytes · 2-4 cycles per field · battery 0 | split non-atomic accesses; a partial store before a bus fault | SETTLED | the file parsers; C5.04.01 readers as function calls |
+| R.020113-5 | Kernel data structures are naturally aligned; parsers of file formats assemble unaligned fields from bytes or `memcpy` into aligned locals instead of unaligned pointer casts (an unaligned store at the end of a buffer can half-complete into a gap) | F.020113-11, -13 | RAM: a few bytes of aligned locals per parser · code ≈ +4-8 B per field assembled from bytes · 2-4 cycles per field · battery 0 | split non-atomic accesses; a partial store before a bus fault | SETTLED | C11.03.01 hostile audio files; C5.04.01 readers as function calls |
 
 Rules elsewhere resting on these facts (not restated): one writer per shared word, no cross-core RMW object, the producer/consumer barrier
 protocol, doorbell `DSB` → C3.07.04 P1: the single-writer word (publish / observe) …
@@ -134,7 +134,14 @@ APB accessed as aligned 32-bit words only → [A2.02.05 APB access cost and byte
 | C.020113-3 | one core's data, by the other core | no MPU on either core; cross-core stores; no global monitor | ownership protocol (C3.07); per-region CRC for shared control blocks | per the ownership protocol | C3.07.13 Message passing between the cores, the placement equation, the revocation proof |
 | C.020113-4 | a shared 64-bit or multi-word value | torn read/write (F.020113-10) | sequence counter mismatch | retry | seqlock / hi-lo-hi (C3.07.07 P4: the seqlock snapshot (multi-word state, one writer)) |
 
-## 8. Open questions
+## 8. Protection and security
+Memory attributes are fixed by address and cannot be changed without an MPU: no region can be made non-executable (all RAM in the Code
+region executes), read-only or privileged-only, except the PPB which hardware guards ([A2.01.12 Privilege, CONTROL and the configuration register CCR](12-privilege-and-control.md)). Exclusives
+offer no protection between the cores or against DMA (F.020113-18). So every cross-core and cross-master protection is software: single
+writers, validated copies, and the kill path (C3.07.17 The kernel trusts no value written from the other core,
+C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does the hardware ever show MP / SB outcomes without barriers? | owned by C3.07.03 Litmus tests on this chip: MP, SB, LB, IRIW | 0 for both | non-zero: barriers load-bearing (they stay anyway) | — |
@@ -144,7 +151,7 @@ APB accessed as aligned 32-bit words only → [A2.02.05 APB access cost and byte
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A1.09.07 Concurrency theory: what two cores without a global monitor can and cannot build](../../physics/09-mathematics/07-concurrency-theory.md) (Lamport, Herlihy), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md), [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md).
 - **Down:** C3.07.01 Theorem SC-DMB: sequential consistency at the RAM ports, C3.07.02 Theorem: the cross-core consensus number is 1,
   C3.07.03 Litmus tests on this chip: MP, SB, LB, IRIW, C3.07.12 Single-core primitives: task ↔ ISR, ISR ↔ ISR,
@@ -152,6 +159,6 @@ APB accessed as aligned 32-bit words only → [A2.02.05 APB access cost and byte
 - **Sideways:** [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md), [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md), [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md),
   [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md), [A2.01.14 Core B: how the second core differs](14-core-b-differences.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T0, REC:M3, ARM-DDI0337G, REC:T31, REC:T32, REC:T10, REC:T22 2027-01-01, munix@8e4d7b4, NOTES:hardware.

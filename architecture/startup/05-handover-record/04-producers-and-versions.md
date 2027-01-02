@@ -84,20 +84,24 @@ None: writing the record costs ≈ 2 k cycles once per boot.
 |---|---|---|---|---|---|
 | C.B40004-1 | the record during the jump | a master left running writes the producer's RAM before the kernel's copy | CRC (B4.00.02 step 1) | counted reset | masters stopped before the record is written (B3.02.05) |
 
-## 8. Open questions
+## 8. Protection and security
+An own loader keeps the stored original of its door outside the image (an update would need a loader-area write to change it); that
+changes who can replace the door through the file layer, not what can reach the running copy (no MPU, B5.00.05).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Version selection with two providers in the emulator | T.S1-10 | the compatible door chosen, else END_NO_DOOR counted | loop or wrong door | R.B40004-3 |
 | Test image writes a valid record | T.B4.001-E | accepted | refused | R.B40004-4 |
 | Whether an own loader is built at all | — (the project's decision, open decision) | — | — | producer 2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B4.00.01 The hand-over record: layout, and why each field crosses](01-record-layout.md) — the fields each producer writes.
 - [B4.00.03 A missing or wrong hand-over: counted reset, and the named end state that cannot loop](03-failure-policy-and-end-state.md) — the counted path when no door fits.
 - [B5.00.06 Versioning and discovery of the door: header, major/minor, probe, refusal](../06-setup-door/06-versioning-and-discovery.md) — the door's major/minor and probe rules.
 - [B2.00.07 An own loader: the plan](../02-loader/07-own-loader-plan.md) — the plan for producer 2 and its brick case; no loader-area write is authorised.
 - [B3.01.01 The start stage: role and border](../03-start-stage/01-role-and-border.md) — the image stage as the interim place.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX@8e4d7b4; AP30-LOADER-STUDY.

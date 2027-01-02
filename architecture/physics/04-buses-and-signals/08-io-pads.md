@@ -125,7 +125,14 @@ interrupt path only; debouncing contacts is software [D].
 | C.010408-1 | pin configuration (mux, pull, DR, DDR) of power and audio pins | software bug, stray write, ESD flip, glitch | periodic compare against the expected table (≈ 20 APB reads: ≈ 1.1 µs at pclk 36 MHz, 1.6 µs at 25 MHz; e.g. every second) | repair on mismatch, count it | R.010408-4; scrubbing (C10.05.03 Configuration scrubbing) |
 | C.010408-2 | two chips' output stages | contention from a wrong mux value (mA-scale, heat in two dies) | none direct (symptoms: wrong charge display, power behaviour) | rewrite the mux | R.010408-5 |
 
-## 8. Open questions
+## 8. Protection and security
+
+Without an MPU, any native code on core A (and core B, which reaches the APB through the bridge) can mute or unmute, cut power, swap the USB
+switch or create contention (§ 3.4). Containment: apps cannot run unchecked native code (C11.03.11 Apps: native, VM, confined — the root list by class); GRF/GPIO2 writes only by the kernel's
+board module (R.010408-4); scrubbing is detection and repair, not prevention. Residual: a kernel bug or a hostile kernel image (a physical
+attacker, C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix). Persistence: a pin state lasts until reset; contention damage (C.010408-2) can be lasting (C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -133,7 +140,7 @@ interrupt path only; debouncing contacts is software [D].
 | External pull-up on GPIO2_3 (STAT) | T.03.005-W: cable out, internal pull off, read 10 s | reads 1 steadily | reads 0 or toggles: keep the internal pull on | R.010408-1 table |
 | EMMC_PWREN / EMMC_RSTN wiring | T.01.418-C: continuity from balls H10, H11 (unpowered board) | not connected | connected to the SD NAND's supply switch: a power-cycle path exists | storage power cycling (C6.01.05 Recovery from an uncertain card state) |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../01-cmos-and-logic/01-switching-energy.md) — short-circuit current in a CMOS stage, the physics of law (1); [A1.01.07 Metastability and synchronisers: asynchronous inputs, MTBF, why a 2-pclk GPIO debounce is useless](../01-cmos-and-logic/07-metastability-and-synchronisers.md) — asynchronous inputs and why a level
   read may go either way.
@@ -143,7 +150,7 @@ interrupt path only; debouncing contacts is software [D].
 - **Sideways:** [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](09-back-powering.md) — what a driven pin does to an unpowered chip; [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](10-dynamic-io-power.md) — the dynamic energy of toggling pads;
   [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](../07-electromechanics-and-perception/01-contact-bounce.md) — contact bounce, which the 2-pclk debounce cannot remove.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD DS V1.8 § 1.2, t2-2, t2-8, t3-2, t3-3, t3-4 (preliminary); RKNanoD TRM V1.0 ch. 4 (GRF), ch. 19 (§ 19.4.1 debounce), § 5.5.2.
 - TI SCBA004, *Implications of Slow or Floating CMOS Inputs* ([S]).

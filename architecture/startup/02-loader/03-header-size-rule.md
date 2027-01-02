@@ -72,14 +72,17 @@ updater accepts a 30 MiB total (T.12.003-E) and the recovery tool uses 30 MiB sl
 |---|---|---|---|---|---|
 | C.120104-1 | SAVE area and FW2's first MiB | a stock-updater install of an image with header.size ≥ 0x1DFC000 | none by stock | reinstall stock; stock settings lost | R.120104-3 |
 
-## 8. Open questions
+## 8. Protection and security
+None: a size rule, not a defence. A hostile image can choose any header.size; the tools' refusal protects against mistakes only.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does the stock updater accept a 30 MiB total and write only loader LBA 0-0x1DFFF? | T.12.003-E: the emulator running stock V1.8.3 with a test `HIFIYF50.IMG` of header.size 0x1CFC000; log every write | both slots written, 0x1E000 untouched, file deleted, boot from FW1 | refused, or a write at ≥ 0x1E000 | whether the window is usable for stock-updater installs |
 | First probe hits FW2 on the device? | T.12.004-W: FW1 = FW2 = a MUNIX image with 0x1CFC000 (written by the tool once changed, open decision), marker 0x18CF written by the image, soft reset ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | "booted FW2" | "booted FW1" + 0x18EF | R.120104-1 on hardware |
 | Builder refusals and the rollback-copy fit | T.B2.002-H: host test of the builder and install-service checks over sizes 0x1CFBFFF, 0x1CFC000, 0x1DFBFFF, 0x1DFC000, a 1 MiB multiple, and content + rollback sums | refuse outside the window, refuse multiples of 1 MiB, refuse the rollback copy when it does not fit | any accepted bad size | R.120104-2/3/4, E.120104-3/4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](02-fw2-search-and-stale-header.md) — why starts 13-28 fail where the leftover exists.
 - [B7.00.01 The RKnanoFW container](../09-images-slots-recovery/01-container.md) — where header.size sits and how the file length follows.
 - [B7.00.05 Slot size: 28 vs 30 MiB](../09-images-slots-recovery/05-slot-size.md) — 30 MiB regions, which this window fills exactly.
@@ -88,7 +91,7 @@ updater accepts a 30 MiB total (T.12.003-E) and the recovery tool uses 30 MiB sl
 - C6.10.01 The install service: MUNIX to MUNIX, step by step, with cut tables and proofs — the install service that needs FW2 reachable for its trial.
 - C13.09.01 The builder: its role, what it reads, decides, generates and checks, and its budget report per owner — the builder enforces the window.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (FW2 search); AP30-STOCK-FW (container format, update flow); AP30-RECOVERY-RECORDS (layout from the full dump);
 MUNIX@8e4d7b4 (tools/mkimage.py, soc/rknanod/soc.toml).

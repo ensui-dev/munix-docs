@@ -17,11 +17,11 @@ orders themselves live in A2.00.11; this page adds the owner column, the once-on
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
-| F.B30107-1 | The entry state can be anything: power-on resets everything; SYSRESETREQ is believed to keep the CRU, GPIO0/1 and the peripherals running; the global soft reset keeps GRF and GPIO; the GRF, GPIO2's levels and PMU_SYS_REG0-2 are measured kept across the reset request, the global soft reset and the watchdog; whether the watchdog reset resets the CRU and GPIO0/1 is open | [D from the failed-reboot record REC:M13a and stock's pre-reboot restore; V TRM-RKNANOD-V1.0 § 3.4; M REC:T40; open (C-21, GPIO0/1 part)] | A2.00.12 |
+| F.B30107-1 | The entry state can be anything: power-on resets everything; SYSRESETREQ keeps the peripheral blocks (GPIO0's interrupt polarity included) as they were and core B and a DMAC1 channel running (measured, REC:T39), and is believed to keep the CRU; the global soft reset keeps GRF and GPIO; the GRF, GPIO2's levels and PMU_SYS_REG0-2 are measured kept across the reset request, the global soft reset and the watchdog; whether the watchdog reset resets the CRU and GPIO0/1 is open | [M REC:T39; D from the failed-reboot record REC:M13a and stock's pre-reboot restore of clocks and soft resets (not of the USB PHY: a stock defect, V AP30-STOCK-FW + M device V1.8.3, 3 of 3); V TRM-RKNANOD-V1.0 § 3.4; M REC:T40; open (C-21, GPIO0/1 part)] | A2.00.12 |
 | F.B30107-2 | Observations labelled "across SYSRESETREQ" may be core-local resets: an AIRCR write that also sets VECTRESET might clear SYSRESETREQ in the same cycle, and stock and the loader write VECTRESET + SYSRESETREQ | [V CM3-TRM-r2p0-DDI0337 ch6 resets note on VECTRESET; V AP30-STOCK-FW] | CM3-TRM-r2p0-DDI0337 |
 | F.B30107-3 | PLL lock bound = 1500 × REFDIV / 24 MHz (62.5 µs at REFDIV 1, 375 µs at REFDIV 6); the TRM's 138 µs is the chip-reset wait, not the lock | [V prelim DS-RKNANOD-V1.8 table 3-5 note 2; V TRM-RKNANOD-V1.0 § 3.8; M REC:M4D] | DS-RKNANOD-V1.8 |
 | F.B30107-4 | GPIO1_4 low is the measured silencer of the wired output; GPIO2_1 high with GPIO1_4 high silences the headphones only; on the Bluetooth path GPIO1_4 low is no mute | [M REC:M7b, REC:T36, REC:T37B 2027-01-01] | AP30-RECOVERY-RECORDS |
-| F.B30107-5 | Today the kernel's entry does the pin start-up, the time base and the PLL again; the player's base task re-initialises DMAC1 and identifies the internal card again; the player starts core B, the ACODEC PLL and the DAC | [V MUNIX@8e4d7b4 soc/rknanod/system/system.c:73-114, products/ap30-player/main.c:1133-1148, services/player/player.c] | MUNIX@8e4d7b4 |
+| F.B30107-5 | Today the kernel's entry does the pin start-up, the time base and the PLL again; the player's base task re-initialises DMAC1 and identifies the internal card again; the player starts core B, the ACODEC PLL and the DAC; nothing writes a power-off intent (**MUNIX, not fixed**) | [V MUNIX@8e4d7b4 soc/rknanod/system/system.c:73-114, products/ap30-player/main.c:1133-1148, services/player/player.c] | MUNIX@8e4d7b4 |
 
 ## 3. Derivation
 ### 3.1 Entry, after any reset (the start-up's first ≈ 100 instructions)
@@ -112,15 +112,19 @@ crash record (B3.02.11 Claim 4) [D].
 | C.B30107-2 | card contents | CMD0 to a programming card | the next mount finds damage | file-system recovery | E6; the panic path's poll |
 | C.B30107-3 | SRAM reads | a clock raised before its response bit | none | none | I2 |
 
-## 8. Open questions
+## 8. Protection and security
+E5 closes the debug window left open by force_jtag at every reset; E1 treats every surviving record as input written by an unknown party
+(validate magic, CRC, bounds; never execute from it). The reboot path writes REG3 only from a closed set.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
-| Does a DMAC1 channel keep running across SYSRESETREQ? | T.S1-02 | yes | no | E4's urgency (kept either way) |
+| Answered 2027-01-02 (REC:T39): does a DMAC1 channel keep running across SYSRESETREQ? Yes | T.S1-02 | yes (the result) | no | E4's urgency (kept either way) |
 | Is SYSRESETREQ a system reset here? (canary) | T.B3.019-W | the canary bit survives (CRU/GRF not reset) and the core restarted | the canary cleared | the survival marks of F.B30107-1 |
 | Power-off interrupted and cancelled (emulator) | T.B3.018-E | R.B30107-4 holds | half power-off | R.B30107-4 |
 | The watchdog's effect on GPIO0/1 and the CRU (GRF and GPIO2: kept, REC:T40) | T.S1-03 | reset | kept | C-21 (GPIO0/1 part) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.00.11 Init and teardown orders the hardware forces](../../chip/00-overview/11-init-and-teardown-orders.md) — the hardware orders this page assigns owners to.
 - [A2.00.12 Reset survival matrix](../../chip/00-overview/12-reset-survival-matrix.md) — what survives which reset.
 - [B0.00.04 Who sets up what: per resource, today's owner, the proposed first set-up, the door operation, the kernel's decision and operation](../00-front/04-who-sets-up-what.md) — the same split per resource.
@@ -128,7 +132,7 @@ crash record (B3.02.11 Claim 4) [D].
 - C10.00.02 Silence first — the panic path.
 - C4.05.01 State machine — the power-off sequence as a kernel state machine.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (§ 3.4, § 3.8); DS-RKNANOD-V1.8 table 3-5 [V prelim]; CM3-TRM-r2p0-DDI0337 ch6; AP30-STOCK-FW; AP30-RECOVERY-RECORDS
-(REC:M4D, REC:M7b, REC:M13a, REC:T36, REC:T37B, REC:T40); MUNIX@8e4d7b4.
+(REC:M4D, REC:M7b, REC:M13a, REC:T36, REC:T37B, REC:T40, REC:T39); MUNIX@8e4d7b4.

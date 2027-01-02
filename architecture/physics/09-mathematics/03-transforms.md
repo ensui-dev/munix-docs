@@ -147,7 +147,13 @@ Short coefficients are not free precision-wise even when free cycle-wise.
 | C.010903-1 | output level (16× wrong) | accelerator mode mismatch | listening / host test | — | E.010903-5 |
 | C.010903-2 | decoded samples (overflow inside the transform) | input above the format's legal range not clamped | host and fuzz tests | — | clamp before the transform |
 
-## 8. Open questions
+## 8. Protection and security
+
+Transform inputs come from hostile files: magnitudes are clamped to the format's legal maximum before the transform and every internal stage has a growth bound (½ per
+stage), so no input can overflow or index outside tables (C11.03.01 Audio files, C7.13.03 Compute corruption and security). Accelerators reached through DMA (HIFIACC, SYNTH) need validated buffer
+addresses (C7.12.02 Accelerator hygiene: bounded wait, teardown, CPU fallback, validated DMA; **MUNIX, fixed in main (at 8e4d7b4)**). Timing depends on data only through zero-skipping and early-terminating multiplies: no secret is processed here.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -155,15 +161,16 @@ Short coefficients are not free precision-wise even when free cycle-wise.
 | Does any change to the MP3 transform path keep ISO full accuracy? | T.01.907-H: run the ISO 11172-4 compliance set on every change of the transform or window code | RMS and maximum error below the limits (today 0.208 / 0.237 of them) | any case above the limit → revert or widen precision | O.010903-3; R.010903-3 |
 | Which `SMULL`/`SMLAL` operand terminates early | T.02.079-W ([A1.09.01 Fixed-point arithmetic](01-fixed-point.md)) | one operand governs | both, or neither | O.010903-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.09.01 Fixed-point arithmetic](01-fixed-point.md) — fixed point: the free high-word shift, the Gauss product, noise gain and multiply timings; [A1.06.01 Sampling and quantisation: SNR = 6.02 N + 1.76, noise shaping, dither](../06-analog-and-audio-physics/01-sampling-and-quantisation.md) — quantisation and what a 24-bit
   output needs; [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../../chip/02-bus-matrix-and-bridges/04-crossing-cost.md) — the crossing cost per clock pair used for SYNTH.
 - **Down:** C7.11.02 The compute cost model per format and clock — the cost model per format; C7.11.03 MP3 (MPEG-1/2/2.5 Layer III) — the MP3 module and full accuracy; C7.11.04 AAC-LC — the AAC-LC module; C7.11.10 Opus in Ogg — Opus and its
-  prime-factor FFT; C7.12.01 Accelerator choice policy (HIFIACC, SYNTH, IMDCT36) — when an accelerator may be used; C7.12.03 SYNTH and IMDCT36: accuracy cost vs battery (opt-in only) — SYNTH / IMDCT36 as opt-ins; C7.12.02 Accelerator hygiene: bounded wait, teardown, CPU fallback, validated DMA — accelerator buffer hygiene.
+  prime-factor FFT; C7.12.01 Accelerator choice policy (HIFIACC, SYNTH, IMDCT36) — when an accelerator may be used; C7.12.03 SYNTH and IMDCT36: accuracy cost vs battery (opt-in only) — SYNTH / IMDCT36 as opt-ins; C7.12.02 Accelerator hygiene: bounded wait, teardown, CPU fallback, validated DMA — accelerator buffer hygiene;
+  C7.13.03 Compute corruption and security — compute corruption; C11.03.01 Audio files — hostile audio files.
 - **Sideways:** [A1.09.02 Digital filters: IIR and FIR in fixed point](02-filters.md) — FIR and polyphase filters; [A1.09.10 Worst-case execution time on a cacheless in-order core](10-wcet.md) — cycle bounds and the calibrated cost model.
 
-## 10. Sources
+## 11. Sources
 
 - Standards (published structure only): ISO/IEC 11172-3 (annex B), 11172-4, 13818-3, 14496-3; RFC 6716. Arm DDI 0337H t3-1; DDI 0337G t18-1 note c. REC:T10
   (munix@8e4d7b4); munix@8e4d7b4 coreb/modules/mp3/mp3.c, coreb/modules/opus/celt_mdct.c, REC:M8b.

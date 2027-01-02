@@ -72,14 +72,17 @@ None: edge cases only.
 ## 7. Corruption modes
 See the homes above; boot itself writes only REG3 (the loader), the attempt pair (the start stage) and the hand-over record.
 
-## 8. Open questions
+## 8. Protection and security
+See B2.00.04 (loader and MaskROM paths) and B1.00.01 § 8 (ROM paths, the card IDB).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | All boot faults terminate (start-stage policy) | T.12.006-E | ≤ 2K + 2 entries | longer | B6.00.04 |
 | A card carrying an IDB is ignored while the internal flash works | T.B7.009-E (emulator, ROM model) | the internal IDB boots | the card's IDB runs | E.120701-6 |
 | A stock reboot on battery | T.B2.003-W | off when POWERHOLD is left as an input | reboots | E.B70009-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — the loader's rules behind most rows.
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](../02-loader/02-fw2-search-and-stale-header.md) — the stale header.
 - [B2.00.08 Loader harms: what only an own loader can undo](../02-loader/08-loader-harms.md) — late POWERHOLD and CMD0 without a busy check.
@@ -89,6 +92,6 @@ See the homes above; boot itself writes only REG3 (the loader), the attempt pair
 - C10.01.02 Power loss at every point — the running system's cases.
 - C6.10.05 Update edge cases — cases during an update.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY; AP30-STOCK-FW (reboot routine); AP30-RECOVERY-RECORDS (REC:M5b, REC:T.03.220-D); DS-RKNANOD-V1.8 ([V prelim] pad pulls).

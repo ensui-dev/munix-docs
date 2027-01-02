@@ -9,7 +9,7 @@ and baud clock, one level interrupt, and — for UART0/2 (shared) and UART1 only
 and at 500 k / 750 k / 1.5 M, but not 230400-921600. UART1 alone can also take the USB PHY's 480 MHz, which reaches 921,600 Bd at
 −1.36 % and 460,800 / 230,400 at +0.16 %, but only while the PHY clock runs. LCR and the divisor can be written only while the UART is
 idle (TX **or RX**): a write during activity is dropped and raises a busy-detect interrupt that only a USR read clears. The FIFO test
-mode has no production use. On the AP30 only UART1 route A is used (the Bluetooth link, A2.14.02); the rest stays off
+mode can inject bytes into the RX FIFO (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); it has no production use. On the AP30 only UART1 route A is used (the Bluetooth link, A2.14.02); the rest stays off
 (A2.14.03). Status: register facts SETTLED; busy detect [S] pending its test.
 
 ## 2. Facts
@@ -37,7 +37,7 @@ mode has no production use. On the AP30 only UART1 route A is used (the Bluetoot
 | F.021401-20 | "UART1 / UART2 support auto flow-control" (RTS/CTS) | [V] | RK-TRM-1.0 ch23.1.1 |
 | F.021401-21 | Pad routes: UART0A on the DAC's I2C1C pads (GPIO2_12/13); UART0B on the USB D+/D− pads through the PHY bypass (`GRF_UOC_CON0[2:0]` = 111); UART1A GPIO2_16/17; UART1B on GPIO1_1..1_4 = the I2S1A pads to the DAC and GPIO1_4 (route = `GRF_IOMUX_CON` bit 9); UART2C on the EMMC (SD NAND) CMD/CLK/D0/D1 pads; UART3/4 on SDMMC pads; UART5 on SDMMC D2/D3 | [V] | RK-TRM-1.0 ch23.5 tables 23-1..23-10; GRF p. 92, 96 |
 | F.021401-22 | Bus access: a core-A store to UART1 SCR costs 3.6 cycles at 48 MHz (pclk 24) and 15.5 at 200 MHz (pclk 25), i.e. ≈ 2 pclk; core-B loads 8.70 / 7.63 cycles at 48 / 100 MHz | [M REC:T10 rows H8, G4] | REC:T10 |
-| F.021401-23 | SYSRESETREQ leaves the GRF pin mux (and, expected, the UART registers) as they were | [D, A2.06.01 F.020601-12 GRF kept] + [U UART] | A2.06.01 F.020601-12; test T.02.010-W |
+| F.021401-23 | SYSRESETREQ leaves the GRF pin mux and the UART registers as they were (one register of UART0 measured kept; a running transfer not watched) | [D, A2.06.01 F.020601-12; M REC:T34 GRF kept] + [M REC:T39 UART0] | A2.06.01 F.020601-12; REC:T34; test T.02.010-W |
 | F.A21401-1 | Today's UART1 driver selects the 24 MHz crystal ÷ 1, pulses the block reset for 2 µs, programs LCR/DLL/DLH without reading them back, FCR = 0x47 (FIFOs on, RX interrupt at 8 bytes or after a pause), IER = data + timeout only; its handler reads USR first ("clears a busy detect, which nothing else would"), drains while LSR shows data or errors; a send waits ≤ 2 ms per byte for TX-not-full; switching off gates both UART1 clocks | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/uart/uart.c |
 
 ## 3. Derivation
@@ -91,12 +91,12 @@ on LSR/IIR/MSR/USR the read clears status [D].
 | R.021401-1 | At reset values the baud clock follows the PLL; a stable link needs the 24 MHz crystal (or the USB PHY clock while it runs) and a rate with ≤ 2 % error | D1, D2 | 0 (one masked store at set-up) | the rate drifts with clock changes; framing errors | SETTLED (forced by F.021401-5 and D1) | C1.01.13 uart1 contract; B5.01.14 door op 14 (UART1 set-up) |
 | R.021401-2 | LCR/divisor writes during RX or TX activity are dropped silently (busy detect); configuration needs a quiet line or a read-back with bounded retries, and the busy-detect interrupt is cleared only by reading USR | D3 | ~4 B · ~40 B · ≤ 3 retries of 4 stores + 1 load | silently lost configuration; a handler spinning on IIR 0111 | WORKING (busy detect [S] until T.A2.517-W) | C1.01.13 uart1 contract; B5.01.14 door op 14 |
 | R.021401-3 | THRE is a level source: enabled with an empty queue it fires forever | D5 | 0 (IER bit 1 only with queued TX) | a storm → watchdog | SETTLED (forced by F.021401-14) | C1.01.13 |
-| R.021401-4 | FAR/RFW/TFR/HTX, loopback, break and AFCE change what the link carries; they have no production use | F.021401-17 | 0 | a disturbed link | SETTLED (forced by F.021401-17) | C1.01.13; C5.03.01 checker ranges |
+| R.021401-4 | FAR/RFW/TFR/HTX, loopback, break and AFCE change what the link carries (forged RX bytes, stolen or halted TX); they have no production use | § 8; F.021401-17 | 0 | forged RX bytes, stolen TX, a halted link | SETTLED (forced by F.021401-17) | C1.01.13; C5.03.01 checker ranges |
 | R.021401-5 | A bit-band write to a UART register pops a byte or clears a status | D6 | 0 | popped bytes, cleared statuses | SETTLED (forced by the ARM bit-band RMW) | C1.01.13 |
 | R.021401-6 | IIR, LSR, MSR and USR clear on read: only the owner's handler may read them; a diagnostic snapshot must be taken just before a reset | F.021401-16/17 | 4 B snapshot | lost errors / interrupts | SETTLED (forced by F.021401-16/-17) | C1.01.13 |
 | R.021401-7 | The lines are level-sensitive: drain/clear at the source and confirm (LSR shows no data) before returning | F.021401-9 | 1 APB load per exit | spurious re-entry | SETTLED (forced by F.021401-9) | C1.01.13 |
 | R.021401-8 | Which DW options exist on this build (shadow registers, AFCE, THRE mode) is only visible in `CPR` | F.021401-17/19 | ~16 B · 1 load per UART at set-up | assumptions about SRBR, AFCE, THRE mode unchecked | WORKING | C1.01.13 |
-| R.021401-9 | All six UARTs and the UART0-2 alias have no hardware access protection; each UART needs one owner | F.021401-1 | 0 at run time (checker range) | a second writer on the link | SETTLED (forced by the absent MPU) | C5.03.01 the checker |
+| R.021401-9 | All six UARTs and the UART0-2 alias can be reached by any code (no peripheral privilege, no hardware access protection) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; each UART needs one owner | § 8; F.021401-1 | 0 at run time (checker range) | link hijack, forged input; a second writer on the link | SETTLED (forced by the absent MPU) | C5.03.01 the checker |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
@@ -123,15 +123,24 @@ on LSR/IIR/MSR/USR the read clears status [D].
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.021401-1 | link format | the divisor-latch access left on: RX returns the divisor, TX writes change the baud | frames stop, the error counter rises | rewrite | owner read-back of LCR (1 APB load per poll) |
+| C.021401-1 | link format | `LCR.DLAB` left set: RX returns the divisor, TX writes change the baud (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | frames stop, the error counter rises | rewrite | owner read-back of LCR (1 APB load per poll) |
 | C.021401-2 | baud (DLL/DLH) | stray store | the error count jumps | rewrite | single owner |
-| C.021401-4 | TX stream | the test-mode or halt registers written | missing answers, send timeouts | re-init | R.021401-4 |
-| C.021401-5 | in-flight character | a UART reset mid-frame: a truncated TX character, the RX FIFO lost | errors | re-init | single owner |
-| C.021401-6 | DMA pairing | the UART0/2 DMA select flipped: DMA set up for UART0 serves UART2 or vice versa | the DMA never completes | rewrite | GRF owner (A2.06.04) |
-| C.021401-7 | baud source | the baud clock select or divider changed | errors | rewrite | single-owner CRU, write-masked |
+| C.021401-3 | RX stream integrity | FAR = 1 + RFW writes inject bytes with chosen error bits (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | none at the UART level | — | confinement only (R.021401-9) |
+| C.021401-4 | TX stream | TFR reads in test mode steal queued bytes; HTX halts TX (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | missing answers, send timeouts | re-init | R.021401-4 |
+| C.021401-5 | in-flight character | SRR bit 0 mid-frame: a truncated TX character, the RX FIFO lost (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | errors | re-init | single owner |
+| C.021401-6 | DMA pairing | `GRF_INTER_CON0[1]` flipped: DMA set up for UART0 serves UART2 or vice versa (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | the DMA never completes | rewrite | GRF owner (A2.06.04) |
+| C.021401-7 | baud source | `CRU_CLKSEL9..12` changed (a PLL source follows PLL changes; ÷64) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | errors | rewrite | single-owner CRU, write-masked |
 | C.021401-8 | data on other buses | a GRF route/pad field moves a UART onto storage, DAC or USB pads (F.021401-21) | storage errors, audio stop, USB disconnect | rewrite; torn data stays torn | A2.14.03 § 7 |
 
-## 8. Open questions
+## 8. Protection and security
+No UART register is privileged [V absence: RKNanoD TRM V1.0 (no privilege or access check in any block chapter); M REC:T34: an unprivileged write to UART1's scratch register arrived]. Reach through any UART block: forging received bytes (FIFO
+test mode — the only UART feature that lets software fake the far end without touching a pin), halting or stealing TX, changing the
+format, flooding interrupts. Through the GRF route/pad fields (not UART registers): moving a UART onto the SD NAND, microSD, DAC
+I2C/I2S or USB pads (A2.14.03 § 8) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Containment: checker/VM address rules (C5.03.01); no run-time cost. Detection: owner read-back of
+LCR/MCR/FAR/HTX. Link-level hostile input (what the far end sends): A2.14.02 § 8 and C9.05.06. Weakest path: kernel bugs and core-B
+code. Persistence: none in the block (reset by the watchdog); the GRF route fields survive a warm reset (A2.14.03).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021401-1 | T.A2.516-D (device, read-only): read `CPR`, IIR and LSR of UART0 and UART1 once, show on screen | FIFO_MODE 0x02 (32), AFCE 1 on UART1, THRE_MODE 1, SHADOW 1, FIFO_STAT 1; idle IIR 0x01, LSR 0x60 | other: adjust F.021401-17/-18, O.021401-2 | R.021401-8 |
@@ -141,16 +150,16 @@ on LSR/IIR/MSR/USR the read clears status [D].
 | Q.021401-5 | T.02.010-W (reset-survival run): read UART1 LCR/DLL after SYSRESETREQ and a watchdog reset | kept / reset | otherwise | E.021401-9/-10, A2.00.12 |
 | Q.021401-6 | T.A2.520-W (device): trigger a UART1 char-timeout interrupt with core B's NVIC line 25 enabled | not pending on core B | pending | F.021401-9, A2.00.06 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — the six UARTs among the blocks; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) — CLKSEL9-12 sources; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE1/2/8, SOFTRST0/2; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) — requests 8-11; [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../06-grf/04-inter-con0.md) — the UART0/2 DMA select; [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) — pad routes; [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md) — ≈ 2 pclk per access; [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../04-cru/09-reachable-operating-points.md) — the PLL outputs a PLL-sourced UART would see.
-- Down: [A2.14.02 UART1 route A: the link to the Bluetooth module](02-uart1-for-bluetooth.md) — the one used UART; [A2.14.03 Unused UARTs and the serial consoles](03-unused-uarts-and-consoles.md) — why the others stay off; C1.01.13 UART1: the byte pipe to the Bluetooth module — the driver contract; [B5.01.14 Bluetooth module power and UART1 set-up (door operation 14)](../../startup/07-door-operations/14-bt-power-and-uart1.md) — UART1 set-up behind the door; C9.05.06 The Bluetooth parser: the trust boundary and its invariants — what the far end may send.
+- Down: [A2.14.02 UART1 route A: the link to the Bluetooth module](02-uart1-for-bluetooth.md) — the one used UART; [A2.14.03 Unused UARTs and the serial consoles](03-unused-uarts-and-consoles.md) — why the others stay off; C1.01.13 UART1: the byte pipe to the Bluetooth module — the driver contract; [B5.01.14 Bluetooth module power and UART1 set-up (door operation 14)](../../startup/07-door-operations/14-bt-power-and-uart1.md) — UART1 set-up behind the door; C9.05.06 The Bluetooth parser is the trust boundary: what a compromised module can reach, and the parser's invariants — what the far end may send.
 - Sideways: [A2.20.02 USB PHY, clocks, resets and suspend](../20-usb-otg/02-phy-and-suspend.md) — the 480 MHz source UART1 could use; C5.03.01 The checker in the kernel: passes, tables, where it runs — address ranges.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch23 (pp. 364-391), ch3 (CLKGATE1/2/8, CLKSEL9-12, SOFTRST0/2, fig. 3-3), table 2-1, table 2-2, table 5-1, GRF pp. 92, 96, 97.
 - ARM-M3-TRM-r2p0 ch4.2. Linux 8250_dw driver behaviour (busy detect) [S].
 - MUNIX@8e4d7b4: soc/rknanod/uart/uart.c.
 - STOCK-V1.7.8 (UART1 put-char routine).
-- REC:T10, REC:M3b, RK-TRM-1.0 (no privilege or access check in any block chapter).
+- REC:T10, REC:M3b, REC:T40, RK-TRM-1.0 (no privilege or access check in any block chapter), REC:T34 (unprivileged reads of every block, one unprivileged write to UART1's scratch register; munix docs/t34.md).

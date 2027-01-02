@@ -9,7 +9,7 @@ enable pin**, not a headphone driver with pop suppression (from a second-source 
 has no gain pin (external resistors set the gain), no stated turn-on time, shutdown current or pop suppression. Both jacks (3.5 mm SE and
 4.4 mm balanced) play at once, in parallel. Vendor output figures: **SE 61 + 61 mW at 32 Ω (headphones of 8-100 Ω supported), balanced 137 + 137 mW at
 32 Ω → 1.40 Vrms SE, 2.09 Vrms balanced**. Those give up to ≈ 118-121 dB SPL on a 100 dB/mW headphone: the
-amplifier's own limit is the only level bound that doesn't depend on software.
+amplifier's own limit is the only level bound that holds against hostile code.
 **Status:** identity WORKING C-25 (relative's sheet); output figures SETTLED as vendor figures; the balanced topology OPEN C-26.
 
 
@@ -78,7 +78,13 @@ the amplifier's real limit sits below it. All are far above ≈ 85 dB SPL for 8 
 ## 7. Corruption modes
 None: the amplifier holds no state beyond its enable level.
 
-## 8. Open questions
+## 8. Protection and security
+The amplifier's supply and current limits are the **only** level bound that holds against K3 native code (which can set the DAC to 0 dB,
+2 Vrms and enable the amplifier). They are physics, not policy: ≈ 118 dB SPL SE / 121 dB SPL balanced on a 100 dB/mW headphone. Nothing
+persists in the amplifier. Residual: hearing harm is possible from K3 (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); the defences are the software limits (C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back)
+and keeping K3 out (the app checker, C11.03.11 Apps: native, VM, confined — the root list by class).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | 4.4 mm wiring: balanced (L±, R± separate) or parallel? | T.03.037-C | four separate legs | L−/R− on ground | D2, R.030201-4 (C-26) |
@@ -87,7 +93,7 @@ None: the amplifier holds no state beyond its enable level.
 | U6 supply rail voltages (F.030201-11) | T.03.122-B | a symmetric rail of ±2.5-5 V (charge pump) | single rail | D3 |
 | The maker's data sheet (F.030201-4) | T.03.022-B (current per pause step, as a stand-in) | ≈ 8.4 mA for the chip | 1-3 mA (a headphone driver after all) | C-25 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../00-board/15-analog-audio-chain.md) — the whole route with U6 in it.
 - [A3.17.02 U7 "A80Q": the analog audio switch ahead of the amplifier (candidate WSP6580Q)](../17-unidentified-parts/02-u7-a80q-audio-switch.md) — the switch ahead of U6.
 - [A1.06.04 Headphone amplifiers and Class H: the DAC's rails, the VP condition, and the op-amp stage after it](../../physics/06-analog-and-audio-physics/04-headphone-amplifiers-class-h.md) — the physics of the stage.
@@ -98,7 +104,7 @@ None: the amplifier holds no state beyond its enable level.
 - [A3.02.02 RT6863: the enable line and the disputed mute line](02-enable-and-mute-lines.md) — its lines; the rest of the chip up to [A3.02.05 RT6863: behaviour under brown-out, overload and heat](05-faults.md).
 - [A3.01.03 CS43198: registers used, and the safety registers](../01-cs43198-dac/03-registers-used-and-safety-registers.md) — the level that reaches the amplifier.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

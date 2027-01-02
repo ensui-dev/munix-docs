@@ -26,7 +26,7 @@ The start stage draws nothing (no product UI in start-up). Status: WORKING.
 | F.120206-5 | The panel reset is GPIO2_15, which is also core A's debug TCK while force_jtag = 1 | [V TRM-RKNANOD-V1.0 ch4 table 6-1] | TRM-RKNANOD-V1.0 |
 | F.120206-6 | The backlight goes on only after the first frame (no garbage flash) | [D] | — |
 | F.B30105-1 | SLPOUT takes 120 ms to reach Sleep Out mode; the next command may follow after 5 ms | [V prelim JD9853-V1.01-prelim § 9.2.12 p. 113] | JD9853-V1.01-prelim |
-| F.B30105-2 | A reload of TIMER1 restarts the time origin the start stage began, so a start-stage t₀ would be lost | [V TRM-RKNANOD-V1.0 timers; D] | TRM-RKNANOD-V1.0 |
+| F.B30105-2 | Today the kernel re-initialises TIMER1 at its entry, restarting the time origin the start stage began, so a start-stage t₀ would be lost | [V MUNIX@8e4d7b4 soc/rknanod/system/system.c:103; V TRM-RKNANOD-V1.0 timers] | MUNIX@8e4d7b4, TRM-RKNANOD-V1.0 |
 | F.B30105-3 | The vendor initialisation commands the panel sequence uses (unlock, page select, gamma) are not documented in the public controller datasheet (its user-command section reads "TBD"); their waits are taken from the stock sequence | [V prelim JD9853-V1.01-prelim § 9.1.2; V AP30-STOCK-FW panel sequence] | JD9853-V1.01-prelim, AP30-STOCK-FW |
 
 ## 3. Derivation
@@ -85,14 +85,17 @@ lives in the kernel and no picture is drawn by start-up (the boot picture is the
 ## 7. Corruption modes
 None: the panel holds no persistent state; a wrong wait shows as a blank or garbled first frame, repaired by the next re-init.
 
-## 8. Open questions
+## 8. Protection and security
+None: timing only. The force_jtag order matters functionally (B3.01.06), not as a defence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Device timeline confirms the panel as the critical path | T.12.013-B | lit ≈ 0.79 s from reset today; overlap visible | panel not critical | O.120206-1/2 value |
 | Cold and warm starts with the minimum timings show no flash or garbage | T.09.103-W | clean first frame in both | flash or garbage | O.120206-2; C-49 closes |
 | Boot timeline with the minimum sequence | T.09.111-D | backlight ≈ t₀ + 240 ms | later | R.120206-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../04-first-set-up/10-board-chips.md) — the panel's first set-up (reset begin, t₀) in the start stage.
 - [B5.01.08 Chip sequences as data: the sequence runner (door operation 8)](../07-door-operations/08-chip-sequences-runner.md) — runs the panel sequence as data for cold start and re-init.
 - [B5.01.07 VOP init and bus timing (door operation 7)](../07-door-operations/07-vop-init-and-timing.md) — the display controller's set-up.
@@ -102,7 +105,7 @@ None: the panel holds no persistent state; a wrong wait shows as a blank or garb
 - [A3.07.03 JD9853 panel: the sleep state machine](../../board/07-jd9853-panel/03-sleep-state-machine.md) — SLPOUT and SLPIN timing.
 - D4.00.02 The boot screen: the first picture as a firmware hook, charged to namix — the firmware's picture, drawn inside SLPOUT's window.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 JD9853-V1.01-prelim ([V prelim] § 9.1.2, § 9.2.12 p. 113, § 10.3.6 fig. 10.7); TRM-RKNANOD-V1.0 (ch4 table 6-1); AP30-EMU-TIMELINE-2026-12;
 AP30-STOCK-FW (panel sequence); MUNIX@8e4d7b4 (boards/ap30/panel/panel.c, soc/rknanod/system/system.c).

@@ -79,7 +79,11 @@ Condition: one speaker, one DAC volume (−24 dB) in REC:T37B.
 ## 7. Corruption modes
 None: no stored state; a wrong level distorts the stream (clipping) or adds noise, recoverable at once.
 
-## 8. Open questions
+## 8. Protection and security
+The analog input is an input on the module's side only: nothing flows from the module into our analog path (the board's settings in
+REC:T36 2026-12-31 changed what the speaker heard, never what the headphones heard from the module). No defence needed; no persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | The module's input clip point | T.03.159-W | connected; 0 dBFS 1 kHz; DAC level in +1 dB steps from −30 dB; recorded on the receiver: a clear clip onset at L_clip | no clipping up to the DAC's 0 dB → run the DAC at full | R.030405-1, F.030405-4 |
@@ -89,7 +93,7 @@ None: no stored state; a wrong level distorts the stream (clipping) or adds nois
 | SD clocks against Bluetooth dropouts | T.03.019-W | fewer dropouts with the clocks gated, or no difference | more with the clocks gated | E.030405-4 |
 | Where the module's AMUX input taps | T.03.032-C | after the amplifier enable, before U7's mute | elsewhere | C-2, D4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](01-identity.md) — the chip's ADC and its AMUX pins.
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — the module's output gate and stream gate.
 - [A3.04.04 Bluetooth profile rules (A2DP, AVDTP, AVRCP) that bind the player](04-profile-rules.md) — what a pause should close.
@@ -103,7 +107,7 @@ None: no stored state; a wrong level distorts the stream (clipping) or adds nois
 - C7.09.05 Levels and headroom: full scale, gain settings, the low gain 0x20 — levels and headroom across the audio path.
 - D1.00.03 Bluetooth level policy: the level the module hears, when it may rise, where the listener's volume acts — the product's fixed Bluetooth level.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

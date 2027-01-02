@@ -66,14 +66,22 @@ None: identity and role give no lever; the levers live in [A3.01.03 CS43198: reg
 |---|---|---|---|---|---|
 | C.030101-1 | the DAC's register state | VD dip below the POR threshold (0.95 V), ESD, a stray I2C write | read-back at level changes, before an unmute and in silence ([A3.01.10 CS43198: faults, and scrubbing by read-back](10-faults-and-scrubbing.md)) | full set-up, muted, at the volume floor | one owner of the bus (R.030101-2) |
 
-## 8. Open questions
+## 8. Protection and security
+Who can reach the DAC: only code that drives I2C1 (K3 native code, or any bug in core-A kernel code; C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix).
+A K1 file author or a K2 confined app cannot, unless they escape. The DAC holds no secret and no firmware, so nothing persists in the chip
+across a power cycle; the harm is acoustic (level), handled in [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md) and
+C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back. Residual: K3 can set any level (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); only the amplifier's own limit
+([A3.02.01 RT6863: identity, outputs and the level it can deliver](../02-rt6863-amplifier/01-identity-and-outputs.md)) bounds it. Detection (not prevention): read-back at level changes,
+before an unmute and in silence; never periodically while music plays (C-16 SETTLED).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Does the volume multiplier keep the low bits at deep attenuation (the datapath itself is 32-bit, F.A30101-1)? | T.03.116-B | −100 dBFS tone at 0 dB and −40 dB volume: noise floor unchanged in absolute µV | floor rises with attenuation | D1; where gain lives (C7.10.02 Output truncation, dither and where gain belongs) |
 | Does the first I2C access after power-up time out reproducibly? | T.03.117-W | one timeout at most, then clean | repeated timeouts | E.030101-2 retry policy |
 | Does GPIO2_2 switch the supply or hold RESET (F.030101-10)? | T.03.002-C (in [A3.01.04 CS43198: power-up and power-down sequences](04-power-sequences.md)) | a regulator enable | a RESET line | the power-up order of A3.01.04 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.01 Board overview](../00-board/01-board-overview.md) — where U4 and Y2 sit on the board.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — the parts list and how each marking was read.
 - [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](../../physics/06-analog-and-audio-physics/02-delta-sigma-dacs.md) — the physics of the converter type.
@@ -85,7 +93,7 @@ None: identity and role give no lever; the levers live in [A3.01.03 CS43198: reg
 - [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](../03-alc5686-usb-audio/01-identity-and-role.md) — the other analog source.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../04-ac6956c-bluetooth/05-timeouts-and-audio-input.md) — the module that hears the DAC's output.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

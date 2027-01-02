@@ -66,7 +66,12 @@ off, lowest clock, core B and its power domain off), which the power-state docum
 ## 7. Corruption modes
 None on our side: its flash and state are unreachable from the RKNanoD.
 
-## 8. Open questions
+## 8. Protection and security
+No control path from the SoC: attacker class K3 cannot touch the chip itself, only switch the USB lines (GPIO0_14) and the audio source
+(GPIO0_12). See [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md). Persistence: none on our side; the
+chip's own state ends with VBUS.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Pin 44 on VBUS or on the battery rail | T.03.039-C | VBUS | the battery rail (then it drains the cell without VBUS: check for a switch) | F.030302-3, energy |
@@ -74,7 +79,7 @@ None on our side: its flash and state are unreachable from the RKNanoD.
 | GPIO1_0's role | T.03.250-B | cell ≈ 3.7 V, charger on, GPIO1_0 1 then 0 for 30 s each with a USB meter: a clean current change → a charge line | no change → not a charge line | R.030302-4 (needs the DAC-mode exception, open decision) |
 | Start-up time from VBUS to enumeration; supply current while playing | T.03.131-D (timestamps of the enumeration) and T.03.039-C (current once pin 44 is known) | enumeration within ~2 s of the switch; current unknown | — | F.030302-5, F.030302-6 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — the board's rails and where VBUS goes.
 - [A3.00.08 Voltage domains, level translation and back-powering](../00-board/08-voltage-domains.md) — back-powering across the chips' boundaries, including the unpowered USB chip.
 - [A3.00.12 Hot-plug events](../00-board/12-hot-plug.md) — what a USB plug or unplug does to the board.
@@ -87,7 +92,7 @@ None on our side: its flash and state are unreachable from the RKNanoD.
 - C9.01.07 The 4.5 s silence after USB power arrives — what the player does with the 4.5 s of silence.
 - C10.05.02 Faults of the other chips, each on its own — how chip faults the kernel cannot reset are handled.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

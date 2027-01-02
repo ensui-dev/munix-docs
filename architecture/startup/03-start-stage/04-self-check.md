@@ -11,7 +11,7 @@ Answer: (1) the image builder stores the CRC-32 of the start stage's loaded code
 first ≈ 40 instructions after the essential entry stores compute the CRC of its own sections and compare; on mismatch it takes the slot
 fallback of B6.00.04 (the other slot). (2) A `manifest` blob carries a build id; the start stage and the main image compare their compiled-in
 build id with it, so an older consistent store table over older blobs cannot pass. Cost: ≈ 60 B of code and ≈ 2 ms at the entry clock of 48 MHz
-(≈ 0.75 ms at 144 MHz); 8 B and one compare for the build id. Status: WORKING.
+(≈ 0.75 ms at 144 MHz); 8 B and one compare for the build id. Today only the per-blob CRC-32 of main exists (**MUNIX, not fixed**). Status: WORKING.
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
@@ -36,7 +36,7 @@ part tiny bounds the residual.
 older blobs passes every check. A build id compiled into the start stage and main, compared with the manifest's, detects any mix of builds
 [D]. Cost: 8 B in each image, one 64-bit compare.
 
-**What it cannot do.** A CRC detects accidents only: any writer can recompute it. Damage inside the ≈ 40 unchecked
+**What it cannot do.** A CRC detects accidents, never a party (C11.04.07 CRC is not integrity: the affine proof; HMAC or a signature against a party): a hostile writer recomputes it (**hardware** (no software can fix it)). Damage inside the ≈ 40 unchecked
 instructions is not detected: that residual is the one only the computer path covers (B2.00.05 R.120106-2).
 
 ## 4. Design rules
@@ -50,7 +50,7 @@ instructions is not detected: that residual is the one only the computer path co
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.120205-1 | rot in the running slot's start stage | self-check fails → boot the other slot | T.12.006-E |
-| E.120205-2 | a valid header over an older body in FW1 during an update | self-check or blob CRC fails → FW2 (m = 0x18DF → 0x18CF, reset) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | T.12.006-E |
+| E.120205-2 | a valid header over an older body in FW1 during an update | self-check or blob CRC fails → FW2 (m = 0x18DF → 0x18CF, reset) | T.12.006-E |
 | E.120205-3 | manifest missing (an old MUNIX image) | refused as a slot for a trial; a running old image is handled by the install service's version rules | T.B3.207-E |
 
 ## 6. Optimisations
@@ -64,21 +64,26 @@ instructions is not detected: that residual is the one only the computer path co
 | C.120205-1 | start-stage bytes | reverted write under a valid header; rot | self-CRC | other slot | header-last order (B7.00.03); scrub (C6.06.09) |
 | C.120205-2 | the blob set of a slot | a consistent older table over older blobs | build id | other slot | R.120205-2 |
 
-## 8. Open questions
+## 8. Protection and security
+Detection of accidents only. A party that writes the slot also rewrites the CRC and the manifest; authenticity at boot is impossible on this
+chip (C11.04.04).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Fault injection: bad start-stage CRC, bad blob CRC → other slot | T.12.006-E | bounded entries (B6.00.04), then a running image or the give-up path | a longer loop | R.120205-1 |
 | Old image without a manifest offered as a trial slot | T.B3.207-E | refused with a reason | accepted | E.120205-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — what runs before the start stage.
 - [B6.00.04 The start stage's attempt counter and slot switch (with a termination proof)](../08-boot-choice/04-attempt-counter-and-slot-switch.md) — what a failed self-check triggers.
 - [B7.00.01 The RKnanoFW container](../09-images-slots-recovery/01-container.md) — which reader checks which part of an image.
 - C6.10.03 The update envelope and the one manifest — the manifest's home.
 - C6.04.02 One check per use: CRC-32/IEEE for records, SHA-256 only for identity, no MAC assumed — why CRC-32/IEEE.
+- C11.04.07 CRC is not integrity: the affine proof; HMAC or a signature against a party — the limit of any CRC.
 - C13.09.01 The builder: its role, what it reads, decides, generates and checks, and its budget report per owner — stores the CRC word and the build id.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (slot try, stage A); MUNIX@8e4d7b4 (soc/rknanod/first/first.c, services/res/res.c, tools/mkimage.py); AP30-INTEGRITY-NOTES
 (CRC cost).

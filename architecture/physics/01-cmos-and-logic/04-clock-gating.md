@@ -156,7 +156,20 @@ Rules that apply this law (home elsewhere):
 | C.010104-2 | watchdog protection | `pclk_wdt` or an ancestor clock gated | none after the fact; a progress check of the watchdog counter from a second context | reboot by the 8 s hardware key cut | R.010104-3; clock-manager refusal (A2.04.08 guard facts) |
 | C.010104-3 | input events | edges on a gated GPIO bank lost | level mismatch at ungate | re-sample | § 3.3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+- A program that can write the CRU can hang the system (gate a RAM or bus) or remove the watchdog (gate its clock): class B/C/S
+  register hazards (A2.04.05 clock death ids). Defence: CRU kernel-only, a clock manager with an owner table and a refusal list;
+  apps and core B cannot form CRU addresses (C4.06.02 security). Cost: one table lookup + compare per gate call (~10 cycles + the APB
+  write). Weakest path: any native code can write the CRU (no MPU); the effect lasts until reset, the 8 s hardware cut ends it (not
+  persistent) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+> ⚠ **Can make the player unusable until reset:** native code that gates a RAM or bus clock hangs the player, and gating the watchdog's clock removes the restart. Holding Power for about 8 s cuts the power and restarts the player.
+
+- Gating a block also removes it as a gadget for an attacker (e.g. `hclk_bootrom` gated makes the ROM unreadable after boot): a
+  minor benefit, not a protection (C11.01.03 loader and maskrom).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -167,7 +180,7 @@ Rules that apply this law (home elsewhere):
 | SARADC settle time after its power bit | **T.11.006-W** | first sample within 1 LSB after ≤ a few µs | first sample wrong for > 100 µs | O.010104-4; E.010104-3 |
 | ADC reference reset state | read-only GRF_VREF_CON row at image entry (home A2.13.02) | one of 0x18 / 0x19 | — | F.010104-14; first battery reading |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](01-switching-energy.md) — α, the clock-tree share and the idle-cycle energies;
   [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](02-leakage-and-temperature.md) — leakage stays when only the clock stops;
@@ -189,7 +202,7 @@ Rules that apply this law (home elsewhere):
   [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../03-clocks-and-oscillators/03-clock-trees-and-dividers.md) — the tree the gates sit in;
   [A2.13.02 SARADC reference: what the converter measures against](../../chip/13-saradc/02-reference.md) — home of the GRF_VREF_CON reset conflict.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 § 3.7, § 4.2, § 12.1 t12-1, ch. 9, ch. 17, ch. 19 § 19.4.1, GRF_VREF_CON, GRF_USBPHY_CON; RKNanoD datasheet V1.8
   t3-5, t3-6, t3-7 and feature list (preliminary).

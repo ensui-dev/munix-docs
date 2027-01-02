@@ -60,13 +60,17 @@ None within the stock loader. An own loader's button check *first* is the struct
 None written by the path itself: it reads the ADC and VBUS and writes only REG3. The restore it enables is covered by B7.00.07 (what a cut
 does to a restore).
 
-## 8. Open questions
+## 8. Protection and security
+The path gives a person holding the player with a cable full read and write of the internal flash without authentication (**hardware** (no software can fix it)); this is the
+owner override kept on purpose (C11.01.03). It cannot be reached by a computer alone.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does the 8 s hold remove the SD NAND's supply? | T.B2.004-M: scope the SD NAND's VCC across the 8 s hold (also listed under C6.05.01's persistence model) | VCC < 0.5 V for ≥ 1 ms | stays at 3.3 V | which device "cut" results count as power cuts |
 | Does the 8 s press leave MaskROM (and a hung PLL)? | T.12.017-W | yes | no exit | MaskROM recovery steps |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.01 The stock loader as a function, and the state it leaves](01-loader-as-a-function.md) — the button check inside the loader's flow.
 - [B2.00.04 Loader USB mode and MaskROM USB: what they expose](04-loader-usb-and-maskrom.md) — what the mode then exposes.
 - [B2.00.07 An own loader: the plan](07-own-loader-plan.md) — a button check first would close the storage-hang gap.
@@ -77,7 +81,7 @@ does to a restore).
 - [A3.11.02 The eight-second power cut](../../board/11-power-key-and-latch/02-eight-second-cut.md) — the external reset.
 - C6.05.01 The persistence model: prefix, subset, bounded window, and where the durability point can move — what counts as a power cut for stores.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-RECOVERY-RECORDS (device results steps 4 and 14, recovery test of 2026-11-18, brick analysis); AP30-LOADER-STUDY (button check,
 what this explains, ROM boot order); AP30-STOCK-FW (key table); RKNANOD-EVK-SCH22 ([S], reference design key ladder);

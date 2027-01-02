@@ -75,19 +75,23 @@ the kernel calls later [D].
 | C.B50109-1 | a DAC or RTC register | a transaction cut by a reset, the slave then misreads the next one | NAK, read-back of the register | recovery + the driver's rewrite | R.B50109-5 |
 | C.B50109-2 | SCL timing | stale divider after a pclk change | out-of-spec SCL (a slave may not answer) | re-time | R.B50109-2 |
 
-## 8. Open questions
+## 8. Protection and security
+The I2C buses reach the DAC (volume is set there) and the RTC. Op 9 sends no data; the volume-limit mechanism is the audio driver's
+(register writes on level change pass its limit). A stray write to CLKDIV or the route bits stops the bus (denial of service). No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Recovery frees an emulated slave holding SDA mid-byte, in ≤ 100 µs; nine-pulse limit honoured | T.B5.149-E | SDA high, STOP seen, ≤ 100 µs | stuck or over time | R.B50109-3 |
 | Init refusals (routes, pads owned elsewhere) and re-time SCL ≤ 400 kHz at every table pclk | T.B5.150-E | as § 4 | a wrong SCL or a missed refusal | R.B50109-1, -2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../../chip/15-i2c/03-bus-recovery.md) and [A2.15.02 I2C timing: SCL generation and specification compliance](../../chip/15-i2c/02-timing-compliance.md) — controller facts.
 - C10.05.04 A stuck I2C bus — when the kernel calls recovery and what it does when it fails.
 - [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../04-first-set-up/10-board-chips.md) — the first recovery.
 - [B5.01.02 Core divider switch within the table (door operation 2)](02-clk-core-div.md) — calls re-time when pclk changes.
 - [B5.01.10 Pin function changes with an owner check (door operation 10)](10-pin-function.md) — pad ownership the route check uses.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · CS43198-DS1156F2 · MUNIX@8e4d7b4 · SPEC:I2C-UM10204 · REC:T22 · REC:T35

@@ -26,7 +26,7 @@ after 2 s of hold, no write of any kind after 4 s, and the audio is silenced bef
 | F.031102-9 | Longest internal-flash commit seen 95 ms; worst card busy allowed 3 s (the card driver's timeout); the DAC's power-down takes 87-95 ms at every rate from −40 dB, 107 ms from −20 dB (a first run's 272.5 ms at 176.4 kHz was the I2S clock at twice the rate, the 176.4 kHz divider error of munix@8e4d7b4, fixed in munix@f475d31; corrected 86.9 ms; its own page: A3.01.04) | [M REC:M12b 2026-12-27; S card timeout; M REC:T22 2027-01-01 page 8, second run 2027-01-01] | `REC:M12b` · `REC:T22` |
 | F.031102-10 | An RC timer varies ± 10-30 % with part tolerances and temperature | [S component tolerances] | `NOTES:research` |
 | F.031102-11 | With D-pad Right held through the cut and USB in → loader mode | [M project recovery tests 2026-11-17/18; V loader behaviour, described in prose] | `NOTES:loader-recovery` |
-| F.031102-12 | MUNIX today: a Power hold of 2 s alone (no other key) starts the power-off once per press; it then writes the play position and settings, waits up to 3.2 s for a running write and drops POWERHOLD after 0.7 s of screen | [V munix@8e4d7b4:services/power/pm.c:148-163, pm.h:74; products/ap30-player/main.c:918-939, 975-986] | `CODE:munix@8e4d7b4` |
+| F.031102-12 | MUNIX today: a Power hold of 2 s alone (no other key) starts the power-off once per press; it then writes the play position and settings, waits up to 3.2 s for a running write and drops POWERHOLD after 0.7 s of screen; there is no 4 s fence, no card-write block after 2 s and no 12 s rule (**MUNIX, not fixed**) | [V munix@8e4d7b4:services/power/pm.c:148-163, pm.h:74; products/ap30-player/main.c:918-939, 975-986] | `CODE:munix@8e4d7b4` |
 
 ## 3. Derivation
 **3.1 Write fence.** Cut at t_cut ≈ 8 s. If power-off begins at t_s and the slowest close-down is a card's 3 s worst busy + a settings commit (95 ms) + the
@@ -76,13 +76,19 @@ None: the cut is hardware; the only lever is to finish early, which R.031102-1 a
 | C.031102-1 | A write in flight | a hold past the fence while a long card busy runs | record CRCs at the next boot | the older copy | R.031102-1 |
 | C.031102-2 | PMU-SRAM breadcrumbs | lost at every cut | a cold-boot signature at the next boot | none (by design) | crash records must not depend on them (A3.11.01 R.031101-3) |
 
-## 8. Open questions
+## 8. Protection and security
+The cut is the owner's last-resort control: it always works whatever the software does, and no app can capture it. A physical attacker can use it to cut power
+at will (the design must be safe against that anyway) and, with Right + USB, to enter loader mode
+(C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence). Nothing of the cut persists except what the cut
+interrupts (C.031102-1). Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Spread of the 8 s cut, battery and USB, warm and cold | T.03.013-W | 8 s ± < 1 s, repeatable, both power sources | a spread > 2 s or a cut < 6 s: lower the fences | R.031102-1, R.031102-6, C-8, C-52 |
 | What drives NPOR; where the 8 s part sits | T.03.017-C and T.03.035-C | an RC or supervisor; the 8 s part on the EN node | a direct link from the long-press part to NPOR (then a reset pulse, not a power cut) | F.031102-4, F.031102-8 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.11.01 Power key and the power latch](01-latch-circuit.md) — the latch and the safe idle.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — the reset classes of the board.
 - [A3.14.02 Hold-up time and the missing brown-out detector](../14-regulators-and-rails/02-hold-up-and-no-bod.md) — what happens as the rails fall.
@@ -96,7 +102,7 @@ None: the cut is hardware; the only lever is to finish early, which R.031102-1 a
 - R1.01.08 C-8 The Power-hold write fence: 4 s, 4.8 s bound or 5 s — the fence times.
 - R1.01.52 C-52 When a continuously high PLAYON proves the input broken (10 s or 12 s) — why 12 s.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

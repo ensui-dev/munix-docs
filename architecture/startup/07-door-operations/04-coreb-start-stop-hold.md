@@ -47,7 +47,7 @@ cost table. Resident. Status: WORKING; the stop order (C-34) is still open.
 | F.B50104-11 | Today every core-B start power-cycles PD_HIGH (cold start); the dispatcher blob (5,768 B in the pre-release build) stays in SYSRAM1 as the copy source | [V] [M] | MUNIX@8e4d7b4 |
 | F.B50104-12 | Core-A copy of SYSRAM → HIGHRAM crosses the bridge at 10.4-12 cycles per word measured at 48 MHz | [M] | REC:M3b |
 | F.B50104-13 | Both boot-ROM MaskROM paths release core B's reset with every clock on: if PD_HIGH is powered, core B runs whatever HIGHRAM holds | [V] | AP30-LOADER-STUDY |
-| F.B50104-14 | Whether SYSRESETREQ stops core B is unknown; PD_HIGH blocks keep running unless reset | [U] | T.S1-07 |
+| F.B50104-14 | SYSRESETREQ does not stop core B (it runs on, with a DMA copy, until the next start); PD_HIGH blocks keep running unless reset | [M REC:T39 (core B); D (other blocks)] | REC:T39; T.S1-07 |
 | F.B50104-15 | Core B owns no global block (no CRU, GRF, PMU, GPIO, WDT or DMAC1 duty); core A powers, clocks and resets PD_HIGH | [D] | § 3 Claim 1 |
 
 ## 3. Derivation
@@ -66,7 +66,7 @@ gap where core B is held and the domain is on — between `prepare` and `release
 `prepare` copies the whole dispatcher, those two words included, and verifies it, so whatever happened to them (overflow, a null store,
 the previous session) core B starts from the stored original. For the first start the stored original is the resident copy in SYSRAM1
 (F.B50104-11). Restarting a core (design, not built) reloads the dispatcher from the firmware image in flash and checks it before release,
-so a copy in RAM that a wild store changed is never the source of a restart; if the check fails the core stays off and sound
+so a copy in RAM that a wild store or an implant changed is never the source of a restart; if the check fails the core stays off and sound
 reports an error. That restart needs one storage read (2-5 ms, inside the fault path's silence); the stop still needs none
 (R.B50104-8). Today every start, restarts included, copies from the resident copy and needs no storage access [D].
 
@@ -83,7 +83,7 @@ bridge, the high matrix and the HIGHRAM resets: if a bridge write hung at the co
 before the stop, and core-A memory it already wrote — the kernel's shadow audit and its "against bugs, not after compromise" scope
 [D; TLA-MODELS-2027-01 model 3 § 4].
 
-**Claim 4: the door never asks core B to park.** A kill exists for a core B that may be hung or running wild; asking it first makes the kill fail
+**Claim 4: the door never asks core B to park.** A kill exists for a core B that may be hung or hostile; asking it first makes the kill fail
 exactly when it is needed (k21) and adds a timeout. Power-off is different: a live, cooperative core B may be asked to park first so it
 ends its accelerator work cleanly (k20 holds). That request is a kernel protocol step (C3.06.09) *before* the same `coreb_stop` call;
 the door's sequence is identical in both cases and holds without cooperation [D]. This is the working position on C-34.
@@ -159,7 +159,14 @@ its step times (TIMER1 ticks per step), so the table becomes a measurement on ev
 | C.B50104-2 | the stored original in SYSRAM1 | wild store or DMA | the door CRC does not cover it; the kernel's dispatcher compare does | planned reboot → reload from the slot | the build's dispatcher record CRC [U: T.B5.123-E] |
 | C.B50104-3 | the dispatcher copy, or core A's progress | a store to HIGHRAM with PD_HIGH off: lost with reads of 0 (REC:T35); with PD_HIGH on and `hclk_cal_core` gated: lost, or a stall (REC:M3, older run; untested since, C-71) | the verify after the copy (reads 0); watchdog + step marker if it stalls | `prepare` again after the power-on is proven; reset if stalled | R.050612-2 order; R.B50104-11; the kernel's guard flag |
 
-## 8. Open questions
+## 8. Protection and security
+Decoder modules fed by hostile files run on core B (today) and it shares all memory (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**): the stop is the only containment the chip offers against it, always available
+from core A, needing no cooperation. It ends every write path core B owns *at the time of the stop* (core, DMAC2/HIFIACC, unclaimed DMAC1
+channels, SFC, EBC); it does not undo CRU, GRF, PMU or NVIC changes core B made before, nor core-A memory it already wrote. The kill theorem
+is therefore stated "against bugs"; after a compromise the kernel's shadow audit and the planned reboot are the remedy. Core B never calls
+the door. No persistence: PD_HIGH contents are lost after 10 ms off.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does SYSRESETREQ stop core B? | T.S1-07 | frozen | still counting | urgency of the start stage's `stop(OFF)` |
@@ -173,7 +180,7 @@ its step times (TIMER1 ticks per step), so the table becomes a measurement on ev
 | SFC/EBC released by core B are held again by `stop` | T.B5.124-E | both in reset and gated after `stop` | either running | R.B50104-3 step (e) |
 | The door's stop sequence in the TLA+ kill model with code on core B programming DMAC1 without a loan and releasing SFC | T.B5.125-H | revocation, quiescence and completion hold with the 1 µs lag wait | any violation | C-34 closing evidence |
 
-## 9. Cross-links
+## 10. Cross-links
 - C3.06.12 Starting a core: the kernel's half (control block, READY protocol, the start code on core B) — the kernel's half: control block, mailbox lines, READY wait and core B's own start; this page owns the mechanics.
 - C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help — when to kill, silence first, the claim table, reclaim, restart budget (its number is still open).
 - C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag — the guard flag and the park request before a power-off.
@@ -187,7 +194,7 @@ its step times (TIMER1 ticks per step), so the table becomes a measurement on ev
 - [B5.01.15 Reset prepare: teardown before a planned reboot or a loader request (door operation 15)](15-reset-prepare.md) — `stop(OFF)` before every planned reboot.
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](01-clk-regime-and-operating-points.md) — core B's divider and HIGHRAM bits inside a relock.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-TRM-RKNANOD-V1.0 · ARMV7M-ARM-DDI0403E · MUNIX@8e4d7b4 · TLA-MODELS-2027-01 · REC:M3 · REC:M3b · REC:T10 · REC:M10a · REC:T26 · AP30-STOCK-FW · · REC:T22 · REC:T35
+TRM-RKNANOD-V1.0 · ARMV7M-ARM-DDI0403E · MUNIX@8e4d7b4 · TLA-MODELS-2027-01 · REC:M3 · REC:M3b · REC:T10 · REC:M10a · REC:T26 · AP30-STOCK-FW · · REC:T22 · REC:T35 · REC:T39
 AP30-LOADER-STUDY · ECHO-MINI-STUDY · AP30EMU · SPEC:RISCV-SBI (HSM extension, for the asynchronous start shape)

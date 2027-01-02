@@ -72,14 +72,18 @@ start and the switch's mute-to-on time waited out, before the gate opens [D].
 ## 7. Corruption modes
 None: the amplifier keeps no state.
 
-## 8. Open questions
+## 8. Protection and security
+K3 can keep the amplifier on (battery drain) or off (silence, Bluetooth dead) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). A nuisance, not lasting harm: nothing persists past the next
+start.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Amplifier quiescent current and each pause step (F.030204-2/-3) | T.03.022-B | a clear drop at the amplifier step, larger than at the DAC step (≈ 8.4 mA × rails per C-25; a typical driver would give 1-3 mA) | < 1 mA everywhere → keep the simple pause | R.030204-1, C-25 |
 | USB DAC route through the amplifier | T.03.130-D | tone audible while the CS43198 NAKs | tone needs GPIO2_2 = 1 | R.030204-2 (C-28 USB part) |
 | The amplifier's start time after GPIO1_4 high | T.03.120-W | ≤ 8 ms (stock's wait) | longer | R.A30204-1's wait |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.02.01 RT6863: identity, outputs and the level it can deliver](01-identity-and-outputs.md) — the chip and its relative's current.
 - [A3.02.02 RT6863: the enable line and the disputed mute line](02-enable-and-mute-lines.md) — the lines that switch it.
 - C4.03.01 Playback, screen off — the playback budget.
@@ -92,7 +96,7 @@ None: the amplifier keeps no state.
 - [A3.04.05 Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](../04-ac6956c-bluetooth/05-timeouts-and-audio-input.md) — where the module listens.
 - C9.04.03 Bluetooth off on USB DAC mode entry; the amplifier on and the CS43198 path down while the mode runs — Bluetooth in USB DAC mode.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

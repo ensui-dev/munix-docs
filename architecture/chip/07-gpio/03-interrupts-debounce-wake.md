@@ -32,8 +32,9 @@ sampler's timer is **WORKING C-13**; the wheel rules follow C-53 / C-54 / C-55 a
 | F.020703-12 | **Wake:** GPIO2 is the only wake source of the chip's low-power mode: per-pin edge pulses ≥ 200 µs through PMU_WAKEUP_CFG1 (rising, one byte per port A-D) / CFG2 (falling), or the GPIO2 combined interrupt through WAKEUP_CFG0 bit 1. In that mode GPIO2's interrupt logic must be clocked; which clock it gets is not documented | [V] [U] → T.02.231-W | TRM-RKNanoD-1.0 ch5.3.3, 5.4, 5.5.2 fig. 5-4 p. 112 |
 | F.020703-13 | Stock's GPIO dispatcher reads INT_STATUS (+0x40), writes EOI (+0x4C) and calls per-pin handlers from a table of 28 slots per bank (although only 26/12/18 pins are bonded); only **IRQ 36 (GPIO2)** is registered, at start-up. EOI has no effect on level sources, so a level source would storm unless its handler masks it | [V] [D] | stock-V1.7.8 · NOTES:specs |
 | F.020703-14 | Stock polls the wheel (its wheel poll routine, GPIO2_0, 2_9) at 5 kHz (TIMER0 every 200 µs) plus every 10 ms key tick | [V] | stock-V1.7.8 |
-| F.020703-15 | munix@8e4d7b4 `services/input/input.c`: wheel edges on GPIO2_0/2_9: mask → edge type → polarity = opposite of the resting level → EOI → INTEN → unmask; re-check EXT_PORT after arming ("moved while arming"); IRQ 36 at `PRIO_FAST` (0x20); one interrupt per movement burst, then 10 kHz sampling on SysTick (edges masked) until 50 ms of quiet (`input.c:59-66`, `INPUT_WHEEL_HZ` 10,000) | [V] | munix@8e4d7b4 |
+| F.020703-15 | munix@8e4d7b4 `services/input/input.c`: wheel edges on GPIO2_0/2_9: mask → edge type → polarity = opposite of the resting level → EOI → INTEN → unmask; re-check EXT_PORT after arming ("moved while arming"); IRQ 36 at `PRIO_FAST` (0x20); one interrupt per movement burst, then 10 kHz sampling on SysTick (edges masked) until 50 ms of quiet (`input.c:59-66`, `INPUT_WHEEL_HZ` 10,000); no storm guard for non-wheel bits ([E], emulator run) **MUNIX, not fixed** | [V] [E] | munix@8e4d7b4 |
 | F.020703-16 | Wheel on the SoC side: phases A = GPIO2_0 (ball B5), B = GPIO2_9 (C5), PMU domain, read with the SoC pulls disabled and still clean (the board has external pull-ups). The encoder's own behaviour lives with the chip: [A3.09.01 ALPS wheel: mechanics and states](../../board/09-alps-wheel/01-mechanics-and-states.md) and [A3.09.02 ALPS wheel: contact bounce](../../board/09-alps-wheel/02-bounce.md); the figures this page uses, as a board statement: 12 detents per revolution, one detent toggles each phase once (2 states of a ×4 decoder), rest mostly at A = B; bounce up to 7 extra edges per detent on A (39 on B once), edges as close as **2 µs**; raw edge interrupts count 3-5× the sampled edges; a 10 kHz sampled ×4 decoder lost no step, also in fast spins | [V] pins · [D from A3.09.01, A3.09.02] encoder figures | REC:T12 · REC:M5 |
+| F.020703-17 | A storm on GPIO2 (level interrupt on a held input) starves core A until the watchdog (a storm masks both watchdog kick paths, idle and timer, C-33); with the WDT clock also gated: a hang that only the 8 s Power hold ends (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) ⚠ **Can make the player unusable until reset:** an interrupt storm with the watchdog's clock also gated keeps core A in its handler and no watchdog restart comes. Holding Power for about 8 s cuts the power and restarts the player. | [E] | emulator test |
 
 
 
@@ -124,9 +125,20 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.020703-1 | interrupt configuration | stray store enabling a level source | IRQ rate counter | mask, log | R.020703-2; kernel-only GPIO |
-| C.020703-2 | availability (core A time) | storm on IRQ 36 (faulty source or bug) | rate counter; watchdog if the idle task starves | watchdog reset (unless the WDT clock is gated: [A2.10.02 Watchdog: clocking](../10-watchdog/02-clocking.md)) | R.020703-2; WDT gate refused by the CRU owner |
+| C.020703-2 | availability (core A time) | storm on IRQ 36 (hostile or buggy) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | rate counter; watchdog if the idle task starves | watchdog reset (unless the WDT clock is gated: [A2.10.02 Watchdog: clocking](../10-watchdog/02-clocking.md)) | R.020703-2; WDT gate refused by the CRU owner |
 
-## 8. Open questions
+## 8. Protection and security
+A storm is a denial of service reachable by any code that can write a GPIO interrupt register ([E], emulator run) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; with the watchdog's clock also
+gated it becomes a permanent hang, so the storm defence depends on the CRU guard too ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)). Defence: kernel-only GPIO (confined apps and
+VM modules cannot form the address), ISR masks foreign bits, rate limit per tick (a few cycles), watchdog kicked by the health path from idle and from the timer path (a storm masks both, C-33) ([A2.10.01 Watchdog: registers and modes](../10-watchdog/01-registers-and-modes.md)).
+
+> ⚠ **Can make the player unusable until reset:** an interrupt storm with the watchdog's clock also gated keeps core A in its handler and no watchdog restart comes. Holding Power for about 8 s cuts the power and restarts the player.
+
+Inputs carry no data; their security relevance is denial of service (a stuck key) and the hardware 8 s cut, always available to a person holding
+the device. A stuck PLAYON (ESD, mux error, leakage) is detected as "PLAYON high > 12 s but no cut happened" (C-52; impossible with a real
+press: the cut fires at ~8 s, repeats ~10.5 s apart while held) → treat PLAYON as broken, power-off by POWERHOLD only, report [D from M] (C8.04.03 The eight-second wall: power-off at 2 s, the fence at 4 s, a boot inside a hold, a held or broken Power input).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Do lines 36-38 reach core B? | T.02.056-W ([A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md)) | either answer is the result (M3b method) | — | R.020703-6 necessity |
@@ -137,7 +149,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](01-banks.md) (registers), [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (lines 36-38, core-B reach), [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../05-pmu/03-sleep-flow.md) (sleep flow, wake registers), [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](../../physics/07-electromechanics-and-perception/01-contact-bounce.md) (contact bounce),
   [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](../../physics/07-electromechanics-and-perception/02-quadrature-encoders.md) (quadrature encoders).
 - Down: C8.04.01 Power key (PLAYON): software debounce, edge-started sampling, and which chords exist (power-key debounce and chords), C8.04.04 The wake path: one wake per burst, the waking press consumed, Power pressed during power-off (wake path), C8.05.02 Wheel sampling: rate from the sampling theorem, only while moving, and which timer does it (wheel sampling), C3.01.06 Storms and minimum inter-arrival: every line has a spacing bound (storms and
@@ -145,6 +157,6 @@ Forced by the facts above; no design choices. Each row names the document that a
 - Sideways: [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](02-rmw-and-ownership.md) (RMW of interrupt registers), [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](../06-grf/06-io-domains.md) (PMU domain = wake domain), [A2.10.02 Watchdog: clocking](../10-watchdog/02-clocking.md) (watchdog clocking vs storms),
   R1.01.13 C-13 SysTick's role: profiling counter only, or the wheel sampler (C-13).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M3b, REC:M5, stock-V1.7.8, REC:T12, munix@8e4d7b4, REC:M5b.

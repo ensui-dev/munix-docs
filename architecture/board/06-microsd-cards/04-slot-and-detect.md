@@ -62,15 +62,15 @@ line is masked until it ends (bounce gives many edges) [D from F.030604-4].
 
 **3.6 Teardown timing today.** The base task's pass that reads the pin open tears the volume down at once (F.030604-12), so a detect glitch
 longer than the gap between two passes (≤ 50 ms, often less) unmounts the card; a glitch shorter than that may pass unseen by the volume but
-still ends a read in flight within ~4 ms (F.030604-17) [D]. Waiting for a stable "out" would survive bumps; a design that waits so also
-compares card identity before re-attaching (C-58).
+still ends a read in flight within ~4 ms (F.030604-17) [D]. Waiting for a stable "out" would survive bumps, but re-attaching after a real swap
+inside that window is safe only with a card-identity comparison (C-58), which today's code does not make (**MUNIX, not fixed**).
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
 | R.030604-1 | Identification must wait for a stable "in" longer than the bounce (≥ tens of ms; choice of 200 or 500 ms: C9.06.01 microSD insertion: the settle bound, the rail dip, and attach only once every part is up) and may retry once on failure | § 3.1 | 4 B timestamp · ~30 B [E] · one GPIO read per pass · 0 | identification of a moving card; spurious failures | WORKING |
 | R.030604-2 | No card clock and no driven lines while the slot is empty; stop the clock after a failed identification | § 3.4 | 0 · ~20 B [E] · 2 register writes per removal · saves the clock's pin power | SD spec § 6.4.2 violated; wasted power | WORKING |
-| R.030604-3 | I/O must fail fast (1 ms of detect "out" ends a wait); dropping the volume is a separate, slower decision (choice of window and re-attach: C-58, C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out") | F.030604-16, F.030604-17 | 8 B · ~40 B [E] · one GPIO read per data wait step · 0 | 200 ms timeout chains; skipped songs on a jolt | OPEN C-58 |
+| R.030604-3 | I/O must fail fast (1 ms of detect "out" ends a wait); dropping the volume is a separate, slower decision (choice of window and re-attach: C-58, C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out" — once card identity is compared) | F.030604-16, F.030604-17 | 8 B · ~40 B [E] · one GPIO read per data wait step · 0 | 200 ms timeout chains; skipped songs on a jolt | OPEN C-58 |
 | R.030604-4 | A command timeout followed by an open detect within 200 ms is a removal, not a card fault; a failure with the detect still closed is answered by one re-identification | F.030604-14 | 0 · ~30 B [E] · 0 · 0 | a removed card reported as broken, or endless retries | WORKING |
 | R.030604-5 | On removal: stop the card clock, abort DMA (full FIFO / DMA reset), fail pending requests "removed", never retry | F.030604-15 | 0 · ~40 B [E] · a few register writes · 0 | a wait on a busy that never ends | WORKING |
 | R.030604-6 | No internal-flash write should start in the first ~50 ms after a detect edge while the insertion dip is unmeasured (choice of window: C6.01.08 Write admission and fences) | § 3.2 | 4 B · ~16 B [E] · one compare per write · 0 | a write during an IO dip | WORKING |
@@ -84,7 +84,7 @@ compares card identity before re-attaching (C-58).
 | E.030604-3 | Contact glitch 20-100 ms | same card, same place | T.10.182-E |
 | E.030604-4 | A different card inserted within the settle window | identity differs → full remount | none |
 | E.030604-5 | Card silent while still in (no answer) | re-identify; after N failures report, stop the clock, ask for re-insertion (no power cycle) | T.03.214-W |
-| E.030604-6 | A damaged card loads its supply | count resets that follow an insertion; refuse power only if the slot supply is switchable | T.03.040-C |
+| E.030604-6 | Card shorts VDD (damaged or hostile) | if the slot shares the IO rail the system browns out; no defence unless the slot supply is switchable (**hardware** (no software can fix it)); count resets that follow an insertion | T.03.040-C |
 | E.030604-7 | Chip in sleep mode with a card inserted or removed | not seen until wake (GPIO0 is no wake source); read the detect again at every wake | none |
 
 ## 6. Optimisations
@@ -100,7 +100,13 @@ compares card identity before re-attaching (C-58).
 | C.030604-1 | Card data in flight and its neighbours | removal during a write | the write-open record (C9.06.04 The persistent "write open" record per card identity, and the card-identity rule) at the next insertion | a volume check before trust | few, batched writes; a "writing" indicator |
 | C.030604-2 | An internal-flash command at insertion | rail dip | CRC error, timeout | retry as a whole | R.030604-6 |
 
-## 8. Open questions
+## 8. Protection and security
+A card is the easiest physical input: anyone can insert one. Electrically, a shorting card can brown out the board if the rail is shared (no
+defence without a switch). Logically: hostile content ([A3.06.01 microSD cards: variety and limits](01-variety-and-limits.md),
+C6.02.04 Hostile volumes: every field checked, every walk bounded). Detect spoofing (a glitching detect line) can
+only cause unmount / remount churn; identity checks stop data mix-ups. Cost: none beyond the rules. No persistence from the detect line itself.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Is the slot VDD switched (PWREN / load switch)? (F.030604-5, -21) | T.03.040-C and T.03.214-W (device variant) | no switch; the card still answers after PWREN 0 | a switch / no answer, then identification works | R.030604-5, E.030604-6 |
@@ -108,10 +114,10 @@ compares card identity before re-attaching (C-58).
 | Rail dip at insertion (F.030604-9) | T.03.215-B | dip < 0.3 V, recovery < 100 µs | below 2.97 V | R.030604-6 |
 | Effect on internal writes | T.03.029-W | 0 mismatches, 0 resets over 20 insertions | a mismatch or reset | R.030604-6 |
 | Detect bounce length (F.030604-8) | T.03.219-W | GPIO0_11 logged at 100 µs through 30 insertions and removals: bursts ≤ 10 ms | bursts > 100 ms | R.030604-1 settle |
-| Detect glitches during playback (C-58) | T.10.182-E | glitches of 20-150 ms do not unmount | — | C-58, R.030604-3 |
+| Detect glitches during playback (C-58) | T.10.182-E | glitches of 20-150 ms do not unmount once a window and an identity check exist | — | C-58, R.030604-3 |
 | GPIO0 clamp values with VD_LOGIC off (F.030604-19) | none (needs a sleep-mode design first; no device test planned) | detect read valid after wake | — | E.030604-7 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../../chip/18-mshc/07-sdmmc-host.md) — the SDMMC host and its CD input.
 - [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../../chip/07-gpio/03-interrupts-debounce-wake.md) — why GPIO0 cannot wake the chip.
 - [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](../../physics/07-electromechanics-and-perception/01-contact-bounce.md) — switch bounce in general.
@@ -119,7 +125,7 @@ compares card identity before re-attaching (C-58).
 - C9.06.01 microSD insertion: the settle bound, the rail dip, and attach only once every part is up — the settle time chosen.
 - C9.06.02 The empty slot and the idle card: no clock into an empty slot, a low-power clock for an idle card — clock and lines with no card.
 - C9.06.03 Card removal is a power cut at any instant: what it can tear, and the only three defences — removal as a chosen power cut.
-- C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out" — I/O failing within ms of removal.
+- C9.06.05 Two time scales: requests fail fast, the volume waits for a stable "out" — once card identity is compared — I/O failing within ms of removal.
 - C9.06.06 Card lost while playing from it: fade within the smallest buffered time, then stop — what playback does when the card goes.
 - C10.06.03 Card removal (and insertion) in the middle of a transfer — removal as a fault.
 - C1.01.27 microSD card and slot — the microSD driver contract.
@@ -127,7 +133,7 @@ compares card identity before re-attaching (C-58).
 - [A3.06.01 microSD cards: variety and limits](01-variety-and-limits.md) — what the card itself may do.
 - [A3.05.03 TM3F04GUAI: power loss and resets during a write](../05-tm3f04guai-sd-nand/03-power-loss-during-write.md) — no power cycle on either host.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

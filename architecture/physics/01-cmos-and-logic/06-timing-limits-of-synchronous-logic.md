@@ -34,6 +34,7 @@ SETTLED (T-144; home C4.01.02).
 | F.010106-12 | Dynamic integer mix: loads ~20-25 %, stores ~10 %, branches ~15-20 % [S]; Thumb-2 -O2 16-bit share ~65 % of ALU instructions [U]. | [S] + [U] | Hennessy & Patterson, *Computer Architecture: A Quantitative Approach*; test T.02.077-H |
 | F.010106-13 | PLL integer mode from 24 MHz: VCO = 24/REFDIV × FBDIV (400-1600 MHz), out = VCO/POSTDIV1/POSTDIV2. **150 MHz is an integer setting** (VCO 600 ÷ 4, or 450 ÷ 3); 144 MHz = VCO 432 ÷ 3 (T-144). 144 is *chosen* for margin below the TRM's "about 150 MHz", not forced (reachable points: A2.04.09 reachable operating points). | [V] + [D] | RKNanoD TRM V1.0 § 3.6, § 3.10; RKNanoD DS V1.8 t3-5 |
 | F.010106-14 | APB access cost measured: core-A APB load (row A) 4.12 cycles at 48 MHz with APB = hclk/2 (= 2.06 pclk) and 15.51 cycles at 200 MHz with APB = hclk/8 (= 1.94 pclk); core-A APB store (row H8) 3.62 / 15.50 cycles; core-B APB load (row G3) 12.4 cycles at core B 48 MHz (259 ns), 12.1 at 100 MHz (121 ns). Other core's RAM: core A → HIGHRAM 7.76-9.37 cycles at 48 MHz, 11.76-14.51 at 200 MHz; core B → SYSRAM0 8.65-9.41 at core B 48 MHz, 5.76-7.26 at 100 MHz; core B at 200 MHz + response: own HIGHRAM 2.25, SYSRAM0 load 10.4 / store 8.7 (home of the table: A2.02.04 crossing cost; APB: A2.02.05 apb access cost). | [M REC:T10 2026-12-21/22, clocks as stated, one unit] | REC:T10 rows A, H8, G3, F1-F4, G1/G2 |
+| F.010106-15 | Measured per piece (core A, code SYSRAM1, data SYSRAM0; 8 copies in a loop minus the same loop of NOPs, a NOP counted as one cycle), cycles at 48 / 100 / 200 MHz (response cycles on at 200): a load and an addition 4 / 4 / 4.9; two loads and two additions 6 / 6 / 10; a store and an addition 2 / 2 / 4; a call and its return 4 / 4 / 8; a branch to the next instruction 2 / 2 / 4; one round of an idle loop 9-15 / 9-15 / 12-22; one JPEG block's transform 5,671 / 5,671 / 8,027. 100 MHz costs exactly what 48 MHz costs | [M REC:T44, one unit] | REC:T44 |
 
 ## 3. Derivation
 
@@ -94,7 +95,9 @@ So 200 MHz + resp is ~18 % **slower** on mix M (150 MHz is 1.22× as fast) and s
 share not taken (cost [U]), a recomputation gives a break-even near **239 MHz**; the conclusion holds for any not-taken cost between
 the taken figures and zero [D]. Per kind of work (work/µs = f / cycles, 200 + resp relative to 150 single-cycle): independent loads
 0.73×, 32-bit ALU 0.67×, taken branches 0.67×, dependent loads 1.00×, load-add-store loop 1.14×, stores 1.18×, PUSH/POP 8 1.27×:
-slower on exactly what a decoder or a kernel fast path is made of. **Core B** [D from the core-B own-RAM row]: own-RAM load
+slower on exactly what a decoder or a kernel fast path is made of. Measured on a real decoder kernel (F.010106-15): one JPEG block's transform
+takes 5,671 cycles at 48 and 100 MHz and 8,027 at 200 MHz + resp, 1.42× the cycles; at 150 MHz with the 48 MHz count that is 37.8 µs against
+40.1 µs [D], and a load with an addition costs 4.9 cycles at 200 MHz against 4 at 48 and 100 MHz [M REC:T44]. **Core B** [D from the core-B own-RAM row]: own-RAM load
 throughput = f/c: 100 MHz 80 M loads/s; 144 MHz single-cycle 115 M/s; 150 MHz single-cycle 120 M/s; 200 MHz + resp 89 M/s; 300 MHz
 + resp 133 M/s. 150 single-cycle gives 1.35× the load rate of 200 + resp at three quarters of the clock; 300 + resp is faster still
 but at 2× the clock of 150 for 1.1× the load rate.
@@ -171,17 +174,28 @@ Rules that apply this law (home elsewhere):
 | C.010106-1 | any SRAM read: code, data, DMA buffers | SRAM access time exceeds the cycle (clock above ~150 MHz without the response cycle; or at the limit with low VDD / high temperature / slow part / droop): sense amplifiers sample too early → wrong bits | none reliable (no ECC/parity); a CRC of code regions after a clock change or periodically from idle catches code damage | reset | R.010106-1/-2; corner stress test before adopting a clock |
 | C.010106-2 | flop state anywhere on the clock | runt clock pulse from a non-glitch-free switch | none (may crash later) | reset | R.010106-3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+- **Silent over-clock as an integrity attack.** Any code that can write CLKSEL0 or GRF_INTER_CON0 can push a RAM past its limit:
+  wrong decode output, corrupted writes to storage, with no fault (class G in A2.04.05 clock death ids) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: CRU and GRF
+  kernel-only; the clock manager refuses a divider that would exceed 150 MHz without the response cycles (A2.04.08 guard facts).
+  Weakest path: any native code can write these registers (no MPU); the damage it causes to storage persists, the over-clock itself
+  ends at reset. Physical clock/voltage glitching remains (C11.01.06 fault injection).
+- **Fault injection (attacker class K7).** The timing law is what voltage and clock glitching exploit: a short dip or a shortened
+  cycle causes setup failures without a reset, since the chip has no brown-out detector or clock monitor (A1.01.08 pvt corners,
+  C11.01.06 fault injection).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| Are cycle counts at 144/150 MHz single-cycle the same as at 48 MHz? | **T.01.104-W**: REC:T10 pages 1 + 5 at 144 and 150 MHz, response bits 12/13/6 clear | every SRAM row within 0.05 cycles of 48 MHz; APB rows ≈ 2 pclk (≈ 56 ns at pclk 36 MHz) | SRAM rows rise (hidden wait states) or any ERR | assumption A1; confirmation of the choice |
+| Are cycle counts at 144/150 MHz single-cycle the same as at 48 MHz? (At 100 MHz they are: every piece of REC:T44 cost the same at 48 and 100 MHz, F.010106-15) | **T.01.104-W**: REC:T10 pages 1 + 5 at 144 and 150 MHz, response bits 12/13/6 clear | every SRAM row within 0.05 cycles of 48 MHz; APB rows ≈ 2 pclk (≈ 56 ns at pclk 36 MHz) | SRAM rows rise (hidden wait states) or any ERR | assumption A1; confirmation of the choice |
 | Is single-cycle at 144/150 MHz error-free at the worst corner? | **T.01.106-W** (related T.08.022-W for HIGHRAM at 133/150 MHz): 30-min SRAM pattern test (walking ones/zeros, address-in-address, checkerboard over all free SYSRAM0/1 and HIGHRAM) at 144 MHz, battery near cut-off, device warmed in a pocket, plus a CRC of the running image every second | zero mismatches | any mismatch: single-cycle limit lower; repeat at 120 MHz | margin; R.010106-4; T-148/T-150 |
 | Real workload 144 vs 200 + resp | **T.01.105-W** | 144 equal or faster | 200 + resp clearly faster | the way back from the choice |
 | Kernel's real instruction mix | **T.02.077-H** (static count + sampled hot paths, C13.04.01 pipeline) | 16-bit share 55-70 % | far outside: recompute § 3.4 | mix M |
 | Cost of a not-taken branch | optional extra row in the REC:T10 image (no id yet; C12.03.02 cost model asks for it) | 1 cycle single-cycle | ≥ 2 cycles | the 239-244 MHz break-even |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — the 6T cell, bit-line discharge and
   sense timing; [A2.03.01 The five RAMs and their ports](../../chip/03-sram-and-boot-rom/01-five-rams-and-ports.md) — the banks, macros and
@@ -205,7 +219,7 @@ Rules that apply this law (home elsewhere):
   — glitch-free switching; R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it
   — the closed clock conflict.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch. 1 (memory organisation), §§ 12.1-12.3.1, ch. 4 GRF_INTER_CON0, § 3.6, § 3.10; RKNanoD datasheet V1.8 t3-1,
   t3-2 (preliminary), t3-5.
@@ -213,4 +227,5 @@ Rules that apply this law (home elsewhere):
 - [S] Rabaey, Chandrakasan, Nikolić, *Digital Integrated Circuits* 2nd ed. ch. 12; Weste & Harris, *CMOS VLSI Design* 4th ed.
   ch. 12; Hennessy & Patterson, *Computer Architecture: A Quantitative Approach*.
 - Device record REC:T10 (R1 2026-12-21, R2 2026-12-22, R3 2026-12-26).
+- Device record REC:T44 (munix docs/t44.md @e578cf4).
 - munix@8e4d7b4: soc/rknanod/clk/clk.c:28, :77-169; soc/rknanod/coreb/coreb.c:209-233.

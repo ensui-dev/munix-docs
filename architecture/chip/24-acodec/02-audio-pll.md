@@ -38,7 +38,7 @@ Status: law and tables SETTLED; the two-entry plan and the lock wait open.
 | F.022402-18 | Lock counts are known only for the **SoC** PLL, and the inputs differ: TRM 3.10.1 "digital lock count of 256 reference periods" vs DS V1.8 table 3-5 "1500 Fref cycles" worst case (at stock REFDIV 6: 375 µs; measured 82 µs on one device run). Whether the ACODEC PLL has any such counter is unknown | [V] + [V prelim] + [M REC:M4D] + [U] | RK-TRM-1.0 3.10.1; RK-DS-1.8 table 3-5; REC:M4D |
 | F.022402-19 | PLL power is not documented; small analog PLLs at a few hundred MHz draw of the order of 1 mA [U, general]. Comparable figure for the SoC's own PLL: VDDHV 1 mA typical at VCO 1000 MHz, 10 µA powered down; its derived power ≈ 2.0-2.6 mW at the VCOs used (A4.01.01) | [U] + [V prelim RK-DS-1.8 table 3-5 note] + [D] | RK-DS-1.8 table 3-5; A4.01.01 |
 | F.022402-20 | Today's audio-clock routine: ungates both clocks; reprograms the PLL only if the entry differs from the one it remembers (a static pointer, cleared at boot); follows the stock order with power-up before release; default 5 ms wait; MODE_CON[5] = 1, CLKSEL3 ÷ 5. Its table: 44.1 and 88.2 kHz → VCO 282.24 MHz code 3 (56.448 MHz); 48 kHz → VCO 368.64 code 0xA (61.44 MHz); 96 and 192 kHz → VCO 368.64 code 9 (122.88 MHz); **176.4 kHz → PREDIV 9, POSDIV 127, VCO 338.67 MHz, code 9 → 112.889 MHz, "63 ppm slow"** (replacing stock's 564.48 MHz entry) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/clk/clk.c |
-| F.022402-21 | Today: the PLL is never powered down when nothing plays (stock neither); the callers stop the stream before retuning | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/clk/clk.c |
+| F.022402-21 | Today: the PLL is never powered down when nothing plays (stock neither) (**MUNIX, not fixed**); the routine does not check that I2S0/I2S1 are stopped before retuning (its callers stop the stream first); it does not read the PLL back before skipping (**MUNIX, not fixed**) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/clk/clk.c |
 | F.022402-22 | The ACODEC ADC path ran at 47,985-48,009 Hz from the PLL in the test images: the ACODEC's own I2S clocking is right | [M REC:M7c, REC:M7d] | REC:M7c, REC:M7d |
 | F.022402-23 | Candidate exact 176.4 kHz settings at PREDIV 125 (f_PFD 192 kHz), untested: POSDIV 1764, VCO 338.688 MHz, code 9 (÷3), CRU ÷5, m 2 → MCLK 22.5792 MHz; or POSDIV 1176, VCO 225.792 MHz, code 3 (÷5), CRU ÷2, m 2. Lock and jitter at f_PFD 192 kHz unknown (a lower f_PFD typically means a narrower loop and more VCO phase noise left unsuppressed) | [D] + [U] + [S Gardner, *Phaselock Techniques*] | — |
 | F.022402-24 | Energy inputs: the PLL's power is not given; a restart costs ≥ 200 µs lock (stock 5 ms) plus the DAC's power-up; the power-down order is DAC ramp mute → amp off → DAC power-down sequence → stop I2S1 and MCLK → **ACODEC PLL off** → DAC supply; a PLL that powers down while the player can start within seconds costs a lock wait on every resume | [U] + [D] | A4.00.01; C4.02.09 |
@@ -137,19 +137,27 @@ are C7.01.05's choices).
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022402-1 | audio clock | the PLL powered down or reset while playing: the PLL output stops → MCLK stops → SCLK/LRCK freeze, the DAC loses its frame clock, the I2S FIFO stops, the DMA stalls with no underrun flag | a DMA-progress watchdog (A2.23.04); a PLLCFG5 read-back | reprogram + lock wait + stream restart | owner-only writes; read-back of PLLCFG0/5 (2 APB loads) |
-| C.022402-2 | audio frequency | the PLL dividers changed while playing: a glide while the loop re-locks, then a new rate; one POSDIV step at 294 = 0.34 % = 5.9 cents; a code change moves the rate by the code ratio (3 → 0xA: ÷5 → ÷6 = −3.2 semitones); a wrong loop-filter or charge-pump setting → slower lock, more jitter, or no lock [D, generic charge-pump PLL] | the measured rate | rewrite + restart | as C.022402-1; R.022402-4 read-back |
-| C.022402-3 | reference | the reference select changed: a self-referenced loop wanders or collapses; an unknown reference | the measured rate | rewrite | R.022402-5 |
-| C.022402-4 | output | the output divider disabled: the output is gated, as C.022402-1 | as C.022402-1 | as C.022402-1 | as C.022402-1 |
-| C.022402-5 | VCO band / test | the VCO band or test fields changed: the VCO in the wrong band → no lock; TEST probably loads the loop-filter node [U] | the measured rate | rewrite defaults | never written (R.022402-5) |
-| C.022402-6 | the whole PLL setting | the codec's own reset or its CRU reset asserted: the PLL to defaults (D4: 44.1 kHz plays at 14.4 kHz, −19.4 semitones) or stopped while held [U] | the measured rate | reprogram (cache invalid: R.022402-4) | never written; single-owner CRU |
-| C.022402-7 | reference clock | the codec's reference clock gated: the VCO drifts to its free-running end, lock lost, MCLK wrong or stopped | the measured rate | ungate + reprogram | single-owner CRU (A2.04.08) |
-| C.022402-8 | MCLK source | the I2S1 MCLK source switched to the crystal: I2S1 MCLK from the 24 MHz oscillator (−14.8 semitones at 44.1, A2.23.02 D6) | the measured rate | rewrite | single-owner CRU |
+| C.022402-1 | audio clock | `PLLCFG5.PLL_PWD` = 1 or `PLL_RESET` = 1 while playing: the PLL output stops → MCLK stops → SCLK/LRCK freeze, the DAC loses its frame clock, the I2S FIFO stops, the DMA stalls with no underrun flag (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | a DMA-progress watchdog (A2.23.04); a PLLCFG5 read-back | reprogram + lock wait + stream restart | owner-only writes; read-back of PLLCFG0/5 (2 APB loads) |
+| C.022402-2 | audio frequency | `PLLCFG1-4` changed while playing: a glide while the loop re-locks, then a new rate; one POSDIV step at 294 = 0.34 % = 5.9 cents; a code change moves the rate by the code ratio (3 → 0xA: ÷5 → ÷6 = −3.2 semitones); wrong PLLCFG1[7:3] (loop filter, charge pump) → slower lock, more jitter, or no lock [D, generic charge-pump PLL] (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | the measured rate | rewrite + restart | as C.022402-1; R.022402-4 read-back |
+| C.022402-3 | reference | `PLLCFG0.PLL_CLKIN_SEL` = 3 or 0/1: a self-referenced loop wanders or collapses; an unknown reference (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | the measured rate | rewrite | R.022402-5 |
+| C.022402-4 | output | `PLLCFG0.PLL_OUTDIV_EN` = 0: the output is gated, as C.022402-1 (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | as C.022402-1 | as C.022402-1 | as C.022402-1 |
+| C.022402-5 | VCO band / test | `VCO_BANDSEL` / `PLL_TEST`: the VCO in the wrong band → no lock; TEST probably loads the loop-filter node [U] (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | the measured rate | rewrite defaults | never written (R.022402-5) |
+| C.022402-6 | the whole PLL setting | `ACODEC_SRST` = 1 or `CRU_SOFTRST3[0]` = 1: the PLL to defaults (D4: 44.1 kHz plays at 14.4 kHz, −19.4 semitones) or stopped while held [U] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | the measured rate | reprogram (cache invalid: R.022402-4) | never written; single-owner CRU |
+| C.022402-7 | reference clock | `CRU_CLKGATE0[14]` clk_acodec = 1: the VCO drifts to its free-running end, lock lost, MCLK wrong or stopped (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | the measured rate | ungate + reprogram | single-owner CRU (A2.04.08) |
+| C.022402-8 | MCLK source | `CRU_MODE_CON[5]` = 0: I2S1 MCLK from the 24 MHz oscillator (−14.8 semitones at 44.1, A2.23.02 D6) (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | the measured rate | rewrite | single-owner CRU |
 | C.022402-9 | driver cache | the "last programmed entry" disagrees with the hardware after a reset or stray write (D5) | a read-back before a skip | reprogram | R.022402-4 |
 
 No persistent state: the PLL registers reset on power loss.
 
-## 8. Open questions
+## 8. Protection and security
+Reach: any code that can form 0x4009xxxx or the CRU window (A2.24.01 § 8). Worst effects: audio denial of service (clock stopped),
+pitch/tempo change (a code change is −3.2 semitones, a reset −19.4), all recoverable by reprogramming; nothing here reaches the ear at a
+higher level than the stream itself (a wrong clock changes pitch, not amplitude), but a stopped or self-referenced clock can make the DAC
+show its clock-fault behaviour (A3.01.10). Containment: kernel-only ACODEC and CRU (software confinement); PLL read-back (detection); the
+played-rate measurement (detection of everything a read-back misses: lock loss, brown-out). Weakest path: kernel bugs and core-B code.
+Persistence: none.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022402-1 | T.A2.540-W (device, trial image): play the rate measurement at 176.4 kHz with PLL entry 0x06/0x24/0x19/code 3 and CKR MDIV 0 | 176,400 Hz ± 15 ppm, no CS43198 ASP error for 10 min | a wrong rate, ASP errors, or audible bit errors (duty cycle too skewed) | C-43; O.022402-1; E.022402-4 |
@@ -159,12 +167,12 @@ No persistent state: the PLL registers reset on power loss.
 | Q.022402-5 | T.03.107-W (device): PREDIV 125, POSDIV 1764, code 9, CRU ÷ 5, MDIV 1 (m 2); measure the rate and listen/measure jitter-related noise | 176,400 Hz ± 15 ppm, clean lock | no lock or audible jitter at f_PFD 192 kHz | C-43 fallback (F.022402-23) |
 | Q.A22402-1 | T.A2.541-W (device): repeat the DAC power-down timing at 176.4 kHz five times with today's entry and once with stock's. **Answered (REC:T22 second run):** with the entry's I2S divider corrected, 86.9 ms like the other rates; the 272.5 ms was the entry (the I2S clock at twice the rate), not the rate | 87-107 ms like the other rates (observed) | — | R.022402-7, F.A22402-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.24.01 ACODEC block: the internal codec, of which only the PLL is used](01-block.md) — registers, clocks, resets; [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](../../physics/03-clocks-and-oscillators/02-plls.md) — the PLL law, lock and loop bandwidth; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) — MODE_CON[5], CLKSEL3; [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md) — PDN_DONE needs running clocks; [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md) — SCLK high/low minimum.
 - Down: C7.01.02 PLL chain and exact rates — the solver; C7.01.03 The rate table — the entries; C7.01.04 Rates the DAC cannot take — refuse or convert; C7.01.05 Measuring the rate actually played — the only lock detector; C7.06.04 Analog hold: power-up, pause, power-down of the DAC and the amplifier and C4.02.09 Analog hold — when the PLL may go down; [B5.01.03 Audio clock: the ACODEC PLL per rate family (door operation 3)](../../startup/07-door-operations/03-audio-clock.md) — PLL programming behind the door; C1.01.20 Audio PLL and the rest of the codec block — the contract.
 - Sideways: [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](../23-i2s/02-framing-and-formats.md) — MDIV and the CRU ÷ 5; [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](../23-i2s/04-start-stop-order.md) — start with the DAC muted; [A2.17.01 No on-chip RTC: wall time from the external RTC and TIMER1](../17-rtc/01-no-on-chip-rtc.md) — the PLL and TIMER1 share the crystal; C10.02.01 PLL loss of lock.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 9.3.1 (pp. 146-148), pp. 178-180, 3.10.1; RK-DS-1.8 table 3-5 ([V prelim]).

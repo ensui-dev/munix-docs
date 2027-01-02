@@ -54,7 +54,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
 | R.020407-1 | Stock's default gate and reset masks (F.020407-9, -10) describe stock's driver set, not any other firmware's: blocks another firmware needs may be held there, and stock-only blocks may be running | § 3.2 | 0 as a fact; the builder generates the table from the driver list (≈ 112 B of masked words) [D] | blocks MUNIX needs left held, or stock-only blocks left running | SETTLED (forced by F.020407-9, -10) | C13 builder (gate/reset table from the driver list); B3.02.05 bus masters and DMA held in reset |
-| R.020407-2 | Stock's field-proven behaviours include defects (RMW of CLKGATE7, core B writing the CRU, an unbounded lock poll with interrupts off, response-cycle thresholds above the TRM): being field-proven does not make them safe to copy | F.020407-2, -7, -15, -16 | 0 [D] | races, a boot hang on a PLL fault, silent SRAM errors at 150-180 MHz | SETTLED (forced by F.020407-2, -7, -15, -16) | B5.00.07 precedents taken apart (stock as a precedent) |
+| R.020407-2 | Stock's field-proven behaviours include defects (RMW of CLKGATE7, core B writing the CRU, an unbounded lock poll with interrupts off, response-cycle thresholds above the TRM): being field-proven does not make them safe to copy | F.020407-2, -7, -15, -16 | 0 [D] | races, a hostile core B reaching every gate, a boot hang on a PLL fault, silent SRAM errors at 150-180 MHz | SETTLED (forced by F.020407-2, -7, -15, -16) | B5.00.07 precedents taken apart (stock as a precedent) |
 
 
 
@@ -69,7 +69,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 ## 6. Optimisations
 | O-id | Change | Gain | Cost | Confidence | Prerequisite | Used by (B/C home, disposition) |
 |---|---|---|---|---|---|---|
-| O.020407-1 | Hold the boot ROM in reset (stock does) and also gate hclk_bootrom after boot | small power; the ROM unreadable at run time | null reads may stall ([A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](04-gates-and-soft-resets.md) E.020404-5) | medium | DWT null watch armed | pending in C4.02.07 gate masks and C2 (null-read stall vs the DWT null-store guard) |
+| O.020407-1 | Hold the boot ROM in reset (stock does) and also gate hclk_bootrom after boot | small power; the ROM unreadable at run time (no ROM gadget for an attacker) | null reads may stall ([A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](04-gates-and-soft-resets.md) E.020404-5) | medium | DWT null watch armed | pending in C4.02.07 gate masks and C2 (null-read stall vs the DWT null-store guard) |
 
 
 
@@ -78,19 +78,26 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020407-1 | a gate bit written by core B (stock) | the CLKGATE7 RMW race (§ 3.1) | none in stock | - | not copied (R.020407-2) |
 
-## 8. Open questions
+## 8. Protection and security
+Stock gives core B, which runs the codecs that parse hostile files, direct CRU access (F.020407-7): a compromised or faulty stock decoder reaches
+every class of [A2.04.05 Clock death and the other dangerous CRU fields](05-clock-death-ids.md). MUNIX removes it (core B has no CRU access; requests go through core A). Stock's bootrom-held-in-reset
+default makes the ROM unreadable and so removes it as a read gadget (O.020407-1).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | None local: stock behaviour is read from the image. The thresholds' consequences (C-3) are tested under [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) / C4.01.02 Core clock regime: single-cycle T-144 as the target, 200 MHz with the response cycle as the way back | - | - | - | - |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.04.01 CRU registers and write-mask semantics](01-registers.md), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](04-gates-and-soft-resets.md), [A2.04.06 Frequency-change procedure](06-frequency-change-procedure.md).
 - Down: [A2.00.14 What stock V1.7.8 does with each block](../00-overview/14-stock-behaviour-per-block.md) (stock behaviour per block).
 - Sideways: [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) (response-cycle thresholds), C1.01.21 Unused blocks: the keep-off policy and the reasons (unused-blocks policy), R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it, C4.01.03 Core B's clock: the shares of the work placed on it, rounded up the T-144 ladder, chosen by the clock handler (core-B clock).
 
+Findings in today's code live in: no owner table for gate/reset ids, no guard against usb480m and no clock-death guard in the API (the response-cycle threshold is fixed at 150 MHz in munix@8e4d7b4) **MUNIX, not fixed**; a lock timeout that must be fatal to the caller's plan (**MUNIX, partly fixed**).
 
-## 10. Sources
+
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): stock-V1.7.8, REC:T0, TRM-RKNanoD-1.0, REC:T40.

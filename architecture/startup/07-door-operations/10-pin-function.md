@@ -37,9 +37,9 @@ direction to the function's idle level first, then mux (the pad never floats or 
 mux back. For the Bluetooth UART the module must be powered before the pads become UART (TX idles high, F.B50110-6): that order belongs to
 op 14, which calls op 10 for the mux [D].
 
-**Claim 3: an owner check catches bugs.** With no MPU any code can store to the GRF directly. The owner table still turns a
-wrong call by a kernel service into a refusal and names it, and the builder's scan keeps non-kernel objects from the door's table; native
-code that stores to the GRF directly bypasses both. The check is named "checked", never "protected" [D].
+**Claim 3: an owner check catches bugs, not attacks.** With no MPU any code can store to the GRF directly. The owner table still turns a
+wrong call by a kernel service into a refusal and names it, and the builder's scan keeps non-kernel objects from the door's table; an
+attacker who can run native code bypasses both (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). The check is named "checked", never "protected" [D].
 
 ## 4. Design rules
 | R-id | Rule | Trace | Cost to follow (RAM B · code B · cycles · battery) | Cost of breaking | Design |
@@ -72,7 +72,11 @@ code that stores to the GRF directly bypasses both. The check is named "checked"
 | C.B50110-1 | a pad's level | unmasked DR/DDR read-modify-write race | idle audit against the table | rewrite | critical section |
 | C.B50110-2 | a pad's function | stray GRF store | idle audit | rewrite from the table | one owner per pad |
 
-## 8. Open questions
+## 8. Protection and security
+Detection only (Claim 3). The weakest path is a direct GRF store by native code, seen at the next audit. The safety of the audio path does
+not rest on this operation: silence is the owners' level operation and the panic path's inline stores.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Owner and function refusals; idle level before mux | T.B5.153-E | as § 4 | a glitch or a missed refusal | R.B50110-1 |
@@ -80,13 +84,13 @@ code that stores to the GRF directly bypasses both. The check is named "checked"
 | Watchdog and GPIO0/1 survival (the GRF and GPIO2 are kept: REC:T40) | T.S1-03 | GPIO0/1 reset | kept | R.B50110-4 |
 | Is GPIO2_1 a second silencer (C-2)? | R2.03.03 row A1 (jack measurement) | — | — | the mute role |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../../chip/06-grf/02-pin-mux-and-pulls.md) and [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](../../chip/06-grf/03-pin-ownership-56-pins.md) — the pad facts.
 - [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../../chip/07-gpio/02-rmw-and-ownership.md) — why DR/DDR need a critical section.
 - [A3.00.04 Pin table (board view)](../../board/00-board/04-pin-table.md) — what each pad drives.
 - [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../04-first-set-up/04-pins-and-board-lines.md) — the power-on pin table.
 - [B5.01.12 PWM block start and stop for the backlight (door operation 12)](12-pwm-block.md), [B5.01.14 Bluetooth module power and UART1 set-up (door operation 14)](14-bt-power-and-uart1.md) — the callers of run-time function changes.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · DS-RKNANOD-V1.8 · MUNIX@8e4d7b4 · REC:M4 · REC:M5 · REC:M7a · REC:M7b · REC:T36 · REC:T37B · REC:T22 · REC:T35 · REC:T40

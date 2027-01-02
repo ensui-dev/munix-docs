@@ -21,7 +21,7 @@ and the attempt pair (208 B); the hand-over record lives in the start stage's RA
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
 | F.120302-1 | PMU-SRAM (64 KiB) survives the watchdog reset and SYSRESETREQ and is lost at power-off | [M REC:M2, REC:M5b] | AP30-RECOVERY-RECORDS |
-| F.120302-2 | On the normal boot path the loader's RAM does not include PMU-SRAM; an oversized request in loader USB mode overruns its buffer into its stack and then PMU-SRAM ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command. | [V AP30-LOADER-STUDY § RAM footprint, § USB service mode] | AP30-LOADER-STUDY |
+| F.120302-2 | On the normal boot path the loader's RAM does not include PMU-SRAM; an oversized request in loader USB mode overruns its buffer into its stack and then PMU-SRAM (**original Hidizs firmware**) ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command. | [V AP30-LOADER-STUDY § RAM footprint, § USB service mode] | AP30-LOADER-STUDY |
 | F.120302-3 | Stock uses a word at the top of PMU-SRAM (0x0309FFF0) and REG3 only; whether stock reads PMU_SYS_REG0-2 or the breadcrumb's block is not checked | [V AP30-STOCK-FW; U → T.12.007-H] | AP30-STOCK-FW |
 | F.120302-6 | Breadcrumb damage: a wild store; noc_remap = 1 (never set); a partial power dip [U]; detection magic + CRC-32 per copy; recovery: the other copy, else "no valid copy" | [D] | — |
 | F.120303-1 | In RMOD = 1 the first watchdog timeout raises the interrupt and the second resets (after 2P) | [V TRM-RKNANOD-V1.0 ch20] | TRM-RKNANOD-V1.0 |
@@ -112,6 +112,7 @@ of the audio service, read while the system runs, so they take neither a breadcr
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
 | E.120302-1 | reset while a breadcrumb copy is written | the other copy is used (the state before the write); not counted as "cold boot" | T.B6.003-E |
+| E.120302-2 | a loader USB request of ≥ 62 sectors overwrote PMU-SRAM before a boot (**original Hidizs firmware**) | no valid copy; force_jtag = 1 after the 8 s hold → POWER_ON | T.B4.002-E |
 | E.120302-3 | stock booted in between and soft-reset into MUNIX | a stale MUNIX breadcrumb may still be valid: its generation does not match the attempt pair's → UNKNOWN, counted once; stock does not touch the block if T.12.007-H confirms | T.12.007-H |
 | E.120303-1 | read from a gated APB slave (UART2 with pclk gated) | no stall is expected (F.B60002-5): the read returns 0 and the caller's non-zero check fails; if a stall is ever seen, class UNRECORDED with the step mark naming UART2 | T.12.023-W |
 | E.120303-2 | core B locked up, core A fine | not a reset of core A; core A's core-B watch handles it (C10.04.04) | T.B6.004-E |
@@ -133,7 +134,11 @@ of the audio service, read while the system runs, so they take neither a breadcr
 | C.120302-1 | a breadcrumb copy | wild store; remap = 1; a partial dip [U] | magic + CRC-32 per copy | the other copy; else POWER_ON / UNKNOWN by Claim 4 | builder placement; remap never set; two copies |
 | C.120302-2 | the breadcrumb forged by native code | a trusted-image bug writes a "clean" breadcrumb | none (PMU-SRAM is writable) | — | no safety limit depends on the class (C7.09.02) |
 
-## 8. Open questions
+## 8. Protection and security
+Classification is advisory; a forged breadcrumb can change only the class, and every reaction that matters for safety applies at every start.
+A hostile host can overrun the loader's USB buffer into PMU-SRAM only in loader mode (**original Hidizs firmware**), which already gives it the whole flash (B2.00.04).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Gated APB read stalls? | T.12.023-W | reads 0, no stall (as REC:T22) | a stall ⇒ watchdog with no interrupt entry | Claim 1's wording |
@@ -144,7 +149,7 @@ of the audio service, read while the system runs, so they take neither a breadcr
 | Core-B lockup does not reset core A | T.B6.004-E | core A notices through its core-B watch | core A resets | E.120303-2 |
 | Answered 2027-01-01 for the GRF: kept across a watchdog reset, so force_jtag = 0 after it (REC:T40); left: GPIO0/1 | T.02.010-W | — | — | C-21 (GPIO0/1 part); Claim 4's watchdog case settled |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](01-no-cause-register.md) — what each piece of evidence proves.
 - C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM — the writer half: layout, intent, teardown-complete flag, panic path.
 - [B4.00.01 The hand-over record: layout, and why each field crosses](../05-handover-record/01-record-layout.md) — `prev_end`, `attempts`, the entry evidence fields.
@@ -157,7 +162,7 @@ of the audio service, read while the system runs, so they take neither a breadcr
 - D1.00.01 Start cap and wait for Play: the values, and what counts as a start — a firmware policy that reads the `clean` bit.
 - D2.00.03 Resume state: what namix keeps, where, when it is written, and what a cut or a reset loses — the resume point's own record.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch4, ch20); ARMV7M-ARM-DDI0403E (B1.5.15); AMBA3-AHB-LITE; AP30-LOADER-STUDY; AP30-STOCK-FW; AP30-RECOVERY-RECORDS
 (REC:M2, REC:M3, REC:M5b, REC:T40); AP30-EMU-TIMELINE-2026-12 (REC:M11a); MUNIX@8e4d7b4 (soc/rknanod/system/system.c).

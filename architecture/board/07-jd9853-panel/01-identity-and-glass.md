@@ -17,7 +17,7 @@ panel's own black mask). The bus is 8-bit i8080, write only (no RD, no TE at the
 | F-id | statement | mark | source key |
 |---|---|---|---|
 | F.030701-1 | Controller: Jadard **JD9853**; the stock init table equals the ER-TFT020A1-4 demo table byte for byte (all vendor registers, both gamma tables) except MADCTL (00 there, A0 here) and the reset pulse | [S research comparison with the reference module's demo init table; V munix@8e4d7b4:boards/ap30/panel/panel.c (the panel's init table)] | `NOTES:research` · `CODE:munix@8e4d7b4` |
-| F.030701-2 | The vendor command space is locked and paged; the data sheet leaves these "user commands" TBD | [V stock V1.7.8; V prelim DS:JD9853-V1.01 § 9.1.2 p. 92, § 9.3 p. 154 (TBD)] | `STOCK:V1.7.8` · `DS:JD9853-V1.01` |
+| F.030701-2 | The vendor command space is unlocked by `DF 98 53` and paged by `DE`; the data sheet leaves these "user commands" TBD | [V stock V1.7.8; V prelim DS:JD9853-V1.01 § 9.1.2 p. 92, § 9.3 p. 154 (TBD)] | `STOCK:V1.7.8` · `DS:JD9853-V1.01` |
 | F.030701-3 | Glass: 2.0" IPS, natively 240 columns × 320 rows (portrait); 296 rows lit; physical rows 296..319 beyond the glass | [M REC:M4n 2026-11-25 R2 (MADCTL sweep, numbered stripes); V prelim DS:JD9853-V1.01 § 2 p. 9 (240 RGB × 320)] | `REC:M4n` · `DS:JD9853-V1.01` |
 | F.030701-4 | Register `C4` third byte 0x94 = 296 lines (0x94 × 2); fits the off-glass rows | [S reference module's demo comment; V prelim DS:JD9853-V1.01 § 9.1.2 (register undocumented)] | `NOTES:research` · `DS:JD9853-V1.01` |
 | F.030701-5 | Stock treats the controller as 320 wide with 296 used: a **24-column offset**; MUNIX uses the same offset | [V stock V1.7.8; V munix@8e4d7b4:boards/ap30/panel/include (PANEL_XOFF 24)] | `STOCK:V1.7.8` · `CODE:munix@8e4d7b4` |
@@ -32,7 +32,7 @@ panel's own black mask). The bus is 8-bit i8080, write only (no RD, no TE at the
 | F.030701-14 | A related player on the same SoC family has two panel variants; without RD the kernel cannot tell a controller apart | [S community notes on that player; D] | `NOTES:research` |
 | F.030701-15 | Data-sheet revision used: JD9853 Preliminary V1.01 (2023-10-11); the vendor ("user") commands are "TBD" in it; the current-consumption rows too | [V prelim DS:JD9853-V1.01 p. 1, § 9.1.2 p. 92, § 10.2 p. 156] | `DS:JD9853-V1.01` |
 | F.A30701-1 | MADCTL 36h: B7 MY (page address order), B6 MX (column order), B5 MV (page / column exchange), B4 ML (vertical refresh order), B3 BGR, B2 MH (horizontal refresh order); A0 = MY + MV | [V prelim DS:JD9853-V1.01 § 9.2.26 p. 136; D] | `DS:JD9853-V1.01` |
-| F.A30701-2 | The controller has a tearing-effect output (modes 1 and 2, on / off by 34h / 35h), one-time-programmable memory, an internal DC/DC and an RC oscillator; operation −40 to 85 °C | [V prelim DS:JD9853-V1.01 § 3 pp. 10-11, § 8.3 p. 66] | `DS:JD9853-V1.01` |
+| F.A30701-2 | The controller has a tearing-effect output (modes 1 and 2, on / off by 34h / 35h), one-time-programmable memory (gamma 1×, VGMP/VGSP/VGMN/VGSN 3×, ID 2×) with an on-chip programming-voltage generator, an internal DC/DC and an RC oscillator; operation −40 to 85 °C | [V prelim DS:JD9853-V1.01 § 3 pp. 10-11, § 8.3 p. 66] | `DS:JD9853-V1.01` |
 
 ## 3. Derivation
 **3.1 Orientation.** MADCTL A0 (stock) against 00 (the reference demo): bits MY and MV set the landscape view (F.A30701-1). The measurement
@@ -72,11 +72,17 @@ area outside is r² (1 − π/4) per corner [D]. Content kept out of circles of 
 |---|---|---|---|---|---|
 | C.030701-1 | Orientation (mirrored or rotated picture) | MADCTL bits corrupted (a reset back to 00, a stray write) | none (write only) | shadow + re-assert ([A3.07.07 JD9853 panel: consequences of a write-only bus](07-write-only-consequences.md)) | C8.01.01 Panel shadows: the shadow is the only truth |
 
-## 8. Open questions
+## 8. Protection and security
+The panel is reachable only through the VOP and GPIO2_15; any native code on core A can draw anything (spoof a system screen) (**app from storage: MUNIX, partly fixed · native app built into the image: MUNIX, not fixed**), but no command
+in the used set writes non-volatile memory [D]. Defence: the display service owns the VOP (builder MMIO scan) and trusted indicators are drawn
+last (C8.07.02). Residual: spoofing by native code in the trusted part; none by confined apps. Persistence: only an OTP write would persist,
+and no used command reaches OTP.
+
+## 9. Open questions
 None open for identity: the controller is settled by the init table, the same as the reference module's except MADCTL (F.030701-1), and the frame-memory depth by the data sheet (18 bit); no rule
 depends on anything further here.
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](../../physics/07-electromechanics-and-perception/04-lcd-physics.md) — how an IPS cell and its drive work.
 - [A2.21.01 VOP in MCU mode: the i8080 display controller](../../chip/21-vop/01-mcu-mode.md) — the VOP's i8080 (MCU) mode that drives the bus.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — the 11 VOP pads and GPIO2_15.
@@ -92,7 +98,7 @@ depends on anything further here.
 - [A3.07.08 JD9853 panel: energy](08-energy.md) — what the panel costs.
 - [A3.08.01 Backlight driver: identity and limits](../08-backlight-driver/01-identity-and-limits.md) — the backlight, a separate part.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

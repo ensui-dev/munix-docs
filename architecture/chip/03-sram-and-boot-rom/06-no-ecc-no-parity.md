@@ -21,7 +21,7 @@ Status: absence of ECC/parity **SETTLED** [V TRM ch12 + whole-text search]; soft
 | F.020306-4 | A read violating the macro's timing returns whatever the sense amplifier resolves to: often right, sometimes wrong, temperature- and voltage-dependent, never signalled; writes are not affected (a write ends inside the macro's own cycle) | [D] | from S Rabaey ch. 12 · Weste & Harris ch. 12 |
 | F.020306-5 | Neutron soft-error rate of bulk-CMOS SRAM: ~10²-10³ FIT/Mbit at sea level, reference flux 13 n·cm⁻²·h⁻¹ (> 10 MeV, New York); earlier research quotes "a few hundred to ~1000 FIT/Mbit" for 55 nm | [S] | Baumann, IEEE TDMR 5(3), 2005 · JEDEC JESD89A · industry surveys |
 | F.020306-6 | Altitude multiplies the rate ×3-4 at 1.5-2 km and ×~300 in an airliner | [S] | JESD89A annex |
-| F.020306-7 | Code + rodata ≈ 224 KiB of 1,024 KiB (22 %) in an earlier layout; the code ledger at munix@8e4d7b4 counts 204,722 B of code (20 %) | [V] | NOTES:specs (architecture overview § 4.1) · ledger-8e4d7b4 |
+| F.020306-7 | Code + rodata ≈ 224 KiB of 1,024 KiB (22 %) in an earlier layout; the code ledger at munix@8e4d7b4 counts 204,722 B of code (20 %) | [V] | NOTES:specs (architecture overview § 4.1) |
 | F.020306-8 | The kernel's CRC-32 scan of code makes a whole pass over 88 KiB every 477 ms for about 1.5 % of the CPU (the pass period is the monitor task's pace, not CPU time: 1.5 % × 477 ms ≈ 7 ms per 88 KiB ≈ 80 ns per byte; the scan uses a 4-bit table, two lookups per byte) | [M] [E] | REC:M11a · munix@8e4d7b4:kernel/guard/src/guard.c |
 | F.020306-9 | CRC-32 has Hamming distance 4 up to 91,607 bits: every 1-3 bit error in a 4 KiB (32,768-bit) chunk is caught | [S] | Koopman, DSN 2002 |
 | F.020306-10 | The MBIST block beside each RAM has no software-visible registers: a factory test path, not a run-time check | [V] | TRM-RKNanoD-1.0 ch12.2 fig. |
@@ -70,7 +70,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | --- | --- | --- | --- |
 | E.020306-1 | Upset in PCM or frame buffer | none: transient click/pixel | — |
 | E.020306-2 | Upset in kernel code | detected by the scan within ≈ 1.1-1.2 s → controlled reboot; may crash first (then fault path) | — |
-| E.020306-3 | Upset in core-B code (HIGHRAM0) | core B's code needs a check of its own; a core-B crash → restart | — |
+| E.020306-3 | Upset in core-B code (HIGHRAM0) | not covered by core A's scan: core B's code needs a check of its own (core B hashes itself and reports; cost [A2.02.02 Masters and slaves: who can reach what](../02-bus-matrix-and-bridges/02-masters-and-slaves.md) § 8) **MUNIX, not fixed**; a core-B crash → restart | — |
 | E.020306-4 | Player used in flight | rate ×~300 (F.020306-6): one upset per weeks of flight; same detection | — |
 | E.020306-5 | Response-cycle margin gone (hot, low battery, 150 MHz single-cycle) | many wrong reads; scan/crash detect some; prevention only | T.02.066-W |
 
@@ -90,7 +90,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020306-1 | one bit anywhere | soft error (neutron, alpha); no ECC/parity | none in hardware; CRC scan for code, checksums for records | reboot (code reloads); records: older slot | R.020306-1/2 |
 | C.020306-2 | reads (code and data) of a whole RAM | timing violation (see [A2.03.02 SRAM response-cycle control](02-response-cycle-control.md) C.020302-1) | crashes, code-scan mismatch | reset | response-cycle rules |
 
-## 8. Open questions
+## 8. Protection and security
+The absence of ECC matters for security in two ways. (1) Fault injection: a physical attacker who glitches the clock or undervolts can flip reads without
+any hardware noticing (C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter) (**hardware**: no software can fix it); the CRC scan is detection only and runs seconds later. (2) There is no rowhammer-style software attack on SRAM
+(F.020306-11), so a program cannot flip other programs' bits by access patterns; its only write path is a store, which software isolation governs.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Margin of the single-cycle SRAM (timing-violation rate at 144/150 MHz, worst corner) | T.02.066-W ([A2.01.02 Pipeline, buses and the timing model](../01-cortex-m3-cores/02-pipeline-and-timing-model.md)) | no error in 30 min | any error | R.020306-4, C-3 |
@@ -98,11 +103,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.02.01 SRAM cell and array](../../physics/02-memory-physics/01-sram-cell-and-array.md) (SRAM cell), [A1.02.04 SRAM soft errors](../../physics/02-memory-physics/04-sram-soft-errors.md) (soft errors), [A1.09.04 Error-detection codes: CRC algebra, Hamming distance, and why a CRC is no integrity check](../../physics/09-mathematics/04-error-detection-codes.md) (error-detection codes), [A2.03.01 The five RAMs and their ports](01-five-rams-and-ports.md) (the five RAMs).
 - Down: C10.03.02 Soft errors in SRAM (soft errors: kernel reaction), C10.02.03 SRAM timing violation (missing response cycle) (SRAM timing violation), C2.07.03 Guard, monitor and seals: detecting damage to kernel memory (guard, monitor, seals), C2.07.01 Memory corruption modes (memory corruption modes).
-- Sideways: [A2.03.02 SRAM response-cycle control](02-response-cycle-control.md) (response cycle), [A2.03.05 PMU-SRAM: the RAM that survives resets](05-pmu-sram.md) (records in PMU-SRAM).
+- Sideways: [A2.03.02 SRAM response-cycle control](02-response-cycle-control.md) (response cycle), [A2.03.05 PMU-SRAM: the RAM that survives resets](05-pmu-sram.md) (records in PMU-SRAM), C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter (fault injection).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M11a, munix@8e4d7b4, ledger-8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M11a, munix@8e4d7b4.

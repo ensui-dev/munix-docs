@@ -102,14 +102,18 @@ removes the loader share on *every* boot instead. Gain of a stub: ≈ 0.3-0.4 s 
 ## 7. Corruption modes
 None: the timeline writes nothing persistent. Corruption during boot is in B7.00.09.
 
-## 8. Open questions
+## 8. Protection and security
+None of the timeline is a security boundary. Fact relevant elsewhere: the loader prints its banner (build date, version, boot device) into
+the Bluetooth module's receive line on every boot (C11.01.03).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Is the loader ≈ 0.3-0.4 s and the panel critical on the device? | T.12.013-B (camera on the backlight or GPIO pulses beside the host log, a cold power-on without cable) | loader ≈ 0.3-0.4 s, lit at ≈ 0.65-0.79 s | loader outside the range, or a card identification > 0.25 s | the value of O.120001-1..3 and of an own loader |
 | Stock boot to menu | T.12.013-B (same run with stock) | longer | — | comparison only |
 | Play → first sample on the device | T.B0.004-D | 45-85 ms | > 100 ms | F.B00005-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) — lock and clocks behind the start stage's figures.
 - [A3.00.06 Resets and safe states](../../board/00-board/06-resets-and-safe-states.md) — the board during the loader's window.
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — what the loader does in its ≈ 0.3-0.4 s.
@@ -117,6 +121,6 @@ None: the timeline writes nothing persistent. Corruption during boot is in B7.00
 - [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../04-first-set-up/10-board-chips.md) — the panel reset edge and t₀.
 - D4.00.02 The boot screen: the first picture as a firmware hook, charged to namix — the first picture (firmware hook).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (boot ROM dump, main flow, hardware bring-up, boot time); AP30-EMU-TIMELINE-2026-12; AP30-RECOVERY-RECORDS; MUNIX@8e4d7b4.

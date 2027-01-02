@@ -102,7 +102,7 @@ converter needs clock edges to complete a transfer; with none it never raises HR
 F.010201-11, watchdog reset). (d) With VDD removed the cross-coupled pair loses both stable states; measured lost after 10 ms
 (F.010201-10). ∎
 **What would break it.** A gated SYSRAM macro that returns garbage instead of stalling (then the failure is silent, not a hang):
-T.01.110-W. How short a PD_HIGH cut still keeps data is A1.02.05's law and T.01.218-D.
+T.01.110-W. How short a PD_HIGH cut still keeps data (remanence) is A1.02.05's law and T.01.218-D.
 
 ### 3.5 Byte enables, and why sub-word sharing is still unproven
 
@@ -159,7 +159,16 @@ treatment, conditions and the entropy use: A1.02.05.
 | C.010201-3 | running code or the crash record | a stray write to a SYSRAM/PMU-SRAM soft-reset bit | watchdog | reboot | nobody writes those bits (E.010201-6) |
 | C.010201-4 | a neighbour byte in a shared word | a byte write implemented as read-modify-write racing another master's byte write [U] | none | none | one writer per aligned word (R.A10201-2); T.02.134-W |
 
-## 8. Open questions
+## 8. Protection and security
+
+Every RAM is reachable by both cores and by every bus master (DMAC1, DMAC2, SFC, EBC); there is no firewall and no MPU on either
+core (F.010201-23). The weakest path into any cell is therefore any native code on either core (attacker class K3, and every bug in
+privileged code) or any DMA programmed with a wrong address: the array offers no containment at all. Defences live elsewhere: the
+builder's placement and gate proofs (R.010201-2), DMA descriptors built only by the kernel (C2.05.03), confinement of untrusted code (C5.00.01). **Persistence:** RAM content survives every soft reset (no reset on the cells), so after a watchdog reset or
+SYSRESETREQ it is attacker-written input (law and rule in A1.02.05; **hardware** (no software can fix it)). The MBIST path has no software interface (F.010201-9): nothing
+to defend or use.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -169,7 +178,7 @@ treatment, conditions and the entropy use: A1.02.05.
 
 The TRM's internal errors (F.010201-22) are recorded as fact-level corrections in R1.05.01.
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up (laws this rests on):**
   - [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](../01-cmos-and-logic/02-leakage-and-temperature.md) — leakage flows while VDD is applied, so clock gating saves dynamic power only.
@@ -194,9 +203,10 @@ The TRM's internal errors (F.010201-22) are recorded as fact-level corrections i
   - [A1.02.02 The SRAM response-cycle model](02-response-cycle-model.md) — turns the read path into the 150 / 300 MHz thresholds and the +1 cycle per NONSEQ read.
   - [A1.02.03 Single-port arbitration: what two masters on one RAM cost](03-single-port-arbitration.md) — what two masters on one port cost.
   - [A1.02.04 SRAM soft errors](04-sram-soft-errors.md) — upset rates and the detection-only policy.
+  - [A1.02.05 SRAM power-up state and data remanence](05-sram-power-up-state-and-remanence.md) — power-up fingerprint and noise, remanence, RAM as attacker-written input.
   - [A1.09.07 Concurrency theory: what two cores without a global monitor can and cannot build](../09-mathematics/07-concurrency-theory.md) — sub-word writes and the single-writer discipline.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0: p. 12 (memory organisation, feature list), § 3.7 (CRU_CLKGATE3-7, SOFTRST), fig 2-1, fig 3-2..3-4 p. 23, ch5 table 5-1,
   ch12 §§ 12.1-12.3 and table 12-1 p. 261.

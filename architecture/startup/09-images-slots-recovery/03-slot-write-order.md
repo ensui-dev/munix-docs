@@ -75,14 +75,18 @@ writes; for a 4 MiB image at ≈ 0.3-0.6 MB/s program rate ≈ 7-14 s of flash t
 | C.120403-1 | the slot being written | torn or reverted writes | the loader (header pair), start-stage self-check, blob CRCs, full verify | the other slot; resume from the install journal | R.120403-1 |
 | C.120403-2 | a piece in RAM before it is written | a wild store, a soft error | manifest check right before the write | re-read the piece | R.120403-3 |
 
-## 8. Open questions
+## 8. Protection and security
+Order protects against accidents only; a hostile writer (K3, K6) writes any slot directly. Claim 3 closes the time-of-check/time-of-use path for
+an update file on a host-writable volume (K4).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Fault injection across every step in the emulator | T.12.006-E | no mixed slot ever accepted | any | R.120403-1 |
 | Durability after read-back, and the program rate | T.B7.004-W (cuts at τ after a read-back on a spare slot tail; needs an explicit decision for the writes) | never lost for τ ≥ settle; ≈ 0.3-0.6 MB/s | lost for small τ | settle time; cost figures |
 | Low battery and read-back mismatch handling | T.B7.005-E | pause and resume; abort after N with the other slot intact | a half-written slot left as the only one | E.120403-3/4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - C6.10.01 The install service: MUNIX to MUNIX, step by step, with cut tables and proofs — the kernel's install service that performs this order.
 - C6.05.04 Proofs: two copies with the header last, and the firmware slots under a loader that checks only the header — the proofs under the prefix and subset persistence models.
 - C6.01.01 A write counts only when the card says it is finished — the completion rule.
@@ -92,7 +96,7 @@ writes; for a 4 MiB image at ≈ 0.3-0.6 MB/s program rate ≈ 7-14 s of flash t
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — the acceptance test this order respects.
 - [B7.00.07 ap30-recovery: seven guarantees, seven gaps](07-ap30-recovery.md) — the tool's order and its gap.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY; AP30-STOCK-FW (update flow); AP30-RECOVERY-TOOL; SD-PLS-3.01 ([S]); FAST13-POWERFAULT ([S]: the FAST 2013 study
 of SSD behaviour under power faults); TRM-RKNANOD-V1.0.

@@ -61,7 +61,7 @@ asking op 1 for every host-clock change, would put card speed classes into the c
 | --- | --- | --- | --- | --- | --- |
 | R.B50105-1 | Op 5 entries: INIT, RESET (CTRL controller/FIFO/DMA, bounded), ABORT (FIFO + DMA reset, bounded), CLOCK(class), WIDTH(1 or 4), POWER(on) — host registers, CLKSEL7 host fields, host gates, microSD host reset release and its pins only | Claim 2 | 0 · ≈ 0.45 KB resident [184 + 212 + 60 B today] · ≥ 0.1 ms INIT · 0 | set-up and card protocol mixed; a storage reset fetched from storage | WORKING |
 | R.B50105-2 | Always resident, never reloaded, no per-operation CRC | Claim 1 | ≈ 0.45 KB resident · 0 · 0 · 0 | no storage recovery | WORKING |
-| R.B50105-3 | CLOCK runs only with the data path idle: data-busy clear (bounded, else BUSY); CLKENA 0 → update → CLKSEL7 → CLKSRC → CLKDIV → update → CLKENA 1 → update; each update bounded (TIMEOUT) | F.B50105-1 (R4) | 0 · 0 · 3 handshakes ≈ 1-9 µs · 0 | a clock change during a data phase: CRC errors, a lost block | SETTLED (forced by F.B50105-1) |
+| R.B50105-3 | CLOCK runs only with the data path idle: data-busy clear (bounded, else BUSY); CLKENA 0 → update → CLKSEL7 → CLKSRC → CLKDIV → update → CLKENA 1 → update; each update bounded (TIMEOUT) | F.B50105-1 | 0 · 0 · 3 handshakes ≈ 1-9 µs · 0 | a clock change during a data phase: CRC errors, a lost block | SETTLED (forced by F.B50105-1) |
 | R.B50105-4 | Card clocks from the board description per point: DS = 24 MHz from the crystal; HS = 36 MHz on T-144 (÷4, bypass); 48 MHz only after the odd-ratio CRC test; any other request → INVALID | Claim 3 | 0 · ≈ 10 B · 0 · 0 | 48 MHz from an odd ratio untested; a card clock above its limit | WORKING |
 | R.B50105-5 | The microSD host's soft reset is released, never asserted; the internal host's reset is never written (no reset is known to reach it); INIT of the internal host changes no pin and no CRU reset | F.B50105-5, -6 | 0 · 0 · 0 · 0 | cutting the internal card mid-programming | WORKING |
 | R.B50105-6 | Op 5 sends no card command and keeps no card state; identification, the busy check before CMD0, CMD12/13 and the write guard are the storage driver's | Claim 2; the card-identification decision | 0 · 0 · 0 · 0 | the command engine duplicated in the door | an open decision |
@@ -92,7 +92,11 @@ asking op 1 for every host-clock change, would put card speed classes into the c
 | C.B50105-1 | a block in flight | clock changed or FIFO reset during a data phase | DCRC/RCRC, the store's CRCs | the driver's retry/recovery | R.B50105-3 |
 | C.B50105-2 | host configuration | stray writer (no MPU) | the kernel's idle audit of FIFOTH/CTYPE/CLKDIV against the last op-5 result | op 5 RESET + INIT | one owner |
 
-## 8. Open questions
+## 8. Protection and security
+The host reaches the IDB and both firmware slots; the only run-time barrier against writes there is the driver's write guard (software).
+Op 5 never issues a command, so it adds no write path. A stray store to the host's CMD register bypasses both (no MPU); detection only.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does any CRU soft reset reach each host (SOFTRST1 bit 1 vs the two hosts)? | T.B5.131-W | bit 1 resets the microSD host only | it resets the internal host too | R.B50105-5 |
@@ -100,7 +104,7 @@ asking op 1 for every host-clock change, would put card speed classes into the c
 | Card and SD NAND at 48 MHz from the odd ÷3 ratio | T.B5.133-W | 0 CRC errors over 1 GiB each at 48 and 36 MHz | any error at 48 | R.B50105-4 |
 | Live hand-over in TRAN on the device | T.S1-08 | TRAN, RCA match | error | R.B50105-7 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../../chip/18-mshc/06-emmc-host.md) and [A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](../../chip/18-mshc/07-sdmmc-host.md) — the controller facts.
 - [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../../chip/18-mshc/04-clocking-and-low-power.md) — cclk_in, CLKDIV, the update handshake.
 - C6.01.05 Recovery from an uncertain card state — the driver's card protocol that calls op 5 for the host part.
@@ -108,6 +112,6 @@ asking op 1 for every host-clock change, would put card speed classes into the c
 - [B3.02.06 First set-up of storage: the internal SD NAND identified once and handed over live; microSD left to the kernel](../04-first-set-up/06-storage.md) — the card handed over live in TRAN.
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](01-clk-regime-and-operating-points.md) — rewrites the CLKSEL7 ratio inside a relock.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · SD-PLS-3.01 · MUNIX@8e4d7b4 · REC:M6a · AP30-LOADER-STUDY · REC:T22 · REC:T35

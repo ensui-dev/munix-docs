@@ -130,7 +130,12 @@ rule (the lowest slot steady for 3 samples, then kept until 3 released samples) 
 | C.021303-2 | the session (unwanted power-off) | one bad low reading trusted | N-of-M rule | — | R.021303-1 |
 | C.021303-3 | UI actions (phantom keys) | DATA = 0 (Right) or a channel mix-up decoded as a key | tag check (A2.13.01 R.021301-1), settled-code rule | none needed | R.021303-2 |
 
-## 8. Open questions
+## 8. Protection and security
+ch1 readings are a keystroke side channel (10 ms timing of every press) and ch0 a weak activity side channel (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); both are kernel-only
+(A2.13.01 R.021301-8). A damaged divider and a hostile channel mix-up are handled by the same plausibility rules (R.021303-1), at a
+comparison per sample. The loader key (Right at boot) is physical-access only (B6.00.06). Weakest path and persistence: as A2.13.01 § 8.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021303-1 | T.A2.514-W (device): hold A, read ch1 at trim 0 and 7 | ratiometric: code unchanged; not ratiometric: ≈ 8 % change | — (either answer sets the margins) | D5, R.021303-5 |
@@ -138,13 +143,13 @@ rule (the lowest slot steady for 3 samples, then kept until 3 released samples) 
 | Q.021303-3 | T.A2.515-W (device): sample ch1 continuously (~75 kS/s polled) for 20 ms across a release of Right, at room temperature and in the cold | an exponential rise; τ / 51 kΩ gives C | a step (no capacitor): transients last one sample | D6, FC-40 |
 | Q.021303-4 | T.01.615-C (board continuity): divider resistance | 200 k / 200 k | other values | F.021303-1, D1-D3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.13.01 SARADC block, clock and conversion timing](01-block-and-timing.md) — converter and timing; [A2.13.02 SARADC reference: what the converter measures against](02-reference.md) — R1/R2 and calibration; [A3.10.01 Key ladder: the circuit](../../board/10-key-ladder/01-circuit.md) — the resistor ladder; [A3.10.03 Key ladder: D-pad Right as the loader key](../../board/10-key-ladder/03-right-key-loader-role.md) — why Right is the 0 V slot.
 - Up (physics): [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — settling and noise.
 - Down: C8.03.01 Key-ladder decoding: the lowest slot steady for three samples names the key — the settled-code rule; C8.03.02 Key-ladder thresholds: borders just below the higher key, margins sized for drift — borders (C-17); C8.03.03 Ladder polling and wake: 1 ms with the screen on, 20 ms or none with it off, never a sleep-mode wake source — rest polling (C-50); C4.04.01 Battery cut-off and the write fence — thresholds and guards; C4.04.02 Software fuel gauge: the right curve, resistance, relaxation — voltage to charge level; C4.03.04 Off and shelf — the divider's drain when off; [B6.00.06 Keys held at boot: what they choose, and why everything else means nothing](../../startup/08-boot-choice/06-keys-held-at-boot.md) — the loader key.
 - Sideways: A4.01.03 State power: what the player draws in each state — the divider drain among the off-state figures.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-DS-1.8 tables 3-1, 3-6 ([V prelim]); RK-TRM-1.0 ch17.

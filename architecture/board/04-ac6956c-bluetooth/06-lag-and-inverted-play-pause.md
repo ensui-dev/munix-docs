@@ -80,14 +80,19 @@ ends, or a wait that does not match 0.3-0.6 s, avoids the systematic collision [
 |---|---|---|---|---|---|
 | C.030406-1 | the module's command queue (owed answers, L ≥ 1) | two frames in one window; a command sent into a word | a `CYOK` to a poll; answers of the wrong kind | polls; a power cycle | R.030406-1..4, R.A30406-2 |
 
-## 8. Open questions
+## 8. Protection and security
+A hostile module can imitate any lag or any word pattern; the content-matching rules make the player converge or restart the module within
+a bound (C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check); no privileged action
+depends on the module's answers. A hostile pattern can force restarts (≈ 7 s without a connection each): annoyance, no persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | The check: how late is the module, and what makes it so | T.03.150-W | as it is: 0 late (as REC:T37); two polls at once and 20 / 60 ms apart: 1 late; 150 ms: 0 | 0 everywhere → spacing is not the cause of F.030406-2; late already as it is → it starts elsewhere | D2, D3 |
 | A poll after a speaker key | T.03.151-W | 0 late with the two-gate driver | 1 late | CALM_MS |
 | Fast presses with a wait that does not match the rhythm | T.A3.404-W (new: presses every 0.5 s for 10 s; driver with send-after-word) | LATE stays ≤ 1, no restart, sound and page agree | LATE grows or a restart | R.A30406-2, O.A30406-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — the two gates and the counting rule that explain the inversion.
 - [A3.04.03 Bluetooth module: what it does with the speaker's keys](03-key-forwarding.md) — the alternating words and the presses the speaker swallows.
 - [A3.04.04 Bluetooth profile rules (A2DP, AVDTP, AVRCP) that bind the player](04-profile-rules.md) — why either side may stop the stream.
@@ -96,7 +101,7 @@ ends, or a wait that does not match 0.3-0.6 s, avoids the systematic collision [
 - C9.05.08 What to change in today's Bluetooth service and driver, and what is already right — the steps from today's driver to counting and the new wait.
 - F1.00.14 Bluetooth playback — the journey the user sees.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

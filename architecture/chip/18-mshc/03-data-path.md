@@ -30,7 +30,7 @@ Status: facts SETTLED by the TRM and recorded rates; the burst-tail and FIFO-ali
 | F.021803-13 | DMA handshake: one request per host, "high level" (table 2-2); the FIFOTH text speaks of burst requests plus single transfers at the end of a packet. With one wire per host, how a tail shorter than a burst is signalled is unknown | [V TRM] + [U] | RK-TRM-1.0 table 2-2, ch10.4 FIFOTH 27:16, 11:0; test T.A2.605-W |
 | F.021803-14 | MUNIX uses DMA only when the byte count is a multiple of 64 and fits its descriptor chain (≤ 10 blocks of 4080 items), and splits DMAC blocks at 4080 items, a whole number of 16-item bursts | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c; soc/rknanod/dmac (RK_DMA_BLOCK_MAX) |
 | F.021803-15 | `dma_enable` (CTRL bit 5) with the CPU also touching the FIFO: "data coherency is lost", no arbitration | [V TRM] | RK-TRM-1.0 ch10.4 CTRL bit 5 |
-| F.021803-16 | BLKSIZ (+0x1C, reset 0x200, 15:0): 512 for every SD block command; 8 for SCR; 64 for SD status / CMD6 status. BYTCNT (+0x20, reset 0x200, 31:0) = BLKSIZ × blocks; **0 = open-ended** | [V TRM] | RK-TRM-1.0 ch10.4 BLKSIZ, BYTCNT |
+| F.021803-16 | BLKSIZ (+0x1C, reset 0x200, 15:0): 512 for every SD block command; 8 for SCR; 64 for SD status / CMD6 status. BYTCNT (+0x20, reset 0x200, 31:0) = BLKSIZ × blocks; **0 = open-ended** | [V TRM] | RK-TRM-1.0 ch10.4 BLKSIZ, BYTCNT; [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) |
 | F.021803-17 | TCBCNT (+0x5C): bytes CIU ↔ card, read in full 32 bits; after a failed write it tells how far the host got, **not** what the card programmed (ACMD22 tells that). TBBCNT (+0x60): bytes host/DMA ↔ FIFO | [V TRM] | RK-TRM-1.0 ch10.4 TCBCNT, TBBCNT; [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) |
 | F.021803-18 | CTYPE (+0x18): bit 0 = 4-bit, bit 16 = 8-bit (EMMC pads only); must equal the card's width (ACMD6) | [V TRM] | RK-TRM-1.0 ch10.5 "Data Transfer Commands" |
 | F.021803-19 | DTO on a DMA read comes only after the DMA has flushed; on a PIO read the driver drains the FIFO remainder after DTO | [V TRM] | RK-TRM-1.0 ch10.5.1 |
@@ -83,7 +83,7 @@ by PIO; SD status (64 B) is exactly one burst.
 | --- | --- | --- | --- | --- | --- | --- |
 | R.021803-1 | One request wire per host: only transfers that are a whole number of FIFOTH bursts can be relied on by DMA; anything else (SCR) by PIO | D5, F.021803-13, F.021803-14 | 0 B · ~8 B [E] · one modulo test per transfer · 0 | a tail that never moves: DMAC never completes, timeout | WORKING (until T.A2.605-W) | C1.01.15 Storage host for the internal flash (EMMC controller), C1.01.16 Storage host for the card slot (SDMMC controller) |
 | R.021803-2 | FIFOTH MSIZE must equal the DMAC burst and divide both watermarks (0x300F0010 for burst 16); FIFOTH may change only between transfers | F.021803-9, F.021803-10 | 0 B · 0 B · 1 AHB store when the burst changes · 0 | DMA waits for a burst that never comes, or reads past the data | SETTLED (forced by F.021803-9, -10) | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked (the DMAC1 service sets the matching burst) |
-| R.021803-3 | BYTCNT = 0 means open-ended: BLKSIZ and BYTCNT must be computed in one place from (n, 512) or the fixed small sizes, and BYTCNT never 0 | F.021803-16 | 0 B · 0 B · 0 · 0 | an open-ended transfer reads or writes until stopped; oversize reads overrun RAM | WORKING | C1.01.15 Storage host for the internal flash (EMMC controller) |
+| R.021803-3 | BYTCNT = 0 means open-ended: BLKSIZ and BYTCNT must be computed in one place from (n, 512) or the fixed small sizes, and BYTCNT never 0 | F.021803-16; [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) C.021808-5/6 | 0 B · 0 B · 0 · 0 | an open-ended transfer reads or writes until stopped; oversize reads overrun RAM | WORKING | C1.01.15 Storage host for the internal flash (EMMC controller) |
 | R.021803-4 | The FIFO has no arbitration between CPU and DMA: CTRL bit 5 set only while DMA moves the data, cleared on every exit; no CPU FIFO access while it is set | F.021803-15, F.021803-25 | 0 B · ~8 B [E] · 2 AHB read-modify-writes per DMA transfer · 0 | "data coherency is lost" | SETTLED (forced by F.021803-15) | C1.01.15 Storage host for the internal flash (EMMC controller) |
 | R.021803-5 | An aborted transfer can leave words in the FIFO: FIFO reset before every data command | E.021803-1 | 0 B · ~8 B [E] · 1 AHB store + poll per data command · 0 | stale words read as data / sent to the card | WORKING | C1.01.15 Storage host for the internal flash (EMMC controller) |
 | R.021803-6 | DMAC1 may stall or lose data on HIGHRAM when PD_HIGH is off or gated (the CPU read zeros and lost stores with PD_HIGH off, a clock-gated AHB target hung the bus; DMAC1 itself not measured): DMA buffers for the hosts only in SYSRAM0 / PMU-SRAM | E.021803-4; [A2.08.05 What each DMA controller reaches](../08-dmac/05-reachability.md) | 0 B · 0 B (placement) · 0 · 0 | a stalled DMAC1 or lost data | WORKING | C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked |
@@ -113,19 +113,28 @@ by PIO; SD status (64 B) is exactly one burst.
 | C.021803-2 | data read back | a stale FIFO word from an aborted transfer | none at the bus | re-read | R.021803-5 |
 | C.021803-3 | data of a read or write | CPU and DMA both moving the FIFO | mismatch / short transfer | retry | R.021803-4 |
 
+FIFO injection and stray FIFO loads (silent, valid CRC): [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) C.021808-9/10.
 
-## 8. Open questions
+
+## 8. Protection and security
+The data path itself moves at most BYTCNT bytes and the DMA descriptor bounds the destination, so a hostile card cannot make the host
+write RAM beyond a request [D from BYTCNT semantics and the descriptor check; [A2.18.07 SDMMC host (0x6002_0000)](07-sdmmc-host.md) § 8]. The FIFO window is the silent path for a
+stray store (valid CRC on injected words): [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) § 8. Weakest path: core-B code (no MPU) can load or store the FIFO
+window and steal or inject words without any trace in the host's status. RAM safety rests on DMAC1's validated transfers
+(C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked); injected data persists on the card.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| Q.021803-1 | T.A2.604-W: after a CMD17 (512 B in the FIFO, PIO, no DMA), read `base+0x400` once and STATUS before and after | `fifo_count` drops by 1 (alias) | count unchanged: only 0x200 is the FIFO, the window is narrower | F.021803-8 |
+| Q.021803-1 | T.A2.604-W: after a CMD17 (512 B in the FIFO, PIO, no DMA), read `base+0x400` once and STATUS before and after | `fifo_count` drops by 1 (alias) | count unchanged: only 0x200 is the FIFO, the window is narrower | F.021803-8; stray-load reach in [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) |
 | Q.021803-2 | T.A2.605-W: DMA read of SCR (8 B) with burst 16 | DMAC never completes (one request wire) | completes → single requests exist | R.021803-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) — BIU and FIFO; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) — the DMA engine; [A2.00.07 DMA request lines](../00-overview/07-dma-request-lines.md) — requests 12/13; [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](../02-bus-matrix-and-bridges/03-arbitration-and-contention.md) — what the DMA costs the core; [A2.01.05 Exception entry, return, tail-chaining and late arrival](../01-cortex-m3-cores/05-exception-entry-exit.md) — interrupt cost.
 - Down: C6.01.06 Read cost and large reads — read-size policy; C6.01.07 The stall budget and the pacing of work that can wait — stalls; C6.01.08 Write admission and fences — writes stay PIO; C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked — validated DMA; C1.01.15 Storage host for the internal flash (EMMC controller), C1.01.16 Storage host for the card slot (SDMMC controller) — driver contracts.
-- Sideways: [A2.08.05 What each DMA controller reaches](../08-dmac/05-reachability.md) — where host buffers may lie; [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) — DTO, HTO, FRUN.
+- Sideways: [A2.08.05 What each DMA controller reaches](../08-dmac/05-reachability.md) — where host buffers may lie; [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) — FIFO stray stores; [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) — DTO, HTO, FRUN.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch10.1, ch10.4 (FIFOTH, BLKSIZ, BYTCNT, TCBCNT, TBBCNT, CTYPE, CTRL bit 5, RINTSTS), ch10.5.1, ch10.5.2; table 2-2.

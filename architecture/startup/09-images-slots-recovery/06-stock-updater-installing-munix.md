@@ -66,20 +66,26 @@ None on the stock side.
 |---|---|---|---|---|---|
 | C.120502-1 | FW1 during the stock copy | a cut | loader: FW1 invalid | MUNIX in FW2 finishes (R.120502-1) | — |
 
-## 8. Open questions
+## 8. Protection and security
+Stock's updater installs any correctly framed file (a host on stock's writable volume, K4; a card, K1): a property of stock that MUNIX cannot
+change while stock runs (C11.02.01). R.B70006-1 keeps a file dropped during a MUNIX session from becoming a stock install later without the
+owner knowing.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Stock accepts 30 MiB and writes only 0-0x1DFFF; a cut in the FW1 copy is finished by MUNIX | T.12.003-E (emulator running stock V1.8.3) | yes; MUNIX completes | refused, a write at ≥ 0x1E000, or no completion | Claim 2, R.120502-1 |
 | MUNIX's first boot lists a second stock-named file | T.B7.006-E | listed with a warning | silence | R.B70006-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.03 The header.size rule: 0x1CFC000, so the first FW2 probe is FW2](../02-loader/03-header-size-rule.md) — the size that makes stock write 30 MiB per slot.
 - [B7.00.01 The RKnanoFW container](01-container.md) — what stock checks in a file.
 - [B7.00.03 Slot write order](03-slot-write-order.md) — the order MUNIX uses to finish the copy.
 - C6.10.02 The install service: official stock from MUNIX, FW1 first — the reverse direction and its stock-named file check.
 - C6.10.05 Update edge cases — further cut cases.
+- C11.02.01 Images and updaters: stock auto-installs any HIFIYFnn.IMG; MUNIX updater rules — stock's updater as an attack path.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-STOCK-FW (update scan, update flow); AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (steps 11-12, test 14); MUNIX@8e4d7b4
 (soc/rknanod/first/first.c).

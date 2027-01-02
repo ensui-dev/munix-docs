@@ -126,7 +126,13 @@ an IT block it restarts), and the architecture allows an abandoned multi-access 
 
 No electrical overstress of the panel from timing alone [D].
 
-## 8. Open questions
+## 8. Protection and security
+
+The bus can only emit bytes to the panel: a hostile writer of VOP registers can spoof or blank the screen, nothing more (the VOP reads nothing
+by itself on the register path). Flooding the VOP stalls only the flooder (plus the § 3.5 latency bound). Containment: one owner (the display
+service); no MMIO for apps (C11.00.06 Boundaries: separate chips, the 8 s circuit, the ROM, software, privilege — and why privilege is none). Cost at run time: none. Persistence: panel registers hold until the panel's reset or power loss.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -135,7 +141,7 @@ No electrical overstress of the panel from timing alone [D].
 | FIFO depth | T.09.010-W | 32 entries | 64 | the drain bound halves |
 | The byte-time law at T-144 points | T.02.101-W (same image, a flush at 144/72/36 MHz) | (S + 3.5)/f within 1 % | a different overhead | § 3.2 table at T-144 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](01-ahb-lite.md) — a full slave stalls its master: the reason for latency inflation; [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../01-cmos-and-logic/01-switching-energy.md) — C·V² per
   transition; [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) — how timing margins move with temperature and supply.
@@ -145,7 +151,7 @@ No electrical overstress of the panel from timing alone [D].
 - **Sideways:** [A1.04.03 Signal integrity: when a wire is a transmission line, and which AP30 buses are margin-limited](03-signal-integrity.md) — ground bounce of 8 lines switching together;
   [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](10-dynamic-io-power.md) — the bus's energy in the IO budget; [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](../07-electromechanics-and-perception/04-lcd-physics.md) — what the panel does with the bytes.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch. 15 (§ 15.1.1, § 15.4, t15-1); JD9853 Preliminary V1.01 § 10.3.1 p. 157, fig. 10.1; Arm DDI 0337G § 5.10 t5-9,
   § 12.11; DDI 0403E.e § A3.5, t B3-1.

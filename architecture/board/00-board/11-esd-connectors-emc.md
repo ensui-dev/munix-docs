@@ -105,14 +105,20 @@ higher DAC level = a better SNR against fixed coupled noise) [D].
 | C.030011-3 | RTC time / CLKOUT | an ESD flip | VL, STOP, BCD checks | treat as unset | [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../15-at85163s-rtc/02-vl-flag-and-trust.md) |
 | C.030011-4 | GRF / GPIO state of board pins | an ESD flip | compare against the pin table | rewrite | A3.00.04 C.030004-1 |
 
-## 8. Open questions
+## 8. Protection and security
+ESD is not an attacker tool worth modelling beyond fault injection
+(C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter — glitching as an attack); the
+relevant overlap is that the same re-assert / read-back machinery that bounds ESD damage also bounds a buggy or hostile write to a
+chip (detection, not prevention); a flipped chip register does not persist across a power cycle, a corrupted flash write does.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Do ESD-class events happen in the field, how often? | T.03.031-D | rare non-zero counts | zero everywhere (or very frequent) | the check points of R.030011-1 |
 | `88` part and clamp voltage; microSD slot protection | none (photo / marking lookup) | TVS | — | F.030011-3 / -7 |
 | SD clocks vs Bluetooth | T.03.019-W | a better link with clocks gated | — | R.030011-4 priority |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../../physics/05-esd-latchup-emc/01-esd.md) — the physics behind D1.
 - [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](../../physics/05-esd-latchup-emc/02-latch-up.md) — why only a power cycle clears it.
 - [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../../physics/05-esd-latchup-emc/03-emc-and-coexistence.md) — the law behind D4.
@@ -125,7 +131,7 @@ higher DAC level = a better SNR against fixed coupled noise) [D].
 - [A3.00.10 IO power (what toggling and fighting pins cost)](10-io-power.md) — the emitters' power.
 - [A3.00.12 Hot-plug events](12-hot-plug.md) — connector events.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

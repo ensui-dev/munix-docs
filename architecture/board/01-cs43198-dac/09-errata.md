@@ -58,21 +58,25 @@ None: DRE off trades dynamic range for the removal of a suspected artefact; it i
 ## 7. Corruption modes
 None: these behaviours change sound quality, not stored state; a reset restores DRE on (F.030109-5).
 
-## 8. Open questions
+## 8. Protection and security
+None: the undocumented registers are reachable only by code that can already write every DAC register (K3), and nothing they hold
+survives a DAC power cycle.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | DRE as the tick source (F.030109-3/-4) | T.03.109-W | 1 kHz fading 0 → −40 dBFS at fixed volume: faint ticks or nothing with DRE on, nothing off | ticks with both → DRE not the cause | R.030109-1 |
 | Detent clicks: SZC vs DRE | T.03.100-W | mode 11 softer; if not, DRE off removes it | neither → core-B ramp | R.030109-1 |
 | Errata from the maker (F.030109-1) | none (a request to the maker) | none exist | a list arrives | every rule here |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md) — the registers these behaviours touch.
 - [A3.01.06 CS43198: soft ramp, zero-cross, auto-mute and volume-step clicks](06-ramps-and-auto-mute.md) — the other suspect for detent clicks.
 - C7.06.05 The DAC's automatic behaviours, set deliberately — whether DRE stays on.
 - [A3.01.10 CS43198: faults, and scrubbing by read-back](10-faults-and-scrubbing.md) — what a reset undoes.
 - [A3.01.11 CS43198: energy per state](11-energy.md) — where the off-state figure is used.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

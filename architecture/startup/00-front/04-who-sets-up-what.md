@@ -62,7 +62,7 @@ that is non-zero only when the step took effect (a status bit, a known identity 
 | SAR-ADC reference (GRF_VREF_CON) | loader writes it; nobody in MUNIX | nobody (the loader's value is kept) | none until something needs it | — | — | — |
 | DAC registers | player | — | DOOR-8 sequences (an open decision) or driver | — | rate-dependent set-up (driver) | EQ presets |
 | USB-audio path (the second audio chip) | untouched | untouched | DOOR-10 (future, the DAC-mode exception) | DAC-mode hand-over (C9) | — | DAC-mode hearing policy |
-| Planned reboot | reboot function | — | DOOR-15 with teardown (B3.02.11) | when to reboot (C10) | panic path inline | — |
+| Planned reboot, loader request | reboot function (no DMA stop at munix@8e4d7b4; **MUNIX, fixed in main (e578cf4; M-215)**) | — | DOOR-15 with teardown (B3.02.11) | when to reboot (C10) | panic path inline | — |
 
 ## 4. Design rules
 | R-id | Rule | Trace | Cost to follow (RAM · code · cycles · battery) | Cost of breaking | Design |
@@ -82,7 +82,10 @@ None: see the per-resource documents.
 ## 7. Corruption modes
 None: see B5.00.03 (register ownership and its audit).
 
-## 8. Open questions
+## 8. Protection and security
+One owner per resource is what makes the audit meaningful: a register that changed without its owner's call is a stray writer (B5.00.03).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Card identification: door or driver | — (open decision) | driver (recommended) | — | the storage row |
@@ -90,13 +93,13 @@ None: see B5.00.03 (register ownership and its audit).
 | DAC-mode switch lines | — (open decision: the DAC-mode exception) | — | — | the USB-audio row |
 | A set-up step on a gated block fails its read-back (emulator) | T.B0.003-E | error returned | "success" | R.B00004-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - C1.00.06 Block ownership table — the same split from the kernel's interfaces.
 - R3.00.16 Owner index — the generated index of owners across all parts.
 - [B3.02.01 First clock set-up: from the ROM's crystal and the loader's 48 MHz to the first operating point](../04-first-set-up/01-clocks.md) — the first row in detail; the other B3.02 documents follow the table's order.
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](../07-door-operations/01-clk-regime-and-operating-points.md) — the door operations, one document each.
 - [B5.00.02 Decision in C, mechanics in B: the pattern for every hardware resource managed at run time](../06-setup-door/02-decision-in-c-mechanics-in-b.md) — the pattern behind the columns.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX@8e4d7b4; AP30-RECOVERY-RECORDS (REC:T22, REC:T35).

@@ -14,12 +14,13 @@ On a start-stage failure the start stage asks the loader for the other slot thro
 board; after **K = 3** attempts it switches slot once (this is also a trial's roll-back), and after K more it takes the **give-up path**: audio
 silenced, POWERHOLD dropped; on battery the player is off; with VBUS the board stays powered, so it shows a fixed recovery screen or stays dark
 and idle until the cable goes, and **never enters loader mode by itself**. It clears 0x18EF (the repeat marker) at entry and records FW2_FAILED.
-**Claim 7: at most 2K + 2 = 8 start-stage entries per power session.** Status: WORKING.
+**Claim 7: at most 2K + 2 = 8 start-stage entries per power session.** Status: WORKING; today's start stage has three load tries and enters loader mode by itself
+when VBUS is present (**MUNIX, not fixed**).
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
-| F.120305-1 | Today the start stage tries the load three times; then, with VBUS present, it drives POWERHOLD and reboots into loader USB mode (marker 0x18AF); without VBUS it drops POWERHOLD; a fault or an unexpected interrupt in the start stage takes the same path ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:40, :109-120, :135-148] | MUNIX@8e4d7b4 |
+| F.120305-1 | Today the start stage tries the load three times; then, with VBUS present, it drives POWERHOLD and reboots into loader USB mode (marker 0x18AF); without VBUS it drops POWERHOLD; a fault or an unexpected interrupt in the start stage takes the same path (**MUNIX, not fixed**) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:40, :109-120, :135-148] | MUNIX@8e4d7b4 |
 | F.120305-2 | Markers at image entry: 0x18DF = FW1 booted normally; 0x18CF = FW2 booted (a trial, or FW1 failed its slot try); **0x18EF = a FW2 try failed and FW1 was booted** (turns the next soft reset into loader USB mode); another value = left by a tool or a bug. The start stage reads FW2's store when m = 0x18CF, else FW1's | [V AP30-LOADER-STUDY § boot markers; V MUNIX@8e4d7b4 soc/rknanod/first/first.c:79-80] | AP30-LOADER-STUDY, MUNIX@8e4d7b4 |
 | F.120305-3 | PMU-SRAM survives SYSRESETREQ and the watchdog reset, and is lost at power loss | [M REC:M2, REC:M5b] | AP30-RECOVERY-RECORDS |
 | F.120305-4 | The watchdog reset's effect on REG3 is not measured | [U → T.12.005-W] | — |
@@ -29,7 +30,7 @@ and idle until the cable goes, and **never enters loader mode by itself**. It cl
 | F.120305-8 | A watchdog reset keeps GPIO2's levels (measured), so POWERHOLD stays high and a watchdog reset on battery is expected to reboot, not power the player off; the board-level result is T.12.008-W | [M REC:T40; U → T.12.008-W] | AP30-RECOVERY-RECORDS |
 | F.B60004-1 | The supply enable is the OR of PLAYON, POWERHOLD and VBUS: with VBUS present, dropping POWERHOLD cannot switch the board off | [S RKNANOD-EVK-SCH22 p. 8; M REC:M5b] | RKNANOD-EVK-SCH22 |
 | F.B60004-2 | Stock booted from FW2 reads all its resources from FW1; a MUNIX FW1 under a stock FW2 makes stock read MUNIX bytes as fonts, strings and overlays | [V AP30-STOCK-FW resource reads] | AP30-STOCK-FW |
-| F.B60004-3 | Loader USB mode gives the attached computer read and write access to the internal flash | [V AP30-LOADER-STUDY § USB service mode] | AP30-LOADER-STUDY |
+| F.B60004-3 | Loader USB mode gives any attached host read and write of the whole internal flash without authentication (**hardware** (no software can fix it)) | [V AP30-LOADER-STUDY § USB service mode] | AP30-LOADER-STUDY |
 
 ## 3. Derivation
 **Policy [D].**
@@ -94,8 +95,9 @@ doubles the time (the table below) [D]. Times per power session with K = 3 (8 en
 garbage, a loop that needs a computer. So steps 4 and 5 ask for the other slot only if it holds a MUNIX manifest with this board's id; a stock
 FW2 is never selected [D].
 
-**Claim 11: the give-up path must not open loader mode, and cannot always power off.** Loader USB mode gives a computer access to the whole
-flash (F.B60004-3), so it is entered only with a person present. With VBUS present
+**Claim 11: the give-up path must not open loader mode, and cannot always power off.** Loader USB mode offers the whole flash to any attached
+host (F.B60004-3); entering it without a person present turns a failure into an open door for a kiosk or a hostile charger, so it is entered only
+with a person present (today's start stage still enters it by itself, F.120305-1: **MUNIX, not fixed**). With VBUS present
 POWERHOLD cannot switch the board off (F.B60004-1), so "power off" is only true on battery; with VBUS the start stage drops POWERHOLD anyway
 (so the board turns off when the cable goes) and waits muted and dark, or shows the recovery instructions if the door validated. A person
 reaches loader mode with D-pad Right + Power (B2.00.05) [D].
@@ -110,7 +112,7 @@ reaches loader mode with D-pad Right + Power (B2.00.05) [D].
 | R.120305-5 | Treat an unknown REG3 value at entry as FW1 and clear it | F.120305-2 | 0 · ≈ 8 B · 0 · 0 | a stale marker steers a later reset | WORKING |
 | R.120305-6 | A trial clears the counter only on self-acceptance, not on reaching RUNNING | Claim 7 | 0 | a late-crashing trial never rolls back | WORKING |
 | R.B60004-1 | The start stage selects the other slot only if it holds a MUNIX manifest with this board's id; a stock or foreign image is never a fallback | Claim 10 | 0 · ≈ 40 B · one manifest read (≈ 1 ms) on the failure path · 0 | a crash loop into stock that needs a computer | WORKING |
-| R.B60004-2 | give_up silences audio, drops POWERHOLD and never writes a loader-mode marker; with VBUS it shows the fixed recovery instructions if the door validated, else stays dark, muted, write-free in WFI until VBUS goes | Claim 11 | 0 · ≈ 40 B (+ the fixed screen table if used) · 0 · idle current with VBUS only | loader mode without a person present | WORKING |
+| R.B60004-2 | give_up silences audio, drops POWERHOLD and never writes a loader-mode marker; with VBUS it shows the fixed recovery instructions if the door validated, else stays dark, muted, write-free in WFI until VBUS goes | Claim 11 | 0 · ≈ 40 B (+ the fixed screen table if used) · 0 · idle current with VBUS only | an unattended, unauthenticated flash door on any host (K4) | WORKING |
 | R.B60004-3 | The attempt counter counts only failures before the kernel's RUNNING state (and, in a trial, every unclean end before acceptance); crashes after RUNNING belong to the loop breaker | Claim 7; B6.00.03 | 0 | two counters racing for the same boots (slot switch vs safe mode) | WORKING |
 
 ## 5. Edge cases
@@ -124,7 +126,7 @@ reaches loader mode with D-pad Right + Power (B2.00.05) [D].
 | E.120305-6 | watchdog reset during a trial on battery powers the player off | next power-on → FW1; as E.120305-5 | T.12.008-W |
 | E.B60004-1 | the kernel finds no compatible door (END_NO_DOOR) at every boot | HANDOVER class, counted; after K a switch to the other slot (if a MUNIX image for this board); after K more the give-up path | T.S1-10 |
 | E.B60004-2 | FW2 holds a stock image and FW1's MUNIX start stage fails | no switch to FW2 (Claim 10); give-up path after K | T.B6.007-E |
-| E.B60004-3 | give-up with the cable in | no loader mode; dark or the recovery screen; off when unplugged | T.B6.008-E |
+| E.B60004-3 | give-up with the cable in a kiosk or a charger | no loader mode; dark or the recovery screen; off when unplugged | T.B6.008-E |
 | E.B60004-4 | reset while the attempt pair is written | the other copy is used; at worst the count is one lower (one extra entry, the bound becomes 2K + 3) | T.B6.003-E |
 | E.B60004-5 | both attempt-pair copies destroyed at every boot, in both slots, no power-on | must end in the give-up path within a fixed number of entries; OPEN: the listing switches slots at every entry for ever (SWITCHED lost with the pair); with the candidate's "lost once" bit, give_up at the second loss | T.B4.006-E, T.12.007-H |
 
@@ -136,7 +138,14 @@ None: the policy adds ≈ 150 B of start-stage code [D estimate] and one PMU-SRA
 |---|---|---|---|---|---|
 | C.120305-1 | the attempt pair | torn write, wild store | magic + CRC per copy | the other copy; both bad → {0} only if force_jtag read 1 at entry (a power-on), else {attempts = K} (step 2; B4.00.03 Claim 4: switches at once, SWITCHED lost, OPEN) | two copies; one writer (the start stage) |
 
-## 8. Open questions
+## 8. Protection and security
+A native-code attacker (K3) can set REG3 or the pair to steer the slot choice: availability only, since K3 can write the slots anyway (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Nothing
+here authenticates. The give-up path no longer offers loader mode to an unattended host (Claim 11; not built at munix@8e4d7b4: **MUNIX, not fixed**), which closes a path for an attached host that a failure
+(a worn card, a bad update) used to open.
+
+> ⚠ **Can make the player unusable until reset:** the marker decides what the next reset starts (loader USB mode, FW2 again, or MaskROM USB). Holding Power for about 8 s clears it and starts FW1; with D-pad Right held it lands in loader USB mode.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Termination under injected faults: bad start-stage CRC, bad blob CRC, END_NO_DOOR, hang after the counter, hang before it, both slots bad (needs the emulator's loader model, T.B2.001-E) | T.12.006-E | ≤ 2K + 2 entries, then a running image or the give-up path; a hang before the counter needs the (emulated) 8 s hold | a longer loop, or any path into loader USB mode | R.120305-1 |
@@ -146,7 +155,7 @@ None: the policy adds ≈ 150 B of start-stage code [D estimate] and one PMU-SRA
 | Spurious failure rate | T.B6.005-D | p ≤ 10⁻² | higher (raise K) | Claim 9 |
 | Is one of PMU_SYS_REG0-2 unused by the stock firmware and the loader (home for the "pair was lost once" bit)? | T.12.007-H | one is free | all used | Claim 7's open case (B4.00.03 Claim 4) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B4.00.03 A missing or wrong hand-over: counted reset, and the named end state that cannot loop](../05-handover-record/03-failure-policy-and-end-state.md) — the kernel's END_* reasons and the same give-up end state.
 - [B6.00.02 Reading the evidence and classifying the last reset](02-classification.md) — START_FAIL and HANDOVER.
 - [B6.00.03 The boot-loop breaker](03-boot-loop-breaker.md) — the counter for crashes after RUNNING.
@@ -158,7 +167,7 @@ None: the policy adds ≈ 150 B of start-stage code [D estimate] and one PMU-SRA
 - C6.05.04 Proofs: two copies with the header last, and the firmware slots under a loader that checks only the header — the slot proofs this policy relies on.
 - [B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](../02-loader/05-recovery-path.md) — the person's way into loader mode after a give-up.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (boot markers, USB service mode); AP30-STOCK-FW (resource reads); AP30-RECOVERY-RECORDS (REC:M2, REC:M5b, REC:T40, REC:M13a);
 AP30-EMU-TIMELINE-2026-12; RKNANOD-EVK-SCH22 ([S], supply OR); MUNIX@8e4d7b4 (soc/rknanod/first/first.c).

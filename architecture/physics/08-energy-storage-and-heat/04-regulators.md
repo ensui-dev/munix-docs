@@ -32,7 +32,7 @@ is in or the key is held, and a watchdog reset on battery may be a power-off.
 | F.010804-10 | CS43198: below VP 3.3 V with HV_EN = 1 its internal 3.0 V LDO (VP_LDO) drops out and peaks above −11 dBFS (Class H mode 0) can clip; its typical connection shows "Battery (3.0 V-5.25 V)" on VP; the AP30's VP wiring [U]. An AO3415-class R_DS(on) ≈ 0.05 Ω [S]. On VD < 0.95 V its own POR returns it to reset values (muted, −60 dB volume code 0x78, all blocks powered down). (home: [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md)) | [V] / [U] / [S] | CS43198 DS1156F2 § 4.3, t3-2, t4-2, fig. 2-1, t3-16 |
 | F.010804-11 | SD-NAND write busy phase 1-95 ms. (home: [A3.05.01 TM3F04GUAI: identity and geometry](../../board/05-tm3f04guai-sd-nand/01-identity-and-geometry.md)) | [M REC:M12b] | REC:M12b |
 | F.010804-12 | No on-chip brown-out detector: the only power-on reset input is the external NPOR pin; no BOR register. | [V absence] | RKNanoD TRM V1.0 §§ 3.4, 3.8 (fig. 3-5, 3-7) |
-| F.010804-13 | The RKNanoD's VBUS ball has a 5 V absolute maximum; a USB source may deliver up to 5.25 V steady state and more during hot-plug; software sees only GRF_SOC_USB_STATUS bit 1 (B-session valid); no over-voltage information reaches it. | [V prelim] (DS) / [V] (USB, TRM) | RKNanoD DS V1.8 t3-1; USB 2.0 § 7.2.1; RKNanoD TRM V1.0 ch. 4 |
+| F.010804-13 | The RKNanoD's VBUS ball (K4) has a 5 V absolute maximum; a USB source may deliver up to 5.25 V steady state and more during hot-plug; software sees only GRF_SOC_USB_STATUS bit 1 (B-session valid); no over-voltage information reaches it. | [V prelim] (DS) / [V] (USB, TRM) | RKNanoD DS V1.8 t3-1; USB 2.0 § 7.2.1; RKNanoD TRM V1.0 ch. 4 |
 | F.010804-14 | Light-load buck efficiency 80-90 % at tens of mA, 50-70 % below ~1 mA; quiescent current tens of µA. | [S] / [U] | typical buck datasheets |
 
 ## 3. Derivation
@@ -160,7 +160,17 @@ software cannot help and sees only B-session valid (F.010804-13).
 | C.010804-3 | data written during the sag | logic out of specification before the regulator collapses (case (b) of § 3.6) | record CRC + sequence; clean-shutdown mark | discard | R.010804-3 |
 | C.010804-4 | DAC configuration (safe direction) | VD below 0.95 V → DAC POR | register read-back at the next level change, before unmute or in silence (never periodically during music, C-16) | re-init | C10.05.03 Configuration scrubbing |
 
-## 8. Open questions
+## 8. Protection and security
+
+- **Hostile or broken charger (VBUS above spec):** protection is the charger's input limit and whatever sits in front of the SoC's VBUS ball;
+  software cannot react faster than hardware.
+- **Voltage glitching (attacker class K7 on BAT+ or VBUS):** with no on-chip BOD a short dip can corrupt execution without resetting the
+  chip; the chip offers no defence; a music player holds little worth this (C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter). Detection only.
+- A hostile USB host cannot switch the player off, nor on except through VBUS (which only powers it).
+- POWERHOLD (GPIO2_6) reachable by native code or DMA powers the player off on battery (power and battery lines;
+  **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**): GPIO2 belongs to the kernel with one writer ([A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../../chip/07-gpio/02-rmw-and-ownership.md)).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -170,7 +180,7 @@ software cannot help and sees only B-session valid (F.010804-13).
 | Which part makes which rail? | **T.01.811-C**: continuity of U12-U16 outputs | rails identified | — | § 3.1 factors, § 3.3 dropout term |
 | Clean undervoltage reset or out-of-spec execution? | **T.01.114-B** (bench supply on the battery pads) | clean reset, no pattern error before | pattern errors first | R.010804-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.14.01 Regulators and rails](../../board/14-regulators-and-rails/01-ldo-and-rails.md) — which parts might make which rail, and the one margin table of § 3.3; [A3.14.02 Hold-up time and the missing brown-out detector](../../board/14-regulators-and-rails/02-hold-up-and-no-bod.md) — hold-up and the missing
   brown-out detector on this board; [A3.00.05 Power tree](../../board/00-board/05-power-tree.md) — the power tree; [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](01-li-ion-cells.md) — the cell's loaded voltage and R_path.
@@ -183,7 +193,7 @@ software cannot help and sees only B-session valid (F.010804-13).
   lever; [A1.01.08 PVT corners: why "works on one unit at room temperature" proves little, and which rules need margins](../01-cmos-and-logic/08-pvt-corners.md) — corners of supply and temperature; R1.01.08 C-8 The Power-hold write fence: 4 s, 4.8 s bound or 5 s — conflict C-8; R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — conflict C-12; R1.01.40 C-40 The 100 ms write blackout around VBUS edges: when it applies —
   conflict C-40.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD DS V1.8 t2-2, t2-6, t3-1, t3-2, t3-3, § 1.2 (electrical tables preliminary); RKNanoD TRM V1.0 §§ 3.4, 3.8, fig. 3-5, 3-7, ch. 4;
   CS43198 DS1156F2 § 4.3, t3-2, t3-3, t3-16, t4-2, fig. 2-1; JD9853 Preliminary V1.01 § 10.3.1; ALC5686-CG Rev 0.10; USB 2.0 § 7.2.1;

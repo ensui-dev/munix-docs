@@ -64,7 +64,7 @@ records, DMA descriptors): a flip there is acted on. Per device, the chance that
 **Argument [D].** (1) Soft errors are rarer than software faults by orders of magnitude (one per decades per device vs software faults per
 release). (2) Prevention (ECC) does not exist in hardware; software ECC on data would cost a multiply-accumulate per word on every access and
 RAM for syndromes, against one event per decades: not worth it. (3) Detection of code damage is already paid for: the integrity monitor exists
-for other reasons (the proofs assume unchanged code; stray stores are possible without an MPU), and it catches upsets too.
+for other reasons (the proofs assume unchanged code; privileged code is not proven; stray stores are possible without an MPU: **missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**), and it catches upsets too.
 (4) Recovery is the same as for every other detected fault: a controlled restart with resume (0.72 s, F.010204-11). **General rule: a proof
 removes the need to prevent at run time, never the need to detect hardware faults.** ∎
 
@@ -131,7 +131,14 @@ per commit, ≈ 0.1 ms at 144 MHz. Where it applies: C6.04.05 end to end.
 | C.010204-2 | a persisted record | an upset in the RAM image before commit, written with a fresh valid CRC | end-to-end CRC mismatch at commit | reload from flash; skip the commit | R.A10204-1 |
 | C.010204-3 | a flash sector read into RAM | 1-2-bit flip in our buffer after the card's ECC passed | the record's CRC-32 (all 1-3-bit errors up to 91,607 bits) | re-read | CRC on every own record (C6.04.01) |
 
-## 8. Open questions
+## 8. Protection and security
+
+Soft errors are not an attack surface worth defending: a party able to cause upsets on purpose (heat, radiation, voltage) has physical access
+(K7) and cheaper paths (read the flash, reflash in loader mode), so the weakest path is elsewhere; glitch countermeasures are not justified
+(C11.01.06). The detectors are **detection** and are called so: they also catch stray stores by buggy privileged code, which without an MPU is
+the larger benefit. Persistence: an upset lasts until the cell is rewritten or power is removed; a restart reloads code from flash.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -139,7 +146,7 @@ per commit, ≈ 0.1 ms at 144 MHz. Where it applies: C6.04.05 end to end.
 | Real scan cost per byte | T.15.010-W — time `kg_step` over a known range at 144 and 200 MHz | ≈ 15 cycles/byte (nibble table) | > 20 cycles/byte → O.010204-1/-2/-4 matter more | scan period |
 | SER of SMIC55 SRAM | none (not measurable per device; vendor data not public) | — | — | stays [S]/[U] |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.01 SRAM cell and array](01-sram-cell-and-array.md) — the 6T cell and the absence of ECC and parity.
@@ -154,9 +161,9 @@ per commit, ≈ 0.1 ms at 144 MHz. Where it applies: C6.04.05 end to end.
   - C12.07.01 Why run-time checks stay where proofs exist: the five reasons — why run-time checks stay even where proofs exist.
 - **Sideways:**
   - [A1.02.02 The SRAM response-cycle model](02-response-cycle-model.md) — a late read gives the same silent symptom as an upset.
-  - A1.02.05 SRAM power-up state and data remanence — RAM that survives a reset is input, not evidence.
+  - [A1.02.05 SRAM power-up state and data remanence](05-sram-power-up-state-and-remanence.md) — RAM that survives a reset is input, not evidence.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch12 (§ 12.2 p. 261).
 - Baumann, IEEE TDMR 5(3) 2005 and IEEE Design & Test 2005; JEDEC JESD89A (and annex); Koopman, DSN 2002; Saltzer, Reed & Clark, ACM TOCS 1984.

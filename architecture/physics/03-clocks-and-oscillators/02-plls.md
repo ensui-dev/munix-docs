@@ -238,7 +238,17 @@ Rules that apply this law (home elsewhere):
 | C.010302-3 | audio pitch (silent) | an inexact ACODEC PLL entry | played-rate measurement | refuse the rate or pick an exact entry | R.010302-4 |
 | C.010302-4 | the clock of everything (class C clock death) | APLL powered down (CON1 bit 14, CON2 bits 25/26) while in normal mode | none from core A; only the 8 s key | 8 s power-key reset | PLL fields written only by the one routine that switches to slow mode first (A2.04.05 clock death ids) |
 
-## 8. Open questions
+## 8. Protection and security
+
+- CRU PLL fields are reachable by any native code or DMA: clock death (class C, only the 8 s key ends it) and silent wrong frequencies
+  (class G) (A2.04.05 clock death ids; **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: CRU kernel-only; validated PLL tables; DMA descriptor validation excludes the CRU window
+  (A2.04.08 guard facts). Cost: one table lookup per call. Weakest path: any native code (no MPU); not persistent past the 8 s cut.
+
+> ⚠ **Can make the player unusable until reset:** a PLL write by native code can stop the clock (clock death); the player hangs and only the 8 s key ends it. Holding Power for about 8 s cuts the power and restarts the player.
+
+- No clock monitor: clock glitching with access to Y1 is undetectable (C11.01.06 fault injection).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -250,7 +260,7 @@ Rules that apply this law (home elsewhere):
 | PLL-off saving | **T.01.101-B** | ≈ 0.5-0.7 mA (data-sheet model) | ≪ 0.5 mA | O.010302-1; § 3.3 |
 | VCC_PLL voltage | **T.01.811-C** (regulator topology per rail, extended to VCC_PLL) | 3.3 V | 1.5-1.8 V | F.010302-16; R.010302-4 maximum |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the 24 MHz reference and its start-up; [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md)
   — APLL registers, lock bit, VDDHV figure; [A2.24.02 The ACODEC audio PLL: I2S1's master clock](../../chip/24-acodec/02-audio-pll.md) — the ACODEC PLL registers
@@ -275,7 +285,7 @@ Rules that apply this law (home elsewhere):
   conversion correction; R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it
   — the closed clock conflict.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 §§ 3.5, 3.6, 3.7, 3.8 (fig. 3-5, 3-7), 3.10 A-C, 3.10.1, fig. 3-6 p. 24, § 9.3.1, ACODEC_PLLCFG0; RKNanoD datasheet
   V1.8 t3-2, t3-5 with notes ①-③ (preliminary).

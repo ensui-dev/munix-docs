@@ -90,18 +90,21 @@ None: discovery runs once per boot in < 1 µs.
 |---|---|---|---|---|---|
 | C.B50006-1 | the supported bitmap or the entry table | wild store | header CRC | END_NO_DOOR at entry; CORRUPT + reboot at run time | B5.00.04 |
 
-## 8. Open questions
+## 8. Protection and security
+None: versioning is a correctness mechanism; the header CRC detects accidents only.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Version selection with two providers, older/newer minors (emulator) | T.S1-10 | compatible door chosen; optional features off when absent | loop or a call into a missing operation | R.B50006-3/4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B4.00.04 Who writes the hand-over record, when, and how two producers choose a version](../05-handover-record/04-producers-and-versions.md) — the producer chooses between two doors.
 - [B4.00.03 A missing or wrong hand-over: counted reset, and the named end state that cannot loop](../05-handover-record/03-failure-policy-and-end-state.md) — END_NO_DOOR, counted, and STOPPED_SILENT.
 - [B5.01.16 Info, version and probe: discovery at kernel entry (door operation 16)](../07-door-operations/16-info-version-probe.md) — the discovery operation.
 - [B5.00.07 Precedents for a set-up interface, taken apart: PSCI, SCMI, SBI, UEFI runtime services, ROM API tables](07-precedents-taken-apart.md) — where the header and probe shapes come from and what was not taken.
 - C1.01.38 Door client: the kernel's only way to the set-up door — the kernel's entry checks and refused-call behaviour.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 SPEC:PSCI-DEN0022; SPEC:RISCV-SBI (Base extension); SPEC:UEFI-2.8 (EFI_TABLE_HEADER, EFI_RT_PROPERTIES_TABLE). Public specifications not held locally: marked [S] until a copy is stored (R3.00.15).

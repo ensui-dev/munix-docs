@@ -56,7 +56,8 @@ until the first stream, so the "off ≥ 1 ms then up" of F.B50113-4 holds at the
 **Claim (I2S0): the second I2S block's set-up belongs to the same operation.** I2S0's clock (CLKSEL4), reset and route bit (F.B50113-15)
 are set-up of an audio interface with the same run-time twin as I2S1 (start per stream, stop after it); giving them a separate operation
 would add a table entry for a block used by one test. So DOOR-13 owns them (ownership table rows CLKSEL4, SOFTRST I2S0, GRF_IOMUX_CON b12),
-with an `i2s0_init` entry added when a product uses the ACODEC path [D].
+with an `i2s0_init` entry added when a product uses the ACODEC path; until then the recording test's writes are today's writers outside
+the table [D].
 ## 4. Design rules
 | R-id | Rule | Trace | Cost to follow (RAM B · code B · cycles · battery) | Cost of breaking | Design |
 | --- | --- | --- | --- | --- | --- |
@@ -90,7 +91,11 @@ with an `i2s0_init` entry added when a product uses the ACODEC path [D].
 | C.B50113-1 | DAC internal state | powered without a RESET after VP, or back-powered through pins | ASP errors, no lock, wrong registers read back | supply off ≥ 1 ms, then up with RESET | R.B50113-3 |
 | C.B50113-2 | the audio format | format written under a running stream | wrong pitch or noise | stop, format, start | R.B50113-2 |
 
-## 8. Open questions
+## 8. Protection and security
+The DAC sets the listening level; the volume limit lives in the audio driver (no register write passes it). Op 13 adds no level path. A stray
+store to the supply line or the I2S registers silences or garbles audio (denial of service); silence itself never depends on the door.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does GPIO2_2 switch a regulator, and which DAC rails? | T.03.002-C | a regulator enable feeding VD/VL/VA together | only one rail, or a load switch on VP alone | R.B50113-3 |
@@ -98,7 +103,7 @@ with an `i2s0_init` entry added when a product uses the ACODEC path [D].
 | op 13 refusals (XFER set, pads still I2S at supply-off) and the 1 ms off time | T.B5.165-E | as § 4–5 | a missed refusal | R.B50113-2, -3 |
 | Is GPIO2_1 a second silencer? | R2.03.03 row A1 | — | — | C-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md) — the DAC's supply and RESET rules.
 - [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](../../chip/23-i2s/04-start-stop-order.md) — transmitter facts.
 - C7.06.04 Analog hold: power-up, pause, power-down of the DAC and the amplifier — when the kernel keeps the DAC powered and when it lets it go.
@@ -107,6 +112,6 @@ with an `i2s0_init` entry added when a product uses the ACODEC path [D].
 - [B5.01.03 Audio clock: the ACODEC PLL per rate family (door operation 3)](03-audio-clock.md) — the ACODEC PLL set after the I2S format.
 - [B5.01.10 Pin function changes with an owner check (door operation 10)](10-pin-function.md) — the I2S pads to GPIO low before the supply goes off.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · CS43198-DS1156F2 · MUNIX@8e4d7b4 · REC:M7b · REC:T24 · REC:T36 · REC:T37B · REC:T22 · REC:T35

@@ -76,14 +76,19 @@ T.03.004-B measures it.
 |---|---|---|---|---|---|
 | C.030705-1 | Pixels / commands on the panel | bus timing below the margin of the player at hand (cold, low or high IOVCC) | visual only (write only) | full redraw; safe-mode timing | R.030705-1/3 |
 
-## 8. Open questions
+## 8. Protection and security
+The timing register is writable by any native code (no MPU); a stray write gives a garbled screen, not damage. Shadow + scrub
+(C8.08.01 Corruption and scrub across display and input: one owner per register, shadow and scrub every second and on wake). EMI: a 27-31 MHz strobe is a
+possible coupling source into audio ([A3.00.09 Signal integrity](../00-board/09-signal-integrity.md)). Cost: none. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Margin of 1/1/1, 1/2/1 and 2/6/2 cold and at low battery | T.03.009-W | no wrong pixel at 1/2/1 and 2/6/2 | errors at 1/2/1 → default 2/6/2; errors at 2/6/2 → the 66 ns figure is optimistic for this IOVCC | R.030705-1, C-48 |
 | Panel IO supply voltage and its rail (F.030705-7, F.A30705-2) | T.03.004-B | VCC_1 at 3.3 V or below | above 3.3 V (R.A30705-1 broken) or 1.8 V (timing margin smaller, bus energy × 0.3) | R.A30705-1, § 3.4 |
 | Placement of the VOP's overhead cycles around the strobe (§ 3.2) | none yet (proposed for R2: scope WR against D0 at 2/6/2 and 3/4/3) | ≥ 10 ns set-up and hold at 3/4/3 | < 10 ns | 2/6/2 against 3/4/3 as the default |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](../../physics/04-buses-and-signals/07-i8080-parallel-bus.md) — the bus in general.
 - [A2.21.02 VOP timing register](../../chip/21-vop/02-timing-registers.md) — the VOP's timing fields.
 - [A3.00.09 Signal integrity](../00-board/09-signal-integrity.md) — edges, coupling, the strobe as an emitter.
@@ -95,7 +100,7 @@ T.03.004-B measures it.
 - [A3.07.06 JD9853 panel: refresh and scan](06-refresh-and-scan.md) — the scan period the timing can match.
 - [A3.07.08 JD9853 panel: energy](08-energy.md) — bus energy per frame.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

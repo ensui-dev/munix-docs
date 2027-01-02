@@ -103,16 +103,21 @@ off, 20 ms polling bounds the extra delay at 20 ms where nobody watches a screen
 
 ## 7. Corruption modes
 
-None: perception thresholds damage no state. (Flash-induced harm is a safety matter in [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](05-led-backlight-and-flicker.md); volume safety in a later part.)
+None: perception thresholds damage no state. (Flash-induced harm is a safety matter in [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](05-led-backlight-and-flicker.md); volume safety in C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit.)
 
-## 8. Open questions
+## 8. Protection and security
+
+Latency is not a security property here; the trusted path (the Function key opening the system sheet) must be at least as responsive as program
+paths, so the owner does not learn to distrust it (C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over). No attacker can raise the physical floors.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | End-to-end press → photon, and wheel → sound | **T.09.019-W**: 240 fps video of finger and screen over 50 D-pad presses on a list; headphone output + a contact microphone on the wheel over 20 detents on a steady tone | 40-80 ms from the end of key travel to a visible change; the level step 1-5 ms after the click | > 120 ms typical (log per-stage timestamps); > 20 ms for the wheel (DAC ramp or service path slower) | which stage to optimise; R.010706-1 |
 | Wake latency with the shortened sleep sequence | **T.03.225-W** | light 120-130 ms after the press, the whole picture | white or garbage frames | panel sleep timing |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](03-resistor-ladder-keypads.md) — the ladder's physical floor; [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](04-lcd-physics.md) — scan phase, LC response and pacing; [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](05-led-backlight-and-flicker.md) — the backlight and its
   energy; [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](01-contact-bounce.md) — debounce delay of the Power key.
@@ -121,7 +126,7 @@ None: perception thresholds damage no state. (Flash-induced harm is a safety mat
   display.
 - **Sideways:** [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](02-quadrature-encoders.md) — the wheel decoder's sub-millisecond share; C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over — the trusted path.
 
-## 10. Sources
+## 11. Sources
 
 - R. B. Miller (1968), *Response time in man-computer conversational transactions*; Card, Moran & Newell, *The Psychology of Human-Computer
   Interaction*; J. Nielsen (response-time limits); S. S. Stevens (power law); CIE L* ([S]); JD9853 V1.01 §§ 9.2.11-12 ([V prelim]); munix@8e4d7b4

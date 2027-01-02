@@ -57,16 +57,19 @@ None: the quirks are defects to avoid, not sources of gain.
 |---|---|---|---|---|---|
 | C.021104-1 | a running channel's state | stock-style start of the other channel | the channel stops | restart | R.021104-1 |
 
-## 8. Open questions
+## 8. Protection and security
+None known: the quirks are reliability defects with no security consequence beyond [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](01-block.md) § 8.
+
+## 9. Open questions
 None new.
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](01-block.md), [A2.00.14 What stock V1.7.8 does with each block](../00-overview/14-stock-behaviour-per-block.md) (stock behaviour per block).
 - Down: C1.01.10 Timer: the clock and the alarm (timer contract).
 - Sideways: [A2.12.03 Spare PWM channels (PWM0 ch1-3, PWM1): why they stay off](../12-pwm/03-spare-channels.md) (the PWM analogue of the same SDK pattern).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): stock-V1.7.8.

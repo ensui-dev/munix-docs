@@ -19,8 +19,8 @@ WORKING (the silence line on the Bluetooth path and the watchdog's effect on GPI
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
 | F.120202-1 | No reset-cause register | [V TRM-RKNANOD-V1.0 ch3.7 (absence)] | TRM-RKNANOD-V1.0 |
-| F.120202-2 | After SYSRESETREQ, CRU and GRF keep their state and peripherals keep running (a DMA channel keeps writing, I2S keeps clocking). Derived from a failed reboot whose likely cause was "SYSRESETREQ does not reset the CRU" and from the stock firmware's pre-reboot restore; MUNIX writes SYSRESETREQ alone (AIRCR key + bit 2); per block [U]. Measured since for the GRF (pin functions), GPIO2's levels and PMU_SYS_REG0-2: kept (REC:T40) | [D from REC:M13a + AP30-STOCK-FW; M REC:T40 (GRF, GPIO2, SYS_REG0-2); U per block → T.S1-02, T.B3.201-W] | AP30-RECOVERY-RECORDS, AP30-STOCK-FW |
-| F.120202-3 | DMAC state across SYSRESETREQ not measured; likely still enabled | [U → T.12.010-W] | — |
+| F.120202-2 | After SYSRESETREQ the GRF and the peripheral blocks keep their state and core B and a DMAC1 channel keep running (measured: one register in each of twelve blocks kept, core B and the DMA copy ran on until the next start, REC:T39; the GRF (pin functions), GPIO2's levels and PMU_SYS_REG0-2, REC:T40). That the CRU keeps its state is derived from a failed reboot whose likely cause was "SYSRESETREQ does not reset the CRU" and from the stock firmware's pre-reboot restore of clocks, soft resets and pins (that restore leaves out the USB PHY: stock's reboot into loader USB mode leaves the PHY suspended and the loader invisible on USB, a stock defect); whether I2S keeps clocking was not watched; MUNIX writes SYSRESETREQ alone (AIRCR key + bit 2) | [M REC:T39 (blocks, core B, DMAC1); M REC:T40 (GRF, GPIO2, SYS_REG0-2); D from REC:M13a + AP30-STOCK-FW (CRU); V AP30-STOCK-FW + M device V1.8.3, 3 of 3 (stock PHY defect); U (I2S) → T.B3.201-W] | AP30-RECOVERY-RECORDS, AP30-STOCK-FW |
+| F.120202-3 | A DMAC1 channel keeps running across SYSRESETREQ (measured until the next start, 417 ms later) | [M REC:T39] | REC:T39 |
 | F.120202-4 | Level interrupts stay asserted until cleared; the loader disables NVIC lines but keeps pending bits | [V TRM-RKNANOD-V1.0 ch2.3; V AP30-LOADER-STUDY] | TRM-RKNANOD-V1.0, AP30-LOADER-STUDY |
 | F.120202-5 | GPIO1_4 low = amp off, speaker and wired output silent; GPIO2_1 high with GPIO1_4 high = speaker plays, headphones silent; on the Bluetooth path GPIO1_4 low is **no** mute (−52 to −60 dB passes) | [M REC:M7b, REC:T36, REC:T37B 2027-01-01] | AP30-RECOVERY-RECORDS |
 | F.120202-6 | POWERHOLD = GPIO2_6; the supply enable is the OR of PLAYON, POWERHOLD and VBUS; on battery the player dies if POWERHOLD drops | [S RKNANOD-EVK-SCH22 p. 8; V AP30-STOCK-FW] | RKNANOD-EVK-SCH22 |
@@ -32,10 +32,10 @@ WORKING (the silence line on the Bluetooth path and the watchdog's effect on GPI
 | F.120202-12 | Stock dumps PC/LR to UART1, the Bluetooth chip's command port, on faults | [V AP30-STOCK-FW default handler] | AP30-STOCK-FW |
 | F.120202-13 | A hung core keeps its outputs driven; silence must not depend on software running | [M REC:M7b; D] | AP30-RECOVERY-RECORDS |
 | F.120202-14 | Keeping the built-in pull on a safety pin while driving it against the pull costs ≈ 80 µA per pin | [V prelim DS-RKNANOD-V1.8 pull values; D] | DS-RKNANOD-V1.8 |
-| F.B30102-1 | After SYSRESETREQ core B's state is not measured (frozen or running); its reset (`cal_core`, SOFTRST3 bit 2) and HIFIACC's reset are separate CRU bits; a running core B can program DMAC2 and write HIGHRAM1 | [U → T.S1-07; V TRM-RKNANOD-V1.0 ch3.7] | TRM-RKNANOD-V1.0 |
+| F.B30102-1 | After SYSRESETREQ core B keeps running (measured, REC:T39); its reset (`cal_core`, SOFTRST3 bit 2) and HIFIACC's reset are separate CRU bits; a running core B can program DMAC2 and write HIGHRAM1 | [M REC:T39; V TRM-RKNANOD-V1.0 ch3.7] | TRM-RKNANOD-V1.0; REC:T39 |
 | F.B30102-2 | The stock loader runs ≈ 0.4 s between a reset and the start stage's first instruction, changing no pin but POWERHOLD and the UART TX pad | [V AP30-LOADER-STUDY; M one device run] | AP30-LOADER-STUDY |
-| F.B30102-3 | Today: the start stage masks and un-pends interrupts, clears SHCSR and sets VTOR; the kernel's entry clears SysTick, SHCSR and NVIC again, sets DEMCR.TRCENA and clears the DWT functions (no FPB), then the board start-up drives POWERHOLD, amp off, DAC supply off, Bluetooth off with pads low, backlight off and clears force_jtag | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:88-97, :122-127; soc/rknanod/system/system.c:74-88; boards/ap30/base/board.c:25-47] | MUNIX@8e4d7b4 |
-| F.B30102-4 | Today's planned-reboot routine restores the CRU and the GRF and clears noc_remap before SYSRESETREQ; the fault path switches the amp off, notes the code and resets | [V MUNIX@8e4d7b4 soc/rknanod/include/rknanod/pmu.h:52-87; soc/rknanod/system/system.c:27-32] | MUNIX@8e4d7b4 |
+| F.B30102-3 | Today: the start stage masks and un-pends interrupts, clears SHCSR and sets VTOR; the kernel's entry clears SysTick, SHCSR and NVIC again, sets DEMCR.TRCENA and clears the DWT functions (no FPB), then the board start-up drives POWERHOLD, amp off, DAC supply off, Bluetooth off with pads low, backlight off and clears force_jtag; neither stops DMAC1, DMAC2, SFC, EBC, USB, core B or HIFIACC at entry (**MUNIX, partly fixed**) | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:88-97, :122-127; soc/rknanod/system/system.c:74-88; boards/ap30/base/board.c:25-47] | MUNIX@8e4d7b4 |
+| F.B30102-4 | Today's planned-reboot routine puts CRU, GRF and the USB PHY back to the TRM's reset values (for `GRF_UOC_CON2` that is 0, which clears the ID pull-up that is 1 after a power-on: the loader then stays invisible, REC:T40; **MUNIX, fixed in main (f475d31; M-205, M-209)**) (⚠ **Can make the player unusable until reset:** with this set, USB, loader USB mode included, stays dead until the 8 s Power hold cuts power) and clears noc_remap, but stops no DMAC1 channel and no I2S before SYSRESETREQ (since e578cf4 the planned restart stops core B and both DMA controllers: **MUNIX, fixed in main (e578cf4; M-215)**); the fault path switches the amp off, notes the code and resets | [V MUNIX@8e4d7b4 soc/rknanod/include/rknanod/pmu.h:52-87; soc/rknanod/system/system.c:27-32] | MUNIX@8e4d7b4 |
 | F.B30102-6 | A store to an APB block with its pclk gated is lost silently; core-B memory and the mailbox with PD_HIGH off (also clock off) read 0 and drop stores without hanging; with PD_HIGH on and `hclk_cal_core` gated an earlier run saw a store never complete, a case the later runs did not test | [M REC:T22, REC:T35 (PD_HIGH off only), REC:RESET-1; M REC:M3 run 2] | AP30-RECOVERY-RECORDS |
 | F.B30102-5 | Model check of the core-B stop: stopping core B first and its bus masters after it holds; the reverse order races (a core still running re-arms a master) | [D TLA-MODELS-2027-01 model 3 (kill), k20 holds, k08 races] | TLA-MODELS-2027-01 |
 
@@ -98,12 +98,12 @@ is a fault reaction: on its panic and fault paths it silences and stops masters 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
 | --- | --- | --- | --- |
-| E.120202-1 | SYSRESETREQ while a DMAC1 auto-reload ring writes SYSRAM0 | the resetting code stops the channel first (B3.02.11); the start stage stops it again before RAM init | T.12.010-W |
+| E.120202-1 | SYSRESETREQ while a DMAC1 auto-reload ring writes SYSRAM0 | the resetting code stops the channel first (B3.02.11); the start stage stops it again before RAM init | T.12.010-W: answered (REC:T39) |
 | E.120202-2 | watchdog reset while a tone plays | silence from the first instructions; no pop before R.120202-3 | T.12.012-B |
 | E.120202-3 | watchdog left armed by the previous image (SYSRESETREQ) with a short period (it does stay armed: F.120202-9) | R.120202-8 reprograms it before any long step | T.12.011-W: answered (REC:M13a) |
 | E.120202-4 | RTC holding SDA low across the reset | I2C recovery before the first transaction | T.B3.202-E |
 | E.120202-5 | a development image that keeps the debug port | builder-marked option; never drive GPIO2_14 low while force_jtag = 1 | T.B3.203-H |
-| E.B30102-1 | HardFault or SYSRESETREQ while core B decodes (core B still running at entry) | core B and HIFIACC held in reset before any RAM init; DMAC2 reset after | T.S1-07 |
+| E.B30102-1 | HardFault or SYSRESETREQ while core B decodes (core B still running at entry) | core B and HIFIACC held in reset before any RAM init; DMAC2 reset after | T.S1-07: answered (REC:T39) |
 | E.B30102-2 | SYSRESETREQ while the microSD card programs a block | start stage sends it nothing; the card driver waits busy before its first CMD0 | T.B3.204-E |
 
 ## 6. Optimisations
@@ -117,21 +117,25 @@ is a fault reaction: on its panic and fault paths it silences and stops masters 
 | C.120202-1 | RAM just initialised | a master or core B still running from the previous image | none in general; CRCs of loaded sections may catch it | reboot | R.120202-4 |
 | C.120202-2 | card data | CMD0 sent while programming | none at once | file-system or store recovery | R.120202-7 |
 
-## 8. Open questions
+## 8. Protection and security
+Clearing force_jtag stops attaching a probe to a **running** player (a live RAM dump); it does not stop a probe that halts the core at reset
+(K7) before any of our code runs (B3.01.06, C11.01.01) (**hardware** (no software can fix it)).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
-| DMAC1 after SYSRESETREQ | T.12.010-W (device shortlist R2) | still enabled | disabled | urgency of R.120202-4 |
+| Answered 2027-01-02 (REC:T39): DMAC1 after SYSRESETREQ: still running | T.12.010-W (device shortlist R2) | still enabled (the result) | disabled | urgency of R.120202-4: needed |
 | Watchdog after SYSRESETREQ. **Answered (REC:M13a):** still enabled (F.120202-9) | T.12.011-W (R2): answered | still enabled (observed) | — | R.120202-8 order |
 | Pin state during a reset | T.12.012-B (shortlist A3): tone at low volume, trigger a watchdog reset, scope GPIO1_4 and GPIO2_1, listen | silence until entry hygiene | sound or a pop before it | R.120202-3 |
 | Watchdog reset on battery powers the player off? | T.12.008-W | reboots (the watchdog keeps GPIO2, so POWERHOLD stays high, REC:T40) | off | B6.00.04, C10.04.01 |
-| Core B after SYSRESETREQ | T.S1-07 (R2) | frozen | running | R.120202-4's core-B step (kept either way) |
-| Canary: which blocks keep state over SYSRESETREQ as MUNIX writes it (AIRCR key + bit 2 only) | T.B3.201-W: set a CRU gate bit, a GRF pull bit, a DMAC1 enable and a GPIO2 output, reset with AIRCR = 0x05FA0004, read at start-stage entry | all kept | any reset (then the stock-derived claim F.120202-2 is wrong for MUNIX's reset) | F.120202-2's mark; Claim 1 |
+| Answered 2027-01-02 (REC:T39): core B after SYSRESETREQ: running | T.S1-07 (R2) | frozen | running (the result) | R.120202-4's core-B step (kept either way) |
+| Partly answered (REC:T39): the peripheral blocks, a DMAC1 channel and core B carry over; left: a CRU gate bit and a GPIO2 output. Canary: which blocks keep state over SYSRESETREQ as MUNIX writes it (AIRCR key + bit 2 only) | T.B3.201-W: set a CRU gate bit, a GRF pull bit, a DMAC1 enable and a GPIO2 output, reset with AIRCR = 0x05FA0004, read at start-stage entry | all kept | any reset (then the stock-derived claim F.120202-2 is wrong for MUNIX's reset) | F.120202-2's mark; Claim 1 |
 | I2C recovery with SDA held low | T.B3.202-E | 9 clocks + STOP free the bus | bus stays low | E.120202-4 |
 | Development-image marking | T.B3.203-H | builder refuses an unmarked image that keeps the debug port | accepted | E.120202-5 |
 | microSD busy at first identification | T.B3.204-E | driver waits busy, then identifies | CMD0 while busy | R.120202-7 |
 | Do GPIO0/1 and the CRU survive a watchdog reset? (GRF and GPIO2: kept, REC:T40) | T.S1-03 (= T.02.010-W, ) | reset | kept | C-21 (GPIO0/1 part) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B3.01.07 Bring-up, teardown, power-off, reboot and panic orders with an owner per step](07-bring-up-order.md) — where these steps sit in the start stage's order.
 - [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](../04-first-set-up/04-pins-and-board-lines.md) — the safety levels and the Bluetooth power-off.
 - [B3.02.05 First set-up of the bus masters: DMAC1 once, DMAC2, SFC and EBC held, USB core reset and PHY suspended](../04-first-set-up/05-bus-masters-and-dma.md) — each master's stop in detail.
@@ -144,8 +148,8 @@ is a fault reaction: on its panic and fault paths it silences and stops masters 
 - C10.00.02 Silence first — the kernel's panic-path silence.
 - C6.01.05 Recovery from an uncertain card state — the busy rule at the card driver's first identification.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch2.3, ch3.7, ch4, ch20, SFC/EBC chapters); DS-RKNANOD-V1.8 ([V prelim] pull values); SD-PLS-3.01 ([S]);
-RKNANOD-EVK-SCH22 ([S]); AP30-LOADER-STUDY; AP30-STOCK-FW; AP30-RECOVERY-RECORDS (REC:M13a, REC:M7b, REC:T36, REC:T37B, REC:T40);
+RKNANOD-EVK-SCH22 ([S]); AP30-LOADER-STUDY; AP30-STOCK-FW; AP30-RECOVERY-RECORDS (REC:M13a, REC:M7b, REC:T36, REC:T37B, REC:T40, REC:T39);
 TLA-MODELS-2027-01 (model 3); MUNIX@8e4d7b4.

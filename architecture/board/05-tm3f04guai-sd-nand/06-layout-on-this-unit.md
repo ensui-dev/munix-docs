@@ -20,7 +20,7 @@ erase group is shared by two regions; inside MUNIX's area the settings ring, the
 | F-id | statement | mark | source key |
 |---|---|---|---|
 | F.030506-1 | Loader LBA = physical sector − 0x2000 (confirmed: loader LBA 0 = FW1 header) | [M full backup 2026-11-17] | `NOTES:loader-recovery` |
-| F.030506-2 | 0x0000-0x003F (32 KiB): 53 sectors all 0x00, 11 all 0xFF; the ROM never reads below 64; reachable only by the loader's 32-bit wrap | [M REC:M6a 2026-11-30 (R0 dump); S loader notes] | `REC:M6a` · `NOTES:loader-recovery` |
+| F.030506-2 | 0x0000-0x003F (32 KiB): 53 sectors all 0x00, 11 all 0xFF; the ROM never reads below 64; reachable only by the loader's 32-bit wrap (**original Hidizs firmware**) | [M REC:M6a 2026-11-30 (R0 dump); S loader notes] | `REC:M6a` · `NOTES:loader-recovery` |
 | F.030506-3 | 0x0040-0x17FF (~3 MiB): loader copies 0-4 at 0x40 + 0x400·i (sector 0 an RC4-scrambled header with the stage table; sector 1 plain, tag "NANO", system-zone size 60 MiB at +0x02; sector 2 chip information; sector 3 product identity, all zero in the copies read; stages A/B/C; a flash-info block at +0x38); a FAT16 boot sector and two empty FATs at op 0x1B0-0x2BF (factory leftover); three dumps of the area are identical | [S loader notes; M boot-area dumps 2026-11-18] | `NOTES:loader-recovery` |
 | F.030506-4 | Stock firmware writes copy 0's sectors 1-2 when it finds the tag `FWUP` there; the loader's op 0x05 can write the whole area; per-sector CRC-16 words at +0x50 exist for stage A, checked by nobody | [V stock V1.7.8; S loader notes] | `STOCK:V1.7.8` · `NOTES:loader-recovery` |
 | F.030506-5 | 0x1800-0x1BFF (512 KiB): stock "reserved area", content not identified; 0x1C00-0x1FFF (512 KiB): all 0xFF | [V stock V1.7.8; M REC:M6a 2026-11-30] | `STOCK:V1.7.8` · `REC:M6a` |
@@ -85,14 +85,22 @@ reaches FW2 at 30 MiB [D; from code reading, not device-tested]. A stock-sized i
 | C.030506-2 | A firmware slot | torn update, bit rot, collateral | the loader's magic + copy (no CRC); a per-section check at load | FW2; reinstall | B-part update rules, A3.05.03 |
 | C.030506-3 | Stock's part-1 data | a write outside its owner's region | none by stock (CRC-8 only for settings) | backup | R.030506-2 |
 
-## 8. Open questions
+## 8. Protection and security
+The loader's USB service can read and write any sector by 32-bit wrap, so anyone with the player and a cable (D-pad Right + Power) can
+rewrite the whole chip, boot area included (C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence) (**original Hidizs firmware**).
+Within the firmware, the lowest-layer guard (R.030506-2) stops bugs and deputies, not K3 native code (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Nothing on the chip is secret: no keys
+belong on it. Persistence: a write to the boot area persists across every reflash (updates never write it).
+
+> ⚠ **Can make the player unusable:** a write or erase that reaches the loader area (the IDB copies in the first 0x2000 sectors of the internal flash) can destroy loader USB mode and with it the D-pad Right recovery. Nothing tested brings it back: only MaskROM USB with a matching loader, untested on the AP30.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Stale header still at loader LBA 0xE000, valid magic | T.03.220-D | answered 2027-01-01: RKnanoFW magic + the factory header bytes | — | B2.00.02 |
 | Does the loader's forward probe test only the magic | T.12.002-H (B2 tests) | only the magic: the stale header captures search starts 13-28 | the probe also checks the header copy (then the stale header is skipped) | B2.00.02 |
 | Content of the stock reserved area (F.030506-5) | none (read-only analysis of the backup; no device test needed) | stock configuration data | — | R.030506-1 (unchanged either way) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.05.01 TM3F04GUAI: identity and geometry](01-identity-and-geometry.md) — capacity and the 128 KiB erase group.
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](../../startup/02-loader/02-fw2-search-and-stale-header.md) — how the loader's search meets the stale header, and the image rule.
 - [B2.00.06 Read the IDB like the loader](../../startup/02-loader/06-read-the-idb-like-the-loader.md) — reading the system-zone size as the loader does.
@@ -102,8 +110,9 @@ reaches FW2 at 30 MiB [D; from code reading, not device-tested]. A stock-sized i
 - C6.10.02 The install service: official stock from MUNIX, FW1 first — what a return to stock needs intact.
 - R1.01.59 C-59 The stale factory header at loader LBA 0xE000: inert, or it defeats the FW2 search — C-59 and its 2027-01-01 correction.
 - [A3.05.03 TM3F04GUAI: power loss and resets during a write](03-power-loss-during-write.md) — group-level loss.
+- C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence — what anyone with a cable can do.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

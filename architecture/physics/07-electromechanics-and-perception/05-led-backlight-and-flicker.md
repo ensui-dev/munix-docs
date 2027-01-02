@@ -132,7 +132,13 @@ two levels (C-24).
 | C.010705-3 | battery | backlight on during a hang | watchdog / the 8 s reset | the reset path turns it off first | — |
 | C.010705-4 | LED brightness (wear) | long hours at high current: half after ≈ 20,000 h at 60 mA [S rel] | none | irrelevant (13.7 years at 4 h/day) | — |
 
-## 8. Open questions
+## 8. Protection and security
+
+Photosensitive harm (R.010705-5) and battery drain (R.010705-6) are the reachable harms; the backlight service enforces both. The same
+three-flashes limit on full-screen content alternation is possible in the display service for untrusted (VM) apps by comparing the mean luminance
+of successive flushes (cost: one sum per rectangle; usefulness [U]). A panic screen uses a plain GPIO write, with the fewest dependencies.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -142,7 +148,7 @@ two levels (C-24).
 | Real PWM frequency at each clock level | **T.09.014-W** | as programmed ± 1 % | off by the APB ratio | R.010705-2 compliance |
 | Backlight current per level | **T.01.719-B** | level 100 costs 60-80 mA more than level 1 | < 30 mA | the energy figures |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.08.01 Backlight driver: identity and limits](../../board/08-backlight-driver/01-identity-and-limits.md) — the LEDs and the driver's measured limits; [A2.12.01 PWM block (PWM0 / PWM1)](../../chip/12-pwm/01-block.md) — the PWM block, shadow registers and its TRM conflict;
   [A1.07.06 Perception: lightness, the 100 ms rule, and the latency floors of key → photons and wheel → sound](06-perception.md) — perception: what brightness steps the eye resolves.
@@ -151,7 +157,7 @@ two levels (C-24).
 - **Sideways:** [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../05-esd-latchup-emc/03-emc-and-coexistence.md) — EMC and coexistence in the audio and radio bands; [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](04-lcd-physics.md) — the panel the light sits behind; [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../08-energy-storage-and-heat/04-regulators.md) —
   the supply headroom near the cut-off.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 §§ 21.1.1, 21.3 and the PWM register map; IEEE 1789-2015 (via US DOE LightFair 2015 slides); W3C WCAG 2.x SC 2.3.1; LED and
   vision-science texts ([S]); ER-TFT020A1-4 module data § 4.4 ([S rel]); munix@8e4d7b4 boards/ap30/base/include/munix/backlight.h; REC:M4.

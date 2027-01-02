@@ -147,7 +147,13 @@ conversions, the block costs ≈ 343 µA × 1.3 % ≈ 4.5 µA plus each power-up
 | C.010607-1 | the power-off decision (late is the dangerous one) | a wrong battery reading (reference sag, drift, load pulse, stray VREF write) | the second guard; calibration drift | power off on the guard | R.010607-1..5 |
 | C.010607-2 | every reading | GRF_VREF_CON corrupted | shadow compare | rewrite | R.010607-5 |
 
-## 8. Open questions
+## 8. Protection and security
+
+A wrong battery reading causes only an early or late power-off; late is the dangerous one (a brown-out during a write). The ADC and the GRF belong to
+the kernel. No data flows through the ADC: no attack surface beyond denial of service by a program able to write GRF_VREF_CON, which only the kernel
+can (the scrub restores it at the next decision: not persistent) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -157,7 +163,7 @@ conversions, the block costs ≈ 343 µA × 1.3 % ≈ 4.5 µA plus each power-up
 | The AP30's divider values | T.01.615-C: resistance from BAT+ and ADC0's ball region (unpowered board) | 2:1 (R1) or ≈ 1.52:1 (R2) | another ratio | § 3.5, F.010607-8 |
 | Reset state of the reference bit | A2.13.02's read-back of GRF_VREF_CON at image entry | one of 0x18 / 0x19 | — | F.010607-6, E.010607-7 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../08-energy-storage-and-heat/01-li-ion-cells.md) — the cell's voltage curve that the battery reading is compared with; [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../08-energy-storage-and-heat/04-regulators.md) — regulator dropout, the edge below
   which a rail reference sags.
@@ -165,10 +171,10 @@ conversions, the block costs ≈ 343 µA × 1.3 % ≈ 4.5 µA plus each power-up
   its reset state; [A2.13.03 SARADC channels: battery, key ladder, spare inputs](../../chip/13-saradc/03-channels.md) — channels, bonding and the spare inputs; [A3.10.01 Key ladder: the circuit](../../board/10-key-ladder/01-circuit.md) — the ladder circuit on the ADC1 input; [A3.13.01 Battery: the cell and its charge curve](../../board/13-battery-and-protection/01-cell-and-percent-curve.md) — the
   cell and its percent curve; C4.04.01 Battery cut-off and the write fence — the cut-off and its second guard; C4.02.05 ADC power — the ADC power lever; C1.01.12 Converter (SARADC) — the SARADC driver
   contract; R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — conflict C-12 (battery thresholds).
-- **Sideways:** [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](../07-electromechanics-and-perception/03-resistor-ladder-keypads.md) — resistor-ladder keys, immune to the reference only when pulled up from it; A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests — why ADC noise earns
+- **Sideways:** [A1.07.03 Resistor-ladder keypads: the RC ramp, thresholds that hug the higher key, the decision theorem](../07-electromechanics-and-perception/03-resistor-ladder-keypads.md) — resistor-ladder keys, immune to the reference only when pulled up from it; [A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests](../09-mathematics/06-entropy.md) — why ADC noise earns
   no entropy credit.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch4 (GRF register summary, GRF_VREF_CON), ch17 (§§ 17.1, 17.4.1, 17.4.2, 17.6, fig 17-1); RKNanoD DS V1.8 § 1.2 (SAR-ADC features),
   t2-2, t2-8, t3-1, t3-2, t3-6 (preliminary electrical tables); SC70562x DS (Southchip, © 2022); RKNanoD EVK schematic pp. 6, 8 ([S EVK]); SAR converter

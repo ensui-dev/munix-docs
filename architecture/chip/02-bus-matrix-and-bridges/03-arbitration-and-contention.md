@@ -101,7 +101,8 @@ side on a master no bulk channel uses removes the wait entirely (audio rule home
 | HIGHRAM1 load in flight (core B's side busy) | ≈ 15 + contention | ≤ 15 + contention (no row at 144 MHz) |
 | a slave that never answers, if one exists [U] | **unbounded** → watchdog; the possible case, open, is REC:M3 run 2's (PD_HIGH on, `hclk_cal_core` gated; not tested by T35); with PD_HIGH off or an APB block's pclk gated the access returned at once (REC:T35, REC:T22 2027-01-01) ([A2.02.07 Gated or unpowered target: silent loss or a possible stall](07-hang-on-gated-target.md)) | |
 
-On core B: an APB load ≈ 12 cycles at 100 MHz plus contention on PD_LOGIC. Stacking during entry can lose one slot per competing
+On core B: an APB load ≈ 12 cycles at 100 MHz (11-21 inside a loop) plus contention on PD_LOGIC, measured at up to 8 more cycles while core A
+reads the same timer (REC:T45); core A's activity does not disturb core B's own-RAM accesses (REC:T45). Stacking during entry can lose one slot per competing
 beat: with DMAC1 the only other master on SYSRAM0 the 8-word burst loses ≤ 8 slots = 8 / 16 cycles (B_bus; core entry
 cost home [A2.01.05 Exception entry, return, tail-chaining and late arrival](../01-cortex-m3-cores/05-exception-entry-exit.md)). This is why DMA channels on a RAM that holds a stack or a vector table use a bounded burst length.
 
@@ -116,7 +117,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | --- | --- | --- | --- | --- | --- | --- |
 | R.020203-1 | No timing by instruction counts and no hard deadline below ~1 µs on a port another master uses; time with TIMER | D1, D6 | RAM 0 · code 0 (TIMER reads instead of delay loops: one APB read ≈ 2 pclk per check) · battery 0 | missed deadlines under contention (C.020203-1) | SETTLED (forced by F.020203-6 and D1) | C3.03.01 time base; C12.03.03 bus interference |
 | R.020203-2 | DMA channel priorities are distinct (`CH_PRIOR` within 0 … channels − 1), I2S highest (reset values do this); the I2S channel's memory side on a master no bulk channel uses; the VOP's peripheral side off the I2S channel's master, or the VOP burst limit b·w·t_B ≤ t_m/4 kept; memory side of SYSRAM0 traffic on master 2 until F.020203-10 is explained; MSIZE chosen per channel for hold time near deadlines; `LOCK_CH`/`LOCK_B` stay 0 | F.020203-10/11/12; D4; A2.21.03 | RAM 0 · code 0 (per-channel register fields) · cycles 0 · battery 0 | underrun (M3b R1) | WORKING | C7.02.02 DMAC1 priority, hold times and master choice; C1.01.06 DMAC1 service |
-| R.020203-3 | The interrupt-latency bound includes the bus term: write-buffer drain + one access in flight (≤ 32 cycles on core A at 200 MHz / APB 8, ≤ 16 at APB 4; ≈ 12 core-B cycles per APB access); keep APB sequences out of masked sections; never touch a block that may be unclocked or unpowered without the guard | D5 | RAM 0 · code 0 · the bound grows by ≤ 32 cycles at 200 MHz/APB 8, ≤ 16 at T-144 · battery 0 | unbounded latency on a dead target | WORKING | C3.01.03 critical sections; C3.05.01 response-time analysis on core A |
+| R.020203-3 | The interrupt-latency bound includes the bus term: write-buffer drain + one access in flight (≤ 32 cycles on core A at 200 MHz / APB 8, ≤ 16 at APB 4; ≈ 12-21 core-B cycles per APB access, up to 8 more under core-A contention, REC:T45); keep APB sequences out of masked sections; never touch a block that may be unclocked or unpowered without the guard | D5 | RAM 0 · code 0 · the bound grows by ≤ 32 cycles at 200 MHz/APB 8, ≤ 16 at T-144 · battery 0 | unbounded latency on a dead target | WORKING | C3.01.03 critical sections; C3.05.01 response-time analysis on core A |
 | R.020203-4 | DMA channels on a RAM that holds a stack or vector table use a bounded burst length (`MAX_ABRST` ≠ 0) | D5 | RAM 0 · code 0 (one CFG field per channel) · the copy gains ≤ 26 % less from long bursts · battery 0 | B_bus unbounded under burst-boundary arbitration | WORKING | C2.05.02 DMA interference on code, data and stack ports; C1.01.06 DMAC1 service |
 | R.020203-5 | Design for latency and hold time, not bandwidth ([A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](08-bandwidth-per-port.md)) | D4; [A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](08-bandwidth-per-port.md) | 0 · 0 · 0 · 0 (an analysis rule) | effort spent on the wrong bound | WORKING | C12.03.03 bus interference; C7.02.02 DMAC1 priority and hold |
 
@@ -149,7 +150,13 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020203-1 | deadlines (audio underrun, panel glitch, card timeout) | contention-induced timing change that software assumed fixed (a delay loop, a "fast enough" polling loop) | underrun counters, timeouts | protocol-level retry | never time by instruction counts; use TIMER (R.020203-1) |
 
-## 8. Open questions
+## 8. Protection and security
+A program can measure the latency of its own accesses to a port the other core or a DMA also uses and learn their activity (timing
+channel, D8 of [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md)); of little value here, and it rules out constant-time secrets without a dedicated quiet RAM. A hostile
+master that programs a DMA channel with equal or higher priority and long bursts can delay the audio feed (denial of sound) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; kernel-only DMA programming (R.020202-2) is what keeps it out.
+No hardware arbiter setting is exposed to software, so none can be abused.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Core A times 100,000 loads from SYSRAM0 (code in SYSRAM1) alone; while DMAC1 copies SYSRAM0 → SYSRAM0 (MSIZE 4, then 16); while core B loads a different 32 KiB block of SYSRAM0 | T.02.100-W | alone 1.24; with DMA 1.6-2.5 (round robin per transfer); with core B ≈ 1.3-1.5 | > 3 with DMA MSIZE 16 → burst holding / fixed priority: adopt the ≥ 13 % bound, keep M2M at MSIZE 4 near deadlines; no change with core B → banks are separate ports (refutes the one-port-per-RAM reading) | D1, D2, policy |
@@ -158,11 +165,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../../physics/02-memory-physics/03-single-port-arbitration.md) (single-port arbitration law), [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../../physics/04-buses-and-signals/01-ahb-lite.md) (AHB-Lite), [A2.02.01 Bus topology: matrices, bridges and the cores' I/D/S buses](01-topology.md) (topology), [A2.01.05 Exception entry, return, tail-chaining and late arrival](../01-cortex-m3-cores/05-exception-entry-exit.md) (exception entry).
 - Down: C12.03.03 Bus interference: the bound per bank and per victim clock, and when there is none (bus interference in WCET), C7.02.02 DMAC1 priority, hold times and master choice for the audio channel (DMAC1 priority and hold for audio), C2.05.02 DMA interference on code, data and stack ports (DMA interference), C3.01.01 The priority table (one table for both cores) (priority table: latency), C13.02.04 Literal pools against MOVW/MOVT (literal pools).
 - Sideways: [A2.08.04 Channel priority, bus hold and the worst wait of the I2S channel](../08-dmac/04-priority-and-hold.md) (DMAC priority and hold: registers), [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](04-crossing-cost.md) (crossing), [A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](08-bandwidth-per-port.md) (bandwidth), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](07-hang-on-gated-target.md) (dead target), R1.01.04 C-4 Code and data in the same RAM (C-4).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T10, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:M3b, REC:T35 2027-01-01, REC:T22 2027-01-01, munix@8e4d7b4, NOTES:specs, REC:M3.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T10, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:M3b, REC:T35 2027-01-01, REC:T22 2027-01-01, munix@8e4d7b4, NOTES:specs, REC:M3, REC:T45.

@@ -74,12 +74,16 @@ None: see B0.00.05 (timeline) and B5.00.08 (door costs).
 ## 7. Corruption modes
 None: see B4.00.01, B5.00.04, B7.
 
-## 8. Open questions
+## 8. Protection and security
+Start-up adds no run-time isolation: code runs only from RAM and there is no MPU, so the door and the record are checked, not protected
+(B5.00.05). The only immutable code is the ROM; the loader area is hidden from the file layer, not from native code.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Whether an own loader is built, and which loader-only items it takes | — (the project's decision, open decision) | — | — | B2.00.07 scope |
 
-## 9. Cross-links
+## 10. Cross-links
 - F0.00.11 Layers and the boundary: start-up, kernel, firmware and the shared line — start-up before the kernel, MUNIX decides and offers, namix states needs.
 - [B4.00.01 The hand-over record: layout, and why each field crosses](../05-handover-record/01-record-layout.md) — what start-up hands over.
 - [B5.00.01 The set-up door: one checked interface for every hardware set-up, first and again](../06-setup-door/01-door-overview.md) — the one set-up interface.
@@ -88,6 +92,6 @@ None: see B4.00.01, B5.00.04, B7.
 - C0.00.01 What MUNIX is — the kernel part.
 - R1.04.13 ADR: four parts and four budgets — the decision record.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0; AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:T0, REC:M3, REC:T31); MUNIX@8e4d7b4.

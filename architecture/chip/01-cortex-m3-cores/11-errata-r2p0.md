@@ -32,7 +32,7 @@ Source: Arm Cortex-M3 Software Developers Errata Notice ARM-ECM-0426803 v4 (unti
 | F.020111-10 | 674118 | C | `TBH` with an odd table address | no alignment fault | only matters when hunting unaligned accesses | [V SDEN 674118] |
 | F.020111-11 | 1320266 | C | reset while the FPB is being programmed | garbage comparators | if the FPB is used | [V SDEN 1320266] |
 | F.020111-12 | 616516 | C | ID registers | some fields wrong (table in [A2.01.01 Identity and build options of the two cores](01-identity-and-options.md) F.020101-20) | always | [V SDEN 616516] |
-| F.020111-13 | 607266 | C | ETM | a breakpoint traced as executed | no ETM here (A2.01.01 D2) | [V SDEN 607266] |
+| F.020111-13 | 607266 | C | ETM | a breakpoint traced as executed | no ETM here [M REC:T34] (A2.01.01 D2) | [V SDEN 607266] |
 | F.020111-14 | — | — | Often quoted but **not** in r2p0: 548721, 532314, 511864, 463769, 463764, 463763 (r1p1 only), 806421 (r2p1 only) | — | no | [S NOTES:specs; V SDEN] |
 | F.020111-15 | — | — | Checked earlier: the ELF files of the builds of that time (`ap30-player`, `t23`, `t29`, `m10b`, `first-stage`; read only) contained no `xMULL`/`MLx` pair of 3922886, no `LDRD` with the base as first target, no load into SP and no `WFE`; not re-run at munix@8e4d7b4 | — | — | [V ELF scan, earlier builds] |
 | F.020111-16 | — | — | munix@8e4d7b4's port loads SP with `MSR PSP` (not `LDR SP`), builds with `-mcpu=cortex-m3` (GCC turns on `-mfix-cortex-m3-ldrd` by default for that CPU; the flag is not spelled out in the Makefile), uses `WFI` only (no `WFE` in the tree) | — | — | [V munix@8e4d7b4:Makefile:22, arch/armv7m/src/port.c:94-97] |
@@ -111,7 +111,13 @@ R.020101-1; the scans themselves → C13.08.02 Post-link scans: errata patterns,
 | C.020111-3 | a base register | 602117 | compiler flag, scan | n/a | R.020111-2 |
 | C.020111-4 | the return address | 3922886 | image scan | n/a | R.020111-5 |
 
-## 8. Open questions
+## 8. Protection and security
+None known: every erratum here affects correctness of code that triggers it; none gives unprivileged code a capability it does not
+already have on a chip without an MPU (C5.00.01 What the silicon enforces) [D] (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). A hostile app
+could deliberately trigger 838469 only against itself; the kernel's protection is that its own handlers are idempotent and its images are
+scanned. The app checker's decoder must apply the same scan to checked native apps (C2, C5.00.01 What the silicon enforces).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Late-clear and 838469 behaviour with plain / `DSB` / read-back / `POP {..,PC}` returns | T.02.070-W (in [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md)) | plain: excess entries; DSB/read-back: none | plain shows no excess (keep DSB anyway for 838469) | epilogue form |
@@ -119,12 +125,12 @@ R.020101-1; the scans themselves → C13.08.02 Post-link scans: errata patterns,
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A2.01.01 Identity and build options of the two cores](01-identity-and-options.md) (r2p0 on both cores), [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md) (H8: APB store cost).
 - **Down:** C3.01.05 The interrupt epilogue: barrier, read-back, idempotent handlers, erratum 838469, C13.08.02 Post-link scans: errata patterns, exclusives, BKPT, FPU opcodes, frames larger than the band, register access width,
   C3.04.01 The idle sequence and its proof: CPSID; check; DSB; WFI; CPSIE; ISB, C13.02.05 Branches, cross-core calls and the Thumb bit.
 - **Sideways:** [A2.01.04 Multiply, divide and the arithmetic the core has](04-multiply-divide.md) (3922886 in kernels), [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md), [A2.01.08 Sleep hardware of the core: WFI, WFE, SLEEPDEEP, sleep-on-exit](08-sleep-hardware.md), [A2.01.10 Debug units: DWT, FPB, DebugMonitor, DEMCR, ROM table, debug ports](10-debug-units.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-EPM039114, munix@8e4d7b4, REC:T0, REC:M3, REC:T10.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-EPM039114, munix@8e4d7b4, REC:T0, REC:M3, REC:T10, REC:T34.

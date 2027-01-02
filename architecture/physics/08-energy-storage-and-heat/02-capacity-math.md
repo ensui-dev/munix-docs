@@ -155,7 +155,14 @@ table (± 10-20 % per state [U]), corrected by the voltage over hours; the table
 None: capacity arithmetic damages nothing; the corruption that follows from running a cell low (a brown-out during a write) is
 C.010801-1 in [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](01-li-ion-cells.md) and the hold-up analysis of [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](04-regulators.md).
 
-## 8. Open questions
+## 8. Protection and security
+
+- A drain attack (a program keeping the player busy) costs runtime by § 3.4; detection by per-task energy accounting, reaction by
+  throttling with the screen off (C4.03.07 Per-task energy accounting and drain throttling).
+- A product claim such as "60-day standby" must be derivable from § 3.6; a claim the arithmetic cannot support is a trust issue, not a
+  security one.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -165,7 +172,7 @@ C.010801-1 in [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, t
 | Off-state current | **T.01.813-B**: µA meter in series at the battery pads, player off (device test) | 15-25 µA (inventory B) or 5-10 µA (A) | > 50 µA: an unexpected always-on load | § 3.6 |
 | Self-discharge of this cell | T.01.813-B extended: OCV of a switched-off player after 30 days | 1-3 % per month | > 5 % per month | the 14-27-day shelf figure |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](01-li-ion-cells.md) — the OCV curve, the loaded voltage and R_path these sums start from; [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](04-regulators.md) — what the regulators do with
   the cell voltage; [A3.14.01 Regulators and rails](../../board/14-regulators-and-rails/01-ldo-and-rails.md) — which parts might make which rail.
@@ -175,7 +182,7 @@ C.010801-1 in [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, t
 - **Sideways:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../01-cmos-and-logic/01-switching-energy.md) — where the energy goes inside the SoC; A4.01.03 State power: what the player draws in each state — measured state power of the device;
   R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — conflict C-12 on the thresholds.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD DS V1.8 t3-6 (SARADC, preliminary); CS43198 DS1156F2 t3-17; PCF8563 Rev 11.1 § 1-2 (relative of the RTC); SC70562x DS
   (© 2022, for the candidate charger); typical buck-converter datasheets (light-load efficiency); general Li-ion behaviour

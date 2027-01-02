@@ -56,12 +56,16 @@ so rotation in those first milliseconds is not masked [D]; the hysteresis of § 
 None: the interaction causes at worst one extra or one lost detent, bounded by the mask and the plausibility clamp
 (C8.05.03 Detents and plausibility: hysteresis, signed sums, a clamp above any human spin, and the faulty wheel); nothing is stored.
 
-## 8. Open questions
+## 8. Protection and security
+Hearing safety: an accidental "up" detent on a press is one volume step (0.5 dB, or 1 dB above the limit); the start cap and the rate limiter bound any
+accumulation (C8.05.05 Volume safety at the wheel: three independent bounds between a fault and the ear). Nothing persists. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Rotation caused by a press | T.03.236-W | 50 presses with the ×4 position logged ±300 ms: ≤ 1 state in most, 2 in a few, all within 150 ms of an edge | movements later than 300 ms after the release | R.030903-1, F.030903-4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.09.01 ALPS wheel: mechanics and states](01-mechanics-and-states.md) — the decoder states and hysteresis.
 - [A3.09.02 ALPS wheel: contact bounce](02-bounce.md) — the sampling the mask acts on.
 - [A3.11.01 Power key and the power latch](../11-power-key-and-latch/01-latch-circuit.md) — the PLAYON circuit.
@@ -70,7 +74,7 @@ None: the interaction causes at worst one extra or one lost detent, bounded by t
 - C8.04.01 Power key (PLAYON): software debounce, edge-started sampling, and which chords exist — power-key debounce and chords.
 - R1.01.55 C-55 Shape of the wheel mask around a PLAYON press — the mask's working position.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

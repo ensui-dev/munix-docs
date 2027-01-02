@@ -79,14 +79,18 @@ None: the search is loader code. The only lever without a loader write is header
 |---|---|---|---|---|---|
 | C.120103-1 | the slot the loader believes is FW2 | a stale or leftover magic earlier in the probe window | entry marker 0x18EF after a requested FW2 boot | REG3 cleared at once, "FW2 failed" recorded (B6.00.04) | R.120103-1, R.120103-3 |
 
-## 8. Open questions
+## 8. Protection and security
+Not a security boundary: anyone who can write FW1's region can place a magic at a probe position and steer the FW2 search. The
+effect is availability (a wrong or no fallback), not code execution beyond what that writer already has.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Is the factory header still at loader LBA 0xE000? | T.12.001-D (= T.03.220-D): loader mode, one-sector read at LBA 0xE000 through op 0x14, read only | `RKnanoFW` at +0x1F8, date 2026-08-19, version 5.0.0 | no magic | whether to clear it, open decision (done 2027-01-01: present) |
 | Does the forward probe test only the magic? | T.12.002-H: a desk reading of the loader notes' storage-start routine | magic only | a header-copy check too | clearing (open decision) becomes moot if refuted |
 | Does the loader find FW2 at the first probe with the new window? | T.12.004-W (writes FW2: needs an explicit decision first) | "booted FW2" | "booted FW1" with 0x18EF | R.120103-1 on the device |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.01 The stock loader as a function, and the state it leaves](01-loader-as-a-function.md) — the slot choice that consumes "FW2 found".
 - [B2.00.03 The header.size rule: 0x1CFC000, so the first FW2 probe is FW2](03-header-size-rule.md) — the window that puts the first probe on FW2.
 - [B7.00.05 Slot size: 28 vs 30 MiB](../09-images-slots-recovery/05-slot-size.md) — the 2 MiB tail where the leftover lives.
@@ -94,7 +98,7 @@ None: the search is loader code. The only lever without a loader write is header
 - [B6.00.04 The start stage's attempt counter and slot switch (with a termination proof)](../08-boot-choice/04-attempt-counter-and-slot-switch.md) — what the start stage does on 0x18EF (the repeat marker).
 - C6.10.01 The install service: MUNIX to MUNIX, step by step, with cut tables and proofs — the update trial that needs FW2 reachable.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (FW2 search, storage); AP30-RECOVERY-RECORDS (step 9, test 14, update-flow note and its 2027-01-01 correction,
 REC:T.03.220-D); AP30-STOCK-FW; AP30-RECOVERY-TOOL (slot bound); MUNIX@8e4d7b4 (tools/mkimage.py).

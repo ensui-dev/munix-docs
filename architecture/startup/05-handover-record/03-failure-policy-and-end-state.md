@@ -27,6 +27,7 @@ mode is **not** a remedy here: safe mode runs the same kernel on the same door, 
 | F.B40003-5 | Once enabled, the watchdog cannot be switched off except by a reset of its block; it can only be kicked or re-armed | [V TRM-RKNANOD-V1.0 ch20 WDT_CR] | TRM-RKNANOD-V1.0 |
 | F.B40003-6 | A boot takes about 0.5 s from reset to kernel entry (ROM + loader ≈ 0.28-0.42 s, start stage ≈ 31 ms) | [M one device run; E] | AP30-EMU-TIMELINE-2026-12 |
 | F.B40003-7 | Holding Power ≈ 8 s cuts the supply in hardware, independent of firmware, and clears PMU-SRAM and REG3 | [M REC:recovery 0.1/0.4] | AP30-RECOVERY-RECORDS |
+| F.B40003-8 | Today the first stage's give-up path, after three failed loads, enters loader USB mode whenever VBUS is present and powers off otherwise (**MUNIX, not fixed**: Claim 6 is not built) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c:109-120] | MUNIX@8e4d7b4 |
 | F.B40003-9 | Loader USB mode gives whatever computer is attached read and write access to the internal flash, with no authentication (B2.00.04) | [V AP30-LOADER-STUDY § USB mode] | AP30-LOADER-STUDY |
 
 ## 3. Derivation
@@ -99,8 +100,9 @@ same kernel to accept the same hand-over and call the same door. A hand-over fai
 the start-up produced; only another slot (a different start-up and door) can change that, and after both slots the only safe thing left
 is to stop with silence [D].
 
-**Claim 6: no software entry into loader USB mode from the end state.** Loader USB mode gives a computer access to the whole flash
-(F.B40003-9), so it is entered only with the owner present. The owner keeps recovery through the hardware path (D-pad Right + Power held
+**Claim 6: no software entry into loader USB mode from the end state.** Loader USB mode hands the whole flash to any host
+(F.B40003-9), so it is entered only with the owner present. Entering it unattended whenever a cable is present (today, F.B40003-8) offers that
+to a kiosk or a charger with data lines (**MUNIX, not fixed**). The owner keeps recovery through the hardware path (D-pad Right + Power held
 with the cable enters loader mode without any of our code), which the recovery screen names; so the end state writes no loader marker at
 all [D].
 
@@ -141,7 +143,11 @@ None: the path runs only after a failure, and its cost is bounded by K (≈ 4.4 
 | C.B40003-1 | the attempt counter | wild store, torn write during the increment | two copies with CRC (B6.00.04) | the valid copy; if none, Claim 4 (switch at once today; OPEN: SWITCHED is lost) | R.B40003-3 |
 | C.B40003-2 | the start stage itself (both slots) | a bad update of both slots | hand-over refused in both | STOPPED_SILENT; recovery by D-pad Right + loader mode and the recovery tool (B7.00.07) | the update never writes both slots without an accepted trial (B7.00.03) |
 
-## 8. Open questions
+## 8. Protection and security
+The end state removes an unattended path to the loader's whole-flash USB device (Claim 6). A forged breadcrumb (trusted-image bug
+only, B4.00.01 § 8) can at most move a player into STOPPED_SILENT early, a denial of service the 8 s hold or the recovery path ends.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Answered 2027-01-01: does the watchdog reset reset the GRF (force_jtag)? No, kept (REC:T40) | T.S1-03 (its GRF part) | GRF reset | kept (the result) | the one residual case of Claim 3: closed |
@@ -151,7 +157,7 @@ None: the path runs only after a failure, and its cost is bounded by K (≈ 4.4 
 | Current in STOPPED_SILENT on the cable | T.B4.007-M | ≈ idle floor | much higher (a block left running) | R.B40003-5 |
 | The recovery screen in STOPPED_SILENT drawn correctly from the door's panel sequence (emulator) | T.B4.008-E | the fixed screen when the door validated, dark otherwise | garbage or a hang | R.B40003-5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B4.00.02 How the kernel checks the hand-over record: order, read-back, cost](02-checks-and-read-back.md) — which mismatches are hard.
 - [B6.00.04 The start stage's attempt counter and slot switch (with a termination proof)](../08-boot-choice/04-attempt-counter-and-slot-switch.md) — the shared counter, K, trial roll-back and load failures.
 - [B6.00.03 The boot-loop breaker](../08-boot-choice/03-boot-loop-breaker.md) — crash loops after a valid hand-over lead to safe mode instead.
@@ -160,8 +166,9 @@ None: the path runs only after a failure, and its cost is bounded by K (≈ 4.4 
 - C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM — two copies, end reasons, the "healthy" reset of the counter.
 - C10.08.02 Safe mode as a kernel state: what runs, what is refused, how each event is handled, how it ends — safe mode as a kernel state, not used here.
 - C10.00.02 Silence first — the kernel's minimal silence-and-reset path used for END_NO_DOOR.
+- C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence — why an unattended loader-mode entry is a security hole.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (GRF_INTER_CON0, ch20 watchdog); MUNIX@8e4d7b4; AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:M2, REC:M5b, REC:T40, recovery
 tests 0.1/0.4); AP30-EMU-TIMELINE-2026-12.

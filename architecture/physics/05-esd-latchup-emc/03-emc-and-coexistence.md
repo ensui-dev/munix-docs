@@ -20,7 +20,7 @@ pulse the supply; backlight PWM in the audio band couples through shared impedan
 
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
-| F.010503-1 | The 2.4 GHz band used by the JieLi chip spans 2402-2480 MHz; adaptive frequency hopping avoids channels with interference; Bluetooth transmits in slots of 625 µs. | [S] (specification not held) | Bluetooth Core Specification |
+| F.010503-1 | The 2.4 GHz band used by the JieLi chip spans 2402-2480 MHz; adaptive frequency hopping avoids channels with interference; Bluetooth transmits in slots of 625 µs. | [S] (specification not read first-hand) | Bluetooth Core Specification |
 | F.010503-2 | Board clocks: 24.000 MHz (Y1, Y3, Y4), 24.576 MHz (Y2, the DAC's), system PLL VCO 400 MHz with core/AHB 200 MHz today (T-144: VCO 432 MHz, cores 144/72/36 MHz, pclk 36 MHz), SD clock 25/50 MHz, I2S SCLK 3.072/12.288 MHz (and other rates). (homes: [A3.00.01 Board overview](../../board/00-board/01-board-overview.md), [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../../chip/04-cru/09-reachable-operating-points.md)) | [M photo] (crystals) / [V] (TRM clock tree) / [D] (T-144) | board photographs; RKNanoD TRM V1.0 ch. 3 |
 | F.010503-3 | The Bluetooth receiver (the JieLi chip on side B, antenna on the back cover via coax) sits a few cm from the SoC and the SD lines. | [M photo] | board photographs |
 | F.010503-4 | Controllable emitters: SD clocks (CLKENA low-power), MCLK on GPIO1_0 (pin function; left unmuxed at munix@8e4d7b4), the LCD bus (update policy, 11 lines, the FPC acts as an antenna), I2S SCLK (only while playing), backlight PWM (frequency choice: audio-band coupling, not RF), core/bus clocks (frequency policy; on-die, weak). | [D] / [V code] | munix@8e4d7b4:soc/rknanod/i2s/i2s.c:34-36 |
@@ -88,14 +88,19 @@ The module samples the analogue signal on the amplifier side (F.010503-6): noise
 
 None: interference degrades radio channels and audio SNR; it damages no stored state. (Bus data errors from coupling are covered in [A1.04.03 Signal integrity: when a wire is a transmission line, and which AP30 buses are margin-limited](../04-buses-and-signals/03-signal-integrity.md).)
 
-## 8. Open questions
+## 8. Protection and security
+
+Emissions reveal activity (when the card is read, when the screen redraws), not content; relevant only to a nearby probe (C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM). Software cannot
+steer emissions without native code.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Do the SD clocks degrade Bluetooth? | **T.03.019-W**: Bluetooth playback to a receiver at a fixed distance, 5 min with the card clocks always on, 5 min with low-power on both hosts; count dropouts and link-quality reports | fewer dropouts with clocks gated, or no difference | more dropouts with clocks gated (unlikely) | the priority of R.010503-1 |
 | Does the panel bus produce spurs in the audio output? | **T.09.023-W**: analogue out into a quiet line input, FFT while flushing full frames at 60 fps with the fastest vs a slow bus setting | no spur above the floor | a 60 Hz comb or a strobe-rate spur | slower strobes during playback |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.03.04 Jitter and phase noise: jitter → SNR, which clock converts, what the kernel can and cannot affect](../03-clocks-and-oscillators/04-jitter-and-phase-noise.md) — jitter and phase noise of the same clocks; [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../04-buses-and-signals/10-dynamic-io-power.md) — dynamic IO power and the SD clock lever; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../04-buses-and-signals/08-io-pads.md) — pads without
   slew control.
@@ -104,7 +109,7 @@ None: interference degrades radio channels and audio SNR; it damages no stored s
 - **Sideways:** [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — the backlight trade-off; C9.05.07 The analog path into the Bluetooth module: fixed level mechanism, the mute lines, the order at entry and exit — the Bluetooth analogue level; [A2.04.09 Reachable operating points: what the one PLL and the core dividers can reach](../../chip/04-cru/09-reachable-operating-points.md) — the reachable clock points whose
   harmonics § 3.1 lists.
 
-## 10. Sources
+## 11. Sources
 
 - Bluetooth Core Specification (band, AFH, slot length, [S]); the spectrum of a trapezoidal wave (Ott, *Electromagnetic Compatibility Engineering*,
   [S]); RKNanoD TRM V1.0 ch. 3 (clock tree), GRF; munix@8e4d7b4 soc/rknanod/i2s/i2s.c; REC:T36 (munix test record T36, munix docs/t36.md); REC:T37B (the second build of T37; public record: the munix test record T37, munix docs/t37.md).

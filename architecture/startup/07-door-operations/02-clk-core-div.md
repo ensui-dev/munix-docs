@@ -25,6 +25,7 @@ is refused and goes to op 1. Resident, no per-operation CRC (frequent; the idle 
 | F.B50102-5 | APB access (read, or masked store + DSB) 2 pclk + 38 ns: 94 ns at pclk 36, 121 ns at 24; 64-bit division 50-150 cycles (library routine) | [M] [U] | REC:T10 |
 | F.B50102-6 | Today `core_slow` (`soc/rknanod/coreclk/coreclk.c`): enters a critical section, pauses the named DMA channels, calls `rk_clk_core_div(slow ? 4 : 1, slow ? 1 : 3)`, resumes them, leaves the section, then calls `rk_clk_sys_hz` again; on T-200 that is core A 200 ↔ 50 with pclk 25 both times | [V] | MUNIX@8e4d7b4 |
 | F.B50102-7 | Today `rk_clk_core_div` (`soc/rknanod/clk/clk.c`) reads the PLL setting and the current clock from the CRU (seven register reads, two 64-bit divisions), then, inside its own critical section, writes CLKSEL1 then CLKSEL0 on a rise or CLKSEL0 then CLKSEL1 on a fall with a 2 µs guard after each, and sets or clears the system response bits at 150 MHz with `>=` | [V] | MUNIX@8e4d7b4 |
+| F.B50102-8 | Today the DMA pause (`rk_dma_pause`) sets the channel's suspend bit and returns without waiting for the FIFO to empty (**MUNIX, not fixed**) | [V] | MUNIX@8e4d7b4 |
 | F.B50102-9 | Today `rk_coreb_set_clock(max_hz)` (`soc/rknanod/coreb/coreb.c`) reads four CRU registers, divides, writes CLKSEL0[15:12] and returns the largest ladder value ≤ its argument (a cap, not a floor); it notifies nobody | [V] | MUNIX@8e4d7b4 |
 | F.B50102-10 | Core-B clock dependants live on core B (dispatcher SysTick heartbeat with the PCM scrub every 16th tick, `time_us` for modules, HIFIACC poll limits in cycles); core A cannot re-arm them inside its own critical section | [V] [D] | MUNIX@8e4d7b4 |
 | F.B50102-11 | USB HS needs hclk ≥ 48 MHz while the controller runs; hclk = core A | [S] [D] | USB-2.0 (HS bus timing); TRM-RKNANOD-V1.0 fig. 3-2 (hclk = core A) |
@@ -59,7 +60,7 @@ notify handler 0.36 µs at 144, 0.64 at 72, 1.18 at 36 MHz (≈ 42-52 core-B cyc
 
 **Claim 5: the DMA hold is the kernel's, and may vanish.** A divider switch leaves the PLL output and the card clock unchanged
 (F.B50102-2); display and card DMA see only a different hclk for their bus accesses. Whether they need suspending is SC-5's question; if
-they do, pausing channels is a DMA-service operation (kernel), +0.35 µs, and it must wait for FIFO_EMPTY.
+they do, pausing channels is a DMA-service operation (kernel), +0.35 µs, and it must wait for FIFO_EMPTY (today it does not, F.B50102-8; **MUNIX, not fixed**).
 The I2S channel never pauses: its bit clock is the ACODEC PLL and its service margin at 192 kHz is ≥ 2× for core A ≥ 43 MHz.
 
 ## 4. Design rules
@@ -100,17 +101,21 @@ The I2S channel never pauses: its bit clock is the ACODEC PLL and its service ma
 | C.B50102-2 | the kernel's view of the clock | handler and hardware disagree (stray CRU write, stale index) | read-back at the end of every switch; the kernel's idle audit | CORRUPT → re-read, report | R.B50102-3 |
 | C.B50102-3 | the core's time source | divider changed without notify | core-B heartbeat rate (SC-8) | notify | R.B50102-5 |
 
-## 8. Open questions
+## 8. Protection and security
+As op 1: structure and detection only. A store to CLKSEL0 by any code changes a core clock; the read-back at each switch and the idle audit
+attribute it. The weakest path is a write between switches, seen only at the next audit. No persistence (CRU state is rebuilt at boot).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Timing model of the divider switch (PV-36 0.55-0.74 µs; today's T-200 10-12 µs) | SC-2 | within ±30 % | > 2× | the constants; the masked-time claim |
 | Guards needed? | SC-1 | no | any fault | R.B50102-3 |
 | DMA hold needed? | SC-5 | zero errors without hold | any error | O.B50102-2 |
-| Does core B follow a divider change? | SC-8 | heartbeat 1000/s after 144 → 36 | 250/s | R.B50102-5 |
+| Does core B follow a divider change today? | SC-8 | heartbeat 250/s after 144 → 36 today (defect: **MUNIX, not fixed**), 1000/s after the fix | 1000/s today | R.B50102-5 |
 | Op 2 refuses relock requests, detects a stale current index and keeps its masked time ≤ 1.4 µs in the emulator's cycle count | T.B5.111-E | as § 4 | another code, or > 1.4 µs | R.B50102-1, -3 |
 | Decision model thrash | SC-12 | ≤ 10 switches/s in UI sessions | thrash | dwell values (C4.01.07) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.01.01 Clock regime and operating points: the performer (door operation 1)](01-clk-regime-and-operating-points.md) — door op 1 holds the table and performs relocks; op 2 is its divider-only entry.
 - C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — decides the point, holds the clock lock, re-arms SysTick, notifies core B.
 - C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how long to stay — switch-cost table, dwell, I1-I11.
@@ -119,6 +124,6 @@ The I2S channel never pauses: its bit clock is the ACODEC PLL and its service ma
 - [A2.04.06 Frequency-change procedure](../../chip/04-cru/06-frequency-change-procedure.md) — hardware order of divider writes.
 - C3.06.02 The CPU handler's dispatcher: structure, size, place in the kernel image — core B reloads its SysTick on the clock-changed notify.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · REC:T10 · REC:T22 · REC:T35

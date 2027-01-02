@@ -106,14 +106,14 @@ F.010206-5) [D].
 1. A ring whose slots are program-unit sized and written in ascending order through **one aligned erase group**, with nothing else written in that
    group, presents one sequential stream per group: the controller can use switch merges, so WA → S_p / s, merges become rare (one erase per pass
    of the group) and the merge exposure falls by the ratio of pauses (≈ 2 ms per pass against ≈ 95 ms per ~19 commits).
-2. A ring smaller than its group and sharing it with cold stores (e.g. a 32 KiB ring in a 128 KiB group) forces partial or full merges that copy the
+2. A ring smaller than its group and sharing it with cold stores (the v1 32 KiB ring in a 128 KiB group: **MUNIX, not fixed**) forces partial or full merges that copy the
    cold data again and again: the worst case for WA and pauses, and every torn merge exposes the cold data as well.
 3. **Redundancy by group separation holds only under block association.** Under BAST, two copies in different groups are merged separately, so one
    torn merge costs at most one copy. Under FAST, back-to-back mirror writes share one open log block, so one torn full merge can take both; then
    independence needs something the controller cannot merge together (another device or host, or a proven durability point between the two writes).
 4. The slot size that achieves (1) is the program unit S_p [U]; which association our controllers use is [U]. Both are read from pause structure
    (T.01.219-D, extended below).
-**Torn-merge exposure [D].** Exposure = merge duty = Σ merge time / total time. A 32 KiB ring sharing its group, at 1 commit/min: 95 ms per 19 min ≈ 8 × 10⁻⁵;
+**Torn-merge exposure [D].** Exposure = merge duty = Σ merge time / total time. v1 settings ring (**MUNIX, not fixed**) at 1 commit/min: 95 ms per 19 min ≈ 8 × 10⁻⁵;
 with switch merges only: ≈ 2 ms per 128 commits (one 128 KiB pass of 1 KiB slots) ≈ 2.6 × 10⁻⁷ [D, on the model].
 
 ## 4. Hardware constraints (forced by facts; no choices)
@@ -125,7 +125,7 @@ with switch merges only: ≈ 2 ms per 128 commits (one 128 KiB pass of 1 KiB slo
 | R.010209-3 | A read may return another LBA's data: records identify their own place and sequence; references to sectors and clusters are hints validated at use | § 3.3 (3) | RAM ≈ 8 B per record · code: compares at read · cycles ≈ 4 per record · battery 0 | misdirected or stale data accepted as current | SETTLED (forced by F.010209-8, -11) · the choice: C6.04.04 self-identifying records; C6.06.08 references as hints |
 | R.010209-4 | A card's promised time limits are exceeded by real cards (up to 3 s): every wait on a card is bounded in software | § 3.4; F.010209-9 | RAM 0 · code: a timeout per wait · cycles: a timer read per poll · battery: sleeping waits cost ≈ 0 | an unbounded wait hangs the storage service (and every program waiting on it) on one dead card | SETTLED (forced by F.010209-9) · the choice: C6.01.04 bounded waits (read 200 ms, write busy ≤ 3 s asleep) |
 | R.010209-5 | ACMD23, CMD23, CMD20, CMD38 and cache commands risk undefined blocks, lock-ups or never-ending flushes, and CMD0 during programming may destroy data: none are sent, and never CMD0 while the card is programming | F.010209-14, -15 | RAM 0 · code: an allow-list check per command · cycles ≈ 2 per command · battery 0 | undefined blocks, lock-ups, destroyed data | SETTLED (forced by F.010209-14, -15) · the choice: C6.01.03 command allow-list; C6.01.05 recovery from uncertain state |
-| R.A10209-1 | The controller keeps old data below the block interface: no secure deletion; own files cleared before reuse | F.010209-12 | RAM 0 · code 0 · cycles: one clearing write per reuse · battery: that write | false promise; stale data in our files | SETTLED (forced by F.010209-12 [S]) · the choice: C6.09.04 no secure deletion |
+| R.A10209-1 | The controller keeps old data below the block interface: no secure deletion; own files cleared before reuse | F.010209-12 | RAM 0 · code 0 · cycles: one clearing write per reuse · battery: that write | false promise; stale data in our files | SETTLED (forced by F.010209-12 [S]) · the choice: C11.01.08; C6.09.04 no secure deletion |
 | R.A10209-2 | Merge cost and torn-merge reach depend on whether a group's writes are sequential and alone in it (switch merges) and on log association: ring geometry and copy placement must be derived from the controller model, and group-separation redundancy claimed only under block association | § 3.5 | RAM 0 · code 0 · cycles 0 · flash: one aligned erase group per hot store (128 KiB internal) · battery: the gain (fewer merges) | WA and pauses of full merges; both mirror copies in one torn merge (FAST) | WORKING ([D] on the log-block model; association and program unit [U], T.01.219-D) · the choice: C6.06.01 settings; C6.03.03 area layout; C6.05.02 ring proof |
 
 ## 5. Edge cases
@@ -159,14 +159,22 @@ with switch merges only: ≈ 2 ms per 128 commits (one 128 KiB pass of 1 KiB slo
 | C.010209-3 | a "committed" record | durability window: busy released, then the map lost | sequence numbers only | older record | R.010209-2 |
 | C.010209-4 | a misdirected / aliased write | controller bug, fake card | self-identifying blocks | stop writing to the card | R.010209-3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+The translation layer is firmware inside another chip: it cannot be audited, updated or trusted (C11.02.03). A vendor command (CMD56) could reflash
+or reformat the controller [U]; the weakest path is any code that can send it, and the command allow-list keeps MUNIX from sending it (C6.01.03).
+The controller keeps old data below the block interface: no secure deletion (R.A10209-1), and a forensic reader of the chip can recover deleted
+pages (**persistence:** until garbage collection, unbounded). A hostile writer can exploit WA (full merges, many groups) to wear the chip faster
+(A1.02.07 § 3.4).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | The durability window: can a write that read back right disappear after a cut? | T.01.222-W — test image: commit a slot, read it back, wait τ (0, 1, 10, 100, 1,000 ms), cut by the method T.01.223-B validates; 20 runs per τ; at the next boot check whether that commit is the newest | never lost for any τ ≥ 0 (SD 2.0 has no cache) | lost for small τ → settle time (R.010209-2) = 2 × the smallest safe τ | R.010209-2; A1.09.09 durability point D |
 | Internal merge structure (L, page size) and log association | T.01.219-D (described in A1.02.08), extended with: merge pauses per 1,000 commits for a 32 KiB ring vs a 128 KiB aligned ring; commits alternating between two groups (flash-write steps need the go-ahead for a write test) | 128 KiB aligned ring: pauses ≪ 32 KiB ring (switch merges); alternating groups: no more pauses than one group (block association) | no difference (no switch merges); alternating groups pause on nearly every write (log thrashing) or pauses span both groups (shared log) | § 3.2 WA; § 3.5; R.A10209-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.06 NAND cells: charge storage, program and erase](06-nand-cells.md) — why updates go out of place.
@@ -180,12 +188,13 @@ with switch merges only: ≈ 2 ms per 128 commits (one 128 KiB pass of 1 KiB slo
   - C6.05.06 When an old copy may be destroyed — when an old copy may go.
   - C6.06.01 The settings store: the kernel's small whole-image store and its instances — the ring geometry chosen from § 3.5.
   - C6.08.01 Corruption modes at the host interface: the catalogue — what the host interface can return, as catalogue entries.
+  - C11.01.08 Covert channels between apps; data after power-off (remanence) — no secure deletion.
 - **Sideways:**
-  - A1.02.07 NAND wear, retention and read disturb — wear from bytes × WA.
+  - [A1.02.07 NAND wear, retention and read disturb](07-nand-wear-retention-disturb.md) — wear from bytes × WA.
   - [A1.02.10 Torn-write physics: what a power cut or reset does to a write in flight](10-torn-write-physics.md) — collateral loss when a merge is cut.
   - [A1.09.09 Crash consistency: persistence models and atomicity by copies and logs](../09-mathematics/09-crash-consistency.md) — prefix vs subset models and the durability point.
 
-## 10. Sources
+## 11. Sources
 
 - SD Physical Layer Simplified Specification 3.01 §§ 4.3, 4.3.3, 4.3.4, 4.6.2 (not held: [S SD301]).
 - Titan Micro TM3FxxxUXX SD NAND datasheet V1.5 § 2 p. 1, §§ 8.2-8.4 p. 9.

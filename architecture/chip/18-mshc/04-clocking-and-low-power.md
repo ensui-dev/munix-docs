@@ -31,7 +31,7 @@ the busy release under the low-power bit are open (two fact corrections flagged)
 | F.021804-13 | Stock's bus-clock routine: refuses > 50 MHz; source = PLL unless < 24 MHz; card clock off + update; **CRU ratio rounded up, made even, ≤ 32**; CLKDIV = rest / 2; update; CLKSEL7; card clock on with the low-power bit + update | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021804-14 | Stock's update-clock routine: card clock on with the low-power bit (or off), then an update-only command with wait-previous, its start bit polled with a limit | [V stock V1.7.8] | STOCK-V1.7.8 |
 | F.021804-15 | The oldest public firmware build clocked the microSD above 50 MHz (75 / 80 MHz seen in emulation); fixed in the later builds including V1.7.8 and V1.8.3 | [V stock code compare] + [E emulator 2026-12-05] | STOCK-V1.7.8; STOCK-V1.8.3 |
-| F.021804-16 | MUNIX's clock set today follows the TRM order; with block writes built in (as in the player image) it refuses the change after 500 ms of busy; the CRU ratio = ceil(PLL / f); CLKENA = 1, no low-power bit | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
+| F.021804-16 | MUNIX's clock set today follows the TRM order, but (a) with block writes built in (as in the player image) it refuses the change after 500 ms of busy; in a build without writes the 500 ms wait's result is ignored and it goes on; (b) **the CRU ratio is not forced even**: ratio = ceil(PLL / f); (c) CLKENA = 1, no low-power bit (**MUNIX, not fixed**) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
 | F.021804-17 | MUNIX clock update: clear HLE, store, wait 50 ms, retry × 3 (the TRM says repeat on HLE) | [V munix@8e4d7b4] | MUNIX@8e4d7b4 soc/rknanod/mshc/mshc.c |
 | F.021804-18 | The loader leaves CLKENA 0x10001 (low-power) | [M REC:M6a] | REC:M6a |
 | F.021804-19 | The public Linux driver for this IP sets the low-power bit for every SD memory card | [S public driver] | DW-MSHC-public |
@@ -114,7 +114,7 @@ the time the clock radiates.
 | R.021804-1 | Clock registers take effect only through update commands and the CRU mux is not glitch-free: change them only by D2 (card not busy, CLKENA 0, update, CLKSEL7/CLKDIV, update, CLKENA, update), with the CIU idle; the CRU source only with the card clock disabled | D2, F.021804-2, [A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) F.021801-11 | 0 B · ~120 B [E] · 3 update handshakes + ≈ 9 stores per change · 0 | glitch or frequency change mid-block → CRC errors, wedged CIU | SETTLED (forced by F.021804-2, F.021801-11) | [B5.01.05 Storage host set-up: init, reset, clock, width, pins, abort (door operation 5)](../../startup/07-door-operations/05-mshc-host.md) (door operation 5: host clock) |
 | R.021804-2 | With CLKDIV = 0 the card sees the CRU divider's duty: the CRU ratio (div + 1) must be 1 or even; with an odd ratio use CLKDIV ≥ 1 | D1 | 0 B · ~8 B [E] · 0 · 0 | phase < 7 ns at ~50 MHz → marginal timing in High Speed; on T-144 the 50 MHz request hits ratio 3 | WORKING (until T.A2.606-B) | [B5.01.05 Storage host set-up: init, reset, clock, width, pins, abort (door operation 5)](../../startup/07-door-operations/05-mshc-host.md); [B5.01.01 Clock regime and operating points: the performer (door operation 1)](../../startup/07-door-operations/01-clk-regime-and-operating-points.md) (the T-144 table) |
 | R.021804-3 | The host supports at most 50 MHz, and at most 25 MHz before a successful CMD6 High Speed switch: higher requests must be refused | F.021804-8, F.021804-15 | 0 B · ~8 B · 0 · 0 | CRC errors, worst case a misread command (CRC7 still guards) | SETTLED (forced by F.021804-8) | C1.01.16 Storage host for the card slot (SDMMC controller) |
-| R.021804-4 | A running card clock costs 1.5-6.4 mA per host; the low-power bit removes it but a busy card may need edges: CLKENA = 0x10001 after identification costs nothing only if busy waits poll with CMD13 or clear bit 16 (0x00001 during identification for the 74-clock rule; back to 1 on busy timeouts) | D5, D6, F.021804-6/19 | 0 B · ~40 B [E] · 1 update command per busy wait (or CMD13 polls) · saves up to 1.5-6.4 mA per host | 1.5-6.4 mA per host wasted | WORKING | C4.02.02 SD clock gating |
+| R.021804-4 | A running card clock costs 1.5-6.4 mA per host; the low-power bit removes it but a busy card may need edges: CLKENA = 0x10001 after identification costs nothing only if busy waits poll with CMD13 or clear bit 16 (0x00001 during identification for the 74-clock rule; back to 1 on busy timeouts) | D5, D6, F.021804-6/18/19 | 0 B · ~40 B [E] · 1 update command per busy wait (or CMD13 polls) · saves up to 1.5-6.4 mA per host | 1.5-6.4 mA per host wasted (today, against stock's 0x10001) | WORKING | C4.02.02 SD clock gating |
 | R.021804-5 | The identification clock must be computed from the actual source frequency (400 kHz = 24 MHz / 2·30) | D4, F.021804-24 | 0 B · 0 B · one division per identification · 0 | identification out of range → init failure | WORKING | C1.01.16 Storage host for the card slot (SDMMC controller) |
 | R.021804-6 | `cclk_in` follows every PLL change directly: a host running from "PLL" must be stopped, re-derived and resumed on every PLL change, or run from 24 MHz | D3 | 0 B · ~60 B [E] · one clock procedure per PLL change (none on T-144's divider-only switches) · 0 | card clock jumps mid-block | WORKING | C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen, C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how long to stay |
 
@@ -132,7 +132,7 @@ the time the clock radiates.
 | O-id | Change | Gain | Cost (RAM · code · cycles · battery) | Confidence | Prerequisite | Disposition |
 |---|---|---|---|---|---|---|
 | O.021804-1 | CLKENA = 0x10001 after identification (as stock and the loader do) | 1.5-6.4 mA per host while idle (D5; range per FC-16) | 0 · ~40 B [E] · busy handling per D6 · −1.5 to −6.4 mA per host | medium (magnitude [U]) | T.01.417-B, T.A2.607-W | deferred (tests): C4.02.02 SD clock gating |
-| O.021804-2 | Gate `clk_*` (CLKGATE1) and optionally `hclk_*` between bursts (stock gates `hclk_emmc` around each access) | CIU internal power; a gated host may stall a stray store instead of acting on it (unmeasured for the hosts) | 0 · ~30 B [E] · 2 CRU stores per burst (≈ 160 ns at pclk 25, ≈ 112 ns at pclk 36) · small gain [U] | medium | the E.021804-1 discipline | open: C4.02.07 Gate masks |
+| O.021804-2 | Gate `clk_*` (CLKGATE1) and optionally `hclk_*` between bursts (stock gates `hclk_emmc` around each access) | CIU internal power; a gated host may stall a stray store instead of acting on it (unmeasured for the hosts: [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) D3) | 0 · ~30 B [E] · 2 CRU stores per burst (≈ 160 ns at pclk 25, ≈ 112 ns at pclk 36) · small gain [U] | medium | the E.021804-1 / E.021808-3 discipline | open: C4.02.07 Gate masks |
 | O.021804-3 | 50 MHz instead of 48 MHz High Speed where the PLL allows an even ratio | +4 % bus ceiling | 0 · 0 · 0 · +4 % pin-clock energy while running | high | an even ratio at the chosen PLL | adopted today (PLL 200); on T-144 not reachable evenly: [B5.01.01 Clock regime and operating points: the performer (door operation 1)](../../startup/07-door-operations/01-clk-regime-and-operating-points.md) |
 | O.021804-4 | Run hosts from 24 MHz (default speed, no PLL dependence) for background work and identification; High Speed only for streaming | immune to PLL changes (E.021804-3) | 0 · ~20 B · 0 · lower pin-clock energy (24 vs 50 MHz) | high | — | open: C4.02.02 SD clock gating |
 
@@ -142,23 +142,32 @@ the time the clock radiates.
 | C.021804-1 | a block in flight | CRU source/divider or PLL change under a running transfer (plain mux glitch) | DCRC/EBE/RCRC, start stuck | retry; controller reset | R.021804-1, R.021804-6 |
 | C.021804-2 | a command | over-frequency (> 50 MHz) misread | RCRC/DCRC bursts | lower the clock | R.021804-3 |
 
+The register-level danger rows (CLKDIV/CLKSRC/CLKENA stray stores): [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) C.021808-15/16.
 
-## 8. Open questions
+
+## 8. Protection and security
+The clock registers reach no data directly; a stray or hostile change can only cause errors (recoverable) or, at over-frequency, a
+misread command guarded by CRC7 ([A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) § 3 D2 residual) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). CLKSEL7 and CLKGATE1/6 are write-masked CRU registers: only the owner's
+bits are touched, and the CRU's guard audits them ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)). Weakest path: core-B code (no MPU) can store CLKSEL7 or
+the host clock registers directly; the effect does not persist beyond the next reset. Gating `hclk` when idle turns a stray host store
+into a hang instead of a silent command: that fail-stop is analysed in [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) § 8.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021804-1 | T.A2.606-B: scope the EMMC clock test point at CRU ratio 3 vs 4, or count CRC errors at 48 MHz ratio 3 over 1 GB of reads | 33/67 % at ratio 3; no errors at ratio 4 | 50 % at ratio 3 (the divider fixes duty) → rule relaxes | R.021804-2 |
 | Q.021804-2 | T.01.417-B: USB meter, screen off, nothing playing, CLKENA 1 vs 0x10001 on each host (internal; then the card inserted), 1 min each; then the read-rate table | 1.5-6.4 mA lower per host with 0x10001; read rates within 2 % | < 0.5 mA per host (small pin load or a lower clock), or read errors / rates down > 5 % | O.021804-1; FC-16 |
 | Q.021804-3 | T.A2.607-W: internal card, write one sector to the MUNIX area with CLKENA = 0x10001, poll STATUS bit 9 without issuing commands, time its release; compare with CMD13 polling | busy releases (hardware clocks the card) → reading (a) | busy never releases without commands → reading (b); CMD13 polling or bit-16 toggling required | FC-43, R.021804-4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) — CLKSEL7's sources; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — the four gates; [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../04-cru/02-plls.md) — what feeds "PLL"; [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md) — the pin-power law;
   [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../../physics/03-clocks-and-oscillators/03-clock-trees-and-dividers.md) — odd ratios and duty; [A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) — the clock domains.
 - Down: C4.02.02 SD clock gating — the lever and its rank; C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen — re-deriving the host divider; [A2.04.06 Frequency-change procedure](../04-cru/06-frequency-change-procedure.md) — the CRU side;
   C1.01.02 Clock manager: the CRU and the system PLL — who writes CLKSEL7; C4.02.07 Gate masks — gating between bursts; [B5.01.05 Storage host set-up: init, reset, clock, width, pins, abort (door operation 5)](../../startup/07-door-operations/05-mshc-host.md) — door operation 5.
-- Sideways: [A2.18.02 MSHC command path (CMD register, start bit, HLE, STATUS, timeouts)](02-command-path.md) — update-only command, HLE; [A3.05.04 TM3F04GUAI: sleep and energy](../../board/05-tm3f04guai-sd-nand/04-sleep-and-energy.md) — the card's own energy;
+- Sideways: [A2.18.02 MSHC command path (CMD register, start bit, HLE, STATUS, timeouts)](02-command-path.md) — update-only command, HLE; [A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) — fail-stop by gating; [A3.05.04 TM3F04GUAI: sleep and energy](../../board/05-tm3f04guai-sd-nand/04-sleep-and-energy.md) — the card's own energy;
   C9.06.02 The empty slot and the idle card: no clock into an empty slot, a low-power clock for an idle card — no clock without a card.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch3 CLKSEL7, CLKGATE1/6, MODE_CON, figs. 3-2/3-3 (pp. 21-22); ch10.2, ch10.4 CLKDIV/CLKENA, ch10.5.1, ch10.5.2.

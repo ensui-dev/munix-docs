@@ -27,7 +27,7 @@ relative it keeps time from 1.0 V, needs 1.8 V for I²C, and draws about 0.25 µ
 | F.031501-10 | Whether U3 sits on the cell or on a switched rail: unknown | [U] | `BOARD:recon` |
 | F.031501-11 | The RKNanoD has no on-chip RTC (none in the TRM's block list or memory map) | [V TRM:RKNANOD-1.0 ch. 1 block list and address map (absence)] | `TRM:RKNANOD-1.0` |
 | F.031501-12 | Stock masks VL, so it can show a wrong time after an empty battery; the Linux driver for the family refuses the time while VL is set | [V stock V1.7.8; V SRC:linux-rtc-pcf8563] | `STOCK:V1.7.8` · `SRC:linux-rtc-pcf8563` |
-| F.031501-13 | The kernel's board file declares the device `rtc` ("AT85163S clock with its own crystal") on i2c0 at 7-bit 0x51 with the roles rtc_i2c_scl / rtc_i2c_sda | [V munix@8e4d7b4:boards/ap30/board.toml (pins GPIO2_10/11; device rtc)] | `CODE:munix@8e4d7b4` |
+| F.031501-13 | The kernel's board file declares the device `rtc` ("AT85163S clock with its own crystal") on i2c0 at 7-bit 0x51 with the roles rtc_i2c_scl / rtc_i2c_sda, kind `todo` ("driver not written") | [V munix@8e4d7b4:boards/ap30/board.toml (pins GPIO2_10/11; device rtc)] | `CODE:munix@8e4d7b4` |
 | F.031501-14 | Test pads `SCL`, `SDA`, `VDD` near U19 (below the encoder): whether they belong to I2C0A is not established (see A3.17.01) | [M photo; U net] | `BOARD:recon` |
 | F.A31501-1 | On the relative HT85163A the bits FE (CLKOUT on), VL, TD1, TD0, TESTC and AE are preset to 1 at power-up, and VL is set when the supply falls below 1 V | [S rel DS:HT85163A functional description and register table] | `DS:HT85163A(rel)` |
 
@@ -74,14 +74,18 @@ Below 1.8 V the relative keeps time but may not answer on I²C, so a reply failu
 |---|---|---|---|---|---|
 | C.031501-1 | the stored time | supply below ~0.9 V; a torn write | VL flag; BCD and range checks | the time is set again | R.031501-1, R.031501-2 |
 
-## 8. Open questions
+## 8. Protection and security
+The RTC is writable by any native code (attacker class K3) and by whoever sets the clock; its contents **persist** across power-off and
+reflashing as long as its supply holds. Nothing may depend on it for security or ordering: [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](02-vl-flag-and-trust.md) — the RTC's time is neither monotonic nor authentic. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Does the RTC keep time while off? | T.03.257-W | set, power off 1 h on battery, start: VL = 0, time ± 2 s | VL = 1 or a reset date: a switched rail, the clock is useless while off | F.031501-10, A3.15.02 |
 | RTC pins: VDD, CLKOUT and INT nets | T.03.258-C | VDD on the cell side; CLKOUT and INT unconnected (or INT to a GPIO) | CLKOUT to a SoC clock pin (then keep it on) | R.031501-3, D4 |
 | Drift and register behaviour | T.03.259-W | seconds advance 1 per s; drift against the 24 MHz crystal within tens of ppm over 1 h | registers not behaving as BCD time (model wrong) or drift > 100 ppm | D1, O.031501-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.17.01 No on-chip RTC: wall time from the external RTC and TIMER1](../../chip/17-rtc/01-no-on-chip-rtc.md) — why the board needs this chip at all.
 - [A2.15.04 I2C devices per bus and route](../../chip/15-i2c/04-devices-per-bus.md) — what else sits on I2C0A and I2C1C.
 - [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) — why a 32.768 kHz tuning fork drifts.
@@ -92,7 +96,7 @@ Below 1.8 V the relative keeps time but may not answer on I²C, so a reply failu
 - C1.01.35 Clock chip (AT85163S on I²C bus 0) — the driver contract.
 - C1.01.14 I2C: transactions for named devices — the bus driver and its recovery.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -69,7 +69,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020901-2 | CMD, DAT and the flag are separate stores with no ordering of their own: a receiver woken by the flag sees stale ring data unless the sender's data are visible (DMB/DSB) before the doorbell | D1; F.020901-7 | one DMB/DSB + 2 APB stores per send (≈ 10 cycles at 48 MHz, ≈ 35 at 200 MHz) [D] | receiver sees stale ring data | SETTLED (proof, C12) | C3.07 cross-core (doorbell); C12 proofs |
 | R.020901-3 | The flag is one bit per channel and a second send overwrites the first (F.020901-4): the flag can only be a hint; a wake-up can be lost between clear and drain unless the receiver clears first and drains after | D2, D3 | one store + DSB per receive + a ring drain; a timeout poll per receiver (≈ one check per tick) [D] | lost wake-up | SETTLED (proof; the doorbell's data waits can lose a wake-up bounded only by SysTick, TLA P-1) | C3.07 cross-core; C12.05.04 model-check results |
 | R.020901-4 | A channel holds one CMD and one DAT word and no queue: any payload larger than that, or any second message before the receiver reads, is overwritten | D3 | RAM for the rings (≈ 64-256 B each) [D] | overwritten or torn messages | SETTLED (forced by F.020901-1..-8) | C3.07 (SPSC rings) |
-| R.020901-5 | Core A's mailbox handler receives words core B wrote: every word from core B is validated before use | F.020901-4 | a few dozen cycles per message (validation) [D] | core A acting on a bad word | WORKING | C1.01.08 |
+| R.020901-5 | Core A's mailbox handler receives words core B wrote: the decoder modules on core B (today) process hostile files, so the words are untrusted input (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) and every word from core B is validated before use | F.020901-4; § 8 | a few dozen cycles per message (validation) [D] | confused deputy: core A acting on a bad word | WORKING | C1.01.08; C11 hostile inputs |
 | R.020901-6 | After a core-B crash or restart CMD/DAT/flags and enables may hold stale values (no reset by the restart itself) | F.020901-8 | one reset pulse + ring invalidation per core-B start [D] | stale messages read as new | SETTLED (forced by F.020901-1..-8) | B5.01.04 door op 4 (mailbox reset before start); C3.06.08 |
 
 
@@ -102,20 +102,27 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020901-2 | a control message | stale CMD/DAT after a core restart interpreted as new | generation counter | reset mailbox + rings, restart stream | R.020901-6 |
 | C.020901-3 | a ring entry | core B stops mid-write | sequence number + checksum per control entry | discard entry, restart stream | prefix property of P2 (C3.07.05 P2: the SPSC ring (Lamport) with free-running counters) |
 
-## 8. Open questions
+## 8. Protection and security
+The mailbox is a cross-core injection point. A compromised core B (decoder exploited by a hostile file) can (a) spoof any request to
+core A (e.g. "read file handle X at offset Y into address Z"), making core A a confused deputy; (b) clear or forge flags; (c) write the
+A2B registers too (no direction enforcement in hardware, unless MB3 refutes) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defence: R.020901-5 (validate everything, never take a raw
+pointer from core B), R.020901-3 (flags are hints). Residual: denial of service by flooding (rate limit, E.020901-5). Dangerous-register
+rows: [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md) class M.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | MB2: which write raises the flag? Core B in WFI with A2B_INTEN = 1; core A writes A2B_CMD(0) only, waits 100 µs, reads A2B_STATUS; then writes A2B_DAT(0) | T.02.281-D | flag after DAT only | flag after CMD (then send DAT first, CMD last) | R.020901-2 store order |
-| MB3: can core A clear A2B_STATUS (its own outgoing flag)? Raise A2B ch1 with core B's IRQ masked; core A writes A2B_STATUS = 2; core B reads STATUS | T.02.282-D | cleared (no direction enforcement) | still set (direction enforced: a free defence) | — |
+| MB3: can core A clear A2B_STATUS (its own outgoing flag)? Raise A2B ch1 with core B's IRQ masked; core A writes A2B_STATUS = 2; core B reads STATUS | T.02.282-D | cleared (no direction enforcement) | still set (direction enforced: a free defence) | § 8 (c) |
 | MB4: reset values of CMD/DAT — read all 16 words after the reset pulse | T.02.283-D | 0 | non-zero (never trust them before the first write) | R.020901-6 |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (lines 9-12), [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) (memory model), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md) (write buffer).
-- Down: C3.07.10 P7: the mailbox as a doorbell (P7 doorbell), C3.07.05 P2: the SPSC ring (Lamport) with free-running counters (SPSC ring), C3.06.02 The CPU handler's dispatcher: structure, size, place in the kernel image (dispatcher).
+- Down: C3.07.10 P7: the mailbox as a doorbell (P7 doorbell), C3.07.05 P2: the SPSC ring (Lamport) with free-running counters (SPSC ring), C3.06.02 The CPU handler's dispatcher: structure, size, place in the kernel image (dispatcher), C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention (core-B gadgets).
 - Sideways: [A2.09.02 Mailbox: the ATOMIC_LOCK question](02-atomic-lock-question.md) (lock question), [A2.09.03 Mailbox: interrupt routing, clocks and power dependence](03-routing-and-power.md) (routing and power).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): stock-V1.7.8, TRM-RKNanoD-1.0, REC:M3, REC:M3b, EXT-echo-mini-newfw-ETUDE, munix@8e4d7b4, REC:T10, ARM-DDI0337H.

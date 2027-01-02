@@ -14,7 +14,7 @@ distinct outputs with a reference of at least 4 MHz (117,108 with any legal refe
 is chosen is not decided here: the door holds the table (B5.01.01), the kernel's clock handler chooses (C4.01.01).
 **Status:** the formulas, ranges and the enumeration are SETTLED (forced by the TRM and datasheet figures and a complete search);
 the VCO maximum depends on the PLL's analog supply, whose voltage on the AP30 is [U]; lock-time scaling with the reference and the
-SRAM margin above 144 MHz wait on device tests (§ 8).
+SRAM margin above 144 MHz wait on device tests (§ 9).
 
 ## 2. Facts
 Inputs used from other documents (not restated): PLL formulas, ranges, glitches, lock, power and the supply-dependent VCO maximum: A2.04.02 F.020402-3..-15, -22, -23, -27..-29; clock tree and dividers: A2.04.03 F.020403-1..-5, -7, -8, -10, -12, -13, -20; SRAM response cycle: A2.03.02; factor changes
@@ -268,7 +268,14 @@ within 2 % on T-144 (−2.3 %; 1.5 MBd from the crystal is exact).
 | C.A20409-3 | SRAM margin at an odd division | POSTDIV 3 or a ÷3 core divider gives an uneven duty cycle; its effect on the SRAM's timing margin is [U] | T.A2.902-W (Q2) | use an even path (T-576/4) for the top level | Q2 before relying on T-144's ÷3 path |
 | C.A20409-4 | data on the card or the SD NAND | a 48 MHz card clock from an odd ratio (144/3, bypass) with an uneven duty cycle | CRC errors on the bus (the host counts them) | retry at 36 MHz clean | T.A2.905-W (Q5) before using 48 MHz |
 
-## 8. Open questions
+## 8. Protection and security
+Any code that can store to the CRU can change the PLL factors, the core dividers and the response bits (no privilege check on the
+CRU; A2.04.08 lists the dangerous CRU writes). Changing the PLL while core B runs can corrupt HIGHRAM silently (C.A20409-1); setting
+a VCO outside its range can stop both cores. The register-level defence is ownership: one set-up operation owns the PLL, both
+dividers and both cores' response bits (B5.00.03 register-ownership table; B5.01.01 door op 1); the decision stays with the clock
+handler (C4.01.01). Without an MPU this is structure, not isolation (B5.00.05 caller limits).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q1: single-cycle SRAM margin above 144/148/150 MHz per side (response bits off; step core A and then core B through VCO/3 = 144, 148, 156, 160, 164, 168 MHz; 10 s of march test over a free 32 KiB block + a known-answer CRC/FIR loop with code in the tested bank; WDT armed; result word in PMU-SRAM; repeat warm after 10 min of full load) | T.A2.901-W (related: T.01.104-W cycle counts at 144/150, T.01.106-W 30-min pattern test at 144) | error-free up to ≥ 160 MHz on both sides | first error below 158 MHz (144 then has < 10 % margin: T-136/T-140) | T-144 vs T-148/T-150; the 10 % rule |
@@ -283,7 +290,7 @@ within 2 % on T-144 (−2.3 %; 1.5 MBd from the crystal is exact).
 | Is the datasheet's "3 µW/MHz" per MHz of VCO or of output? | none (Q9 measures the total) | — | — | ≤ 30 % of the PLL delta |
 | VCC_PLL voltage on the board | A3.00 board supply facts (board inspection) | 3.3 V | 1.5-1.8 V (then the VCO maximum is 800 / 1,200 MHz; F.A20409-14's power figures change) | R.A20409-1's bound |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](02-plls.md) — the PLL's formulas, ranges,
   glitches, lock and power facts this document builds on; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](03-clock-tree-and-selects.md)
   — how both cores and the buses hang off `PLL_MUX_CLK`; [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md)
@@ -300,7 +307,7 @@ within 2 % on T-144 (−2.3 %; 1.5 MBd from the crystal is exact).
 - Decisions: R1.01.03 (C-3, core clock; closed: design around T-144 until device tests, 200 MHz the way back);
   the core-clock decisions with their consequences; R1.04.16 ADR-16 clock table T-144.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0 (ch3.5-3.10, fig.
 3-2, 3-4, 3-6, ch3.7 CLKSEL0/1, ch9.3.1), DS-RKNanoD-1.8 (table 3-5 and notes, recommended operating conditions; preliminary

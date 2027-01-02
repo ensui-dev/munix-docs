@@ -39,7 +39,7 @@ still disconnects at about 2.4-2.5 V (class value, F.031302-4): a failed cut-off
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.031203-1 | No software function is a charge-safety function: the hardware enforces all of them (§ 3.1); if a line to the charger is found later, safety still stays in hardware | § 3.1 | 0 · 0 · 0 · 0 | a software bug becomes a cell hazard | WORKING |
+| R.031203-1 | No software function is a charge-safety function: the hardware enforces all of them (§ 3.1); if a line to the charger is found later, safety still stays in hardware (choice: C11.05.02 Battery and power traps: drain, one-store power-off, charge safety outside software) | § 3.1 | 0 · 0 · 0 · 0 | a software bug becomes a cell hazard | WORKING |
 | R.031203-2 | No software drives GPIO1_0 or any charger line without a measured reason (same rule as R.031201-2) | § 3.1 "breaks if" | 0 · 0 · 0 · 0 | a possible current change | an open decision |
 | R.031203-3 | A battery reading near 0 or wildly unstable with VBUS present means "no cell": nothing is calibrated from it and no "low battery" shutdown follows (what is shown: C10.01.03 Battery disconnect: no cell, protection trips) | F.031203-7 | ~4 B RAM [E] · ~40 B code [E] · one comparison per sample · 0 | a wrong shutdown or a corrupted calibration | WORKING |
 
@@ -56,24 +56,30 @@ None: the safety functions are hardware; software's only contribution is not to 
 ## 7. Corruption modes
 None: no data is involved here. (Brown-outs caused by protection trips are [A3.13.02 Battery: the protection PCB](../13-battery-and-protection/02-protection-pcb.md)'s.)
 
-## 8. Open questions
+## 8. Protection and security
+No software attacker, K3 code included, can overcharge the cell (§ 3.1). A physical attacker with a bad adapter meets the charger's
+input lock-out (candidate 6.5-7 V) and the protection PCB. Thermal-runaway risk is therefore a hardware property, not a firmware one,
+and no document may claim otherwise. No persistence. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | NTC wired to the charger | T.03.035-C | continuity NTC pad ↔ a charger pin, with the two window resistors | open: no hardware temperature guard | § 3.1 (B), F.031203-4 |
 | GPIO1_0's role | T.03.250-B | not a charge line | a current select | § 3.1 "breaks if" |
 | Roles of ADC channels 2-7 | T.03.025-W | static values, none following the cell's temperature | one tracks the NTC | F.031203-5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.12.01 Charger: identity and behaviour](01-identity-and-behaviour.md) — the charger's own limits that (A) rests on.
 - [A3.13.02 Battery: the protection PCB](../13-battery-and-protection/02-protection-pcb.md) — the last line, (C).
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — why over-charge and heat matter.
 - [A1.08.03 Charging: CC/CV, the linear charger's thermal limit, what the SoC sees and cannot control](../../physics/08-energy-storage-and-heat/03-charging.md) — the charger's loops.
+- C11.05.02 Battery and power traps: drain, one-store power-off, charge safety outside software — physical harm and where safety stays.
 - C4.04.05 Charge indication — "not charging" on a temperature stop.
 - C10.01.03 Battery disconnect: no cell, protection trips — the "no cell" state.
 - [A3.12.02 Charger: the STAT pin (GPIO2_3)](02-stat-pin.md) — what STAT says in each charger state.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](../13-battery-and-protection/04-low-voltage-and-peaks.md) — the cut-off, the only software part of discharge.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

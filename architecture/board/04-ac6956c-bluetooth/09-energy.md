@@ -41,7 +41,7 @@ it only when the user turns Bluetooth on is also the energy rule [D].
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.030409-1 | The module must be powered only while Bluetooth is in use (the same constraint as R.030407-4 in A3.04.07; the idle timeout is the product's: D6.00.03 Auto power-off and timers: from a forgotten pause to off, the sleep timer, the Bluetooth idle timeout) | F.030409-4, F.030409-5, D2 | 0 · 0 · 0 · saves 0-5 mA idle [U] and any self-started stream | 0-5 mA (typical) all day; a stream the listener did not start | WORKING |
+| R.030409-1 | The module must be powered only while Bluetooth is in use (the same constraint as R.030407-4 in A3.04.07; the idle timeout is the product's: D6.00.03 Auto power-off and timers: from a forgotten pause to off, the sleep timer, the Bluetooth idle timeout) | F.030409-4, F.030409-5, D2 | 0 · 0 · 0 · saves 0-5 mA idle [U] and any self-started stream | 0-5 mA (typical) all day; a stream nobody chose | WORKING |
 | R.030409-2 | A pause that only closes the module's output gate may leave the radio stream open; to idle both radios and let the speaker sleep the stream must close (A3.04.04 R.030404-1) | F.030409-6 | 0 · ≈ 20 B code [E] · 1 command per pause · the streaming difference [U] (T.03.162-B) | both radios and the speaker kept awake | WORKING |
 | R.030409-3 | In Bluetooth mode the DAC and the amplifier stay on; savings must come from elsewhere (screen, wired silencing, closing the stream) | D1, F.030409-8 | 0 · 0 · 0 · the amplifier's and the DAC's quiescent current while streaming | a silent stream | SETTLED C-28 |
 
@@ -58,13 +58,16 @@ it only when the user turns Bluetooth on is also the energy rule [D].
 ## 7. Corruption modes
 None: no stored state depends on the module's energy.
 
-## 8. Open questions
+## 8. Protection and security
+Attacker class K3 can keep the module powered (drain, radio exposure, streams by itself) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); see [A3.04.08 Bluetooth module as a closed radio computer: no update path, BrakTooth-class risk](08-closed-radio-computer.md). No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | The module's current by state: off, on and idle, connected, streaming, gate closed with the stream open, stream closed by `CC00` | T.03.162-B | USB meter, full cell, screen off: 5-15 mA streaming, < 1 mA idle-connected, a drop only when the stream closes | far higher → the Bluetooth budget changes; equal with the gate closed → `CY0 00` suspends the stream | R.030409-1, R.030409-2, C4.03.06 |
 | How GPIO2_7 powers the module (soft-off reachable or not) | T.A3.401-C (continuity; A3.04.01) | a switched supply: 0 µA when off | the supply stays on → 3 µA soft-off matters | D1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](07-power-and-back-powering.md) — the power line and when the module is on.
 - [A3.04.04 Bluetooth profile rules (A2DP, AVDTP, AVRCP) that bind the player](04-profile-rules.md) — what a pause closes.
 - [A3.02.04 RT6863: idle power, and when the amplifier may be off](../02-rt6863-amplifier/04-idle-power.md) — the amplifier's quiescent current that streaming keeps.
@@ -74,7 +77,7 @@ None: no stored state depends on the module's energy.
 - C4.02.01 Ranked levers — the power levers ranked by saving.
 - D6.00.03 Auto power-off and timers: from a forgotten pause to off, the sleep timer, the Bluetooth idle timeout — the product's Bluetooth idle timeout.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

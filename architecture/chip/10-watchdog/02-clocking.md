@@ -19,7 +19,7 @@ ch20.1 + CRU tree; proof of the ordering rule in § 3); clock death escaping the
 | F.021002-3 | WDT timeout = 2^(16+TORR) / f_p: changes by 2^Δk on every APB divider change, and in proportion to every core-clock change | [V] [D] | TRM-RKNanoD-1.0 ch20.4 |
 | F.021002-4 | TORR takes effect only at the next counter restart | [V] | TRM-RKNanoD-1.0 ch20.3-20.4 |
 | F.021002-5 | Stock default gates turn pclk_wdt **off** at boot and hold its reset until the stock watchdog start | [V] | CRU defaults decode |
-| F.021002-6 | If core A's clock or pclk stops, the WDT stops too (it counts pclk) | [V] [D] | TRM-RKNanoD-1.0 ch3.7 |
+| F.021002-6 | Gating clk_sys_core (id 0x00) or pclk_logic (0x04), forcing the PLL output low while selected, or clocking core A from the USB PHY and suspending it stops pclk — and with it the WDT (it counts pclk) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** ⚠ **Can make the player unusable until reset:** with core A's clock or pclk stopped the watchdog stops too, so no watchdog restart comes. Holding Power for about 8 s cuts the power and restarts the player. | [V] [D] | TRM-RKNanoD-1.0 ch3.7 |
 | F.021002-7 | The stock main-menu service rewrites TORR at run time | [V] | stock-V1.7.8 |
 
 
@@ -36,7 +36,7 @@ with slack on both sides the order only matters for the window δ. ∎
 
 **D2. Why the watchdog cannot catch clock death.** The counter decrements on pclk edges (F.021002-1); with pclk stopped (F.021002-6) CCVR
 is frozen and no timeout ever occurs. ∎ [D]. Detection: none from the stopped core; the external 8 s Power cut is the only recovery (class
-C in A2.00.10 Registers with whole-chip effects).
+C in [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md)).
 
 **D3. Slow-mode example.** Core at 24 MHz (slow mode), APB /8 → f_p = 3 MHz: the design's TORR 8 (0.67 s at 25 MHz, C-60) gives 2^24 / 3 MHz ≈ 5.6 s
 — re-arm to TORR 5 (2^21 / 3 MHz ≈ 0.70 s) after the fall, back to 8 **before** the rise. T-144 example: pclk 36 MHz (PV-36) gives 0.47 s for
@@ -73,18 +73,22 @@ None known beyond choosing TORR per clock level from a table at build time (no r
 |---|---|---|---|---|---|
 | C.021002-1 | hang protection | period scaled by a clock change without re-arm | TORR/clock shadow check | re-arm | R.021002-1 |
 
-## 8. Open questions
+## 8. Protection and security
+The WDT's clock and reset are CRU bits reachable by any native code (class S): a stray or hostile store stops it (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: CRU owner table
++ cross-check; residual: detection only.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| CR1: does the WDT stop when its clock stops? | T.02.150-W (home [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md)) | player frozen until the 8 s cut | WDT reset after its period | class C vs B |
+| CR1: gate clk_sys_core with the WDT armed — does the WDT stop when its clock stops? | T.02.150-W (home [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md)) | player frozen until the 8 s cut ⚠ **Can make the player unusable until reset:** holding Power for about 8 s cuts the power and restarts the player. | WDT reset after its period | class C vs B |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.05 Clock domains, by consumer](../00-overview/05-clock-domains.md) (clock domains), [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) (clock tree), [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) (clock-death ids).
 - Down: C10.02.02 Clock death (clock death), C10.04.03 Watchdog blind spots (watchdog blind spots), C3.03.05 Clock-change notification: every timing consumer told before interrupts reopen (clock-change notification).
 - Sideways: [A2.10.01 Watchdog: registers and modes](01-registers-and-modes.md), [A2.04.06 Frequency-change procedure](../04-cru/06-frequency-change-procedure.md) (frequency-change procedure).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8.

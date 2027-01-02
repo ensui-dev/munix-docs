@@ -126,7 +126,12 @@ the audio band while playing (C8.02.02 pwm frequency).
 None at the bit level: jitter cannot corrupt a transported sample inside the 25 ns eye (§ 3.3). Its only damage is to analog quality
 (a noise floor or spurs), and an inexact rate is a pitch error (A1.03.02 plls C.010302-3).
 
-## 8. Open questions
+## 8. Protection and security
+
+None: no attacker-reachable lever on the conversion clock exists short of physical access to Y2; I2C access to the DAC is kernel-only,
+so an app cannot generate control-port traffic during music (C7.08.01).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -134,7 +139,7 @@ None at the bit level: jitter cannot corrupt a transported sample inside the 25 
 | Does SoC clock jitter leak to the output? | **T.08.015-B**: J-test-style 11.025 kHz tone at 44.1 kHz with f_PFD 960 kHz (Q 25) vs 480 kHz (Q 50, P 588); 24-bit capture; compare sidebands | no difference above the capture floor | sidebands change with f_PFD | O.010304-2; E.010304-1 |
 | Spurs from digital activity? | **T.08.016-B**: output noise spectrum (zero stream and a 1 kHz tone) under screen on/off, core B idle/busy at 72/144 MHz, 16 vs 4 ring blocks, 10 ms I2C polling on/off | spurs, if any, at the activity frequencies below −110 dBFS | spurs above −100 dBFS | R.010304-3 strength |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](01-crystal-oscillators.md) — the DAC crystal and the two audio domains; [A1.03.02 PLLs: VCO, PFD, REFDIV, lock time against f_ref, power against VCO](02-plls.md)
   — the ACODEC PLL loop and which rates can be exact; [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](03-clock-trees-and-dividers.md) — why a
@@ -150,7 +155,7 @@ None at the bit level: jitter cannot corrupt a transported sample inside the 25 
   modulator uses its clock; C7.02.03 The free-running LLP ring — the ring that decouples
   software timing from conversion.
 
-## 10. Sources
+## 11. Sources
 
 - CS43198 DS1156F2 §§ 4.5.1, 4.8, 4.12.1, 7.1.7, t3-18; RKNanoD TRM V1.0 §§ 9.3.1, 13.1, 13.3.1.
 - [S] B. Brannon, "Sampled systems and the effects of clock phase noise and jitter", ADI AN-756; standard narrow-band PM analysis.

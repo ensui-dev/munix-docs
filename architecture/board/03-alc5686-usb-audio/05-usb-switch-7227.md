@@ -4,7 +4,7 @@
 
 ## 1. Summary
 **Question:** on this board, which SoC line decides whether the USB-C data pair reaches the SoC or the USB audio chip (ALC5686), what does
-a reset leave, and what does handing the pair to the audio chip make visible to the computer?
+a reset leave, and what does handing the pair to the audio chip expose?
 **Answer:** the switch U8 (its own limits: A3.18.01) is driven by GPIO0_14 (inferred from stock's use and the drawn nets): **1 = USB on the
 SoC, 0 = on the ALC5686**. At a power-on-class reset (power-on, the 8 s long-press cut) GPIO0_14 is an input that reads 1 through its pad pull-up, so such a
 reset gives the lines back to the SoC — loader mode (recovery) depends on that. Across a watchdog reset it is open: the watchdog keeps GPIO2
@@ -36,15 +36,16 @@ GPIO2's levels (measured, REC:T40), GPIO0 across it was not read. Two ways it ca
 reset stays, and the host keeps seeing the ALC5686 until software drives 1 again; (b) GPIO0's direction reset while the kept GRF holds the
 pull *off*: S floats [D; conditions: T.03.015-W]. Software that drives GPIO0_14 low therefore restores 1 on every path it controls
 (R.030305-1); only a watchdog reset is outside that until the test answers.
-**D2. What the computer sees.** With GPIO0_14 low the computer sees the ALC5686's playback and microphone devices (F.030305-15) [D].
+**D2. What the audio side exposes.** The ALC5686 enumerates with a microphone (F.030305-15), so driving GPIO0_14 low hands the computer a
+room microphone; no other software signal accompanies it [D] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
 **D3. The bypass.** The UART0 bypass puts UART levels on D±; with a host attached (VBUS present) that means two drivers on the host's data
 lines and false plug events; with GPIO0_14 = 0 the console would reach the ALC5686 instead (F.030305-16) [D].
 
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.030305-1 | GPIO0_14 keeps its pad pull-up and reads 1 at every power-on-class reset (across a watchdog reset: D1, C-21); any software that drives it low must drive it back to 1 on every exit, unload or crash path (when and by whom: C9.04.02 The never-touch pins GPIO0_14 and GPIO1_0: a scoped exception for USB DAC mode) | D1, F.030305-7 | 0 · ~8 B [E] per exit path · 1 GPIO write · 0 | loader mode unreachable through the connector (recovery) | SETTLED (forced by F.030305-7) |
-| R.030305-2 | GPIO0_14 = 0 is used only in USB DAC mode, started by the listener and shown on the screen | D2, F.030305-15 | 0 · 0 · 0 · 0 | the microphone present outside that mode | WORKING |
+| R.030305-1 | GPIO0_14 keeps its pad pull-up and reads 1 at every power-on-class reset (across a watchdog reset: D1, C-21); any software that drives it low must drive it back to 1 on every exit, unload or crash path (when and by whom: C9.04.02 The never-touch pins GPIO0_14 and GPIO1_0: a scoped exception for USB DAC mode) | D1, F.030305-7 | 0 · ~8 B [E] per exit path · 1 GPIO write · 0 | loader mode unreachable through the connector (recovery), or a microphone left on the computer | SETTLED (forced by F.030305-7) |
+| R.030305-2 | GPIO0_14 = 0 exposes the board microphone to the computer (hardware consequence); the policy that allows it (user action, on-screen indicator) lives in C11.03.14 The USB switch and the microphone | D2, F.030305-15 | 0 · 0 · 0 · 0 | a room microphone exposed without the owner knowing (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | WORKING |
 | R.030305-5 | The UART0 bypass is usable only with VBUS absent and GPIO0_14 = 1, and only in a builder-marked development image (C-57) | D3, F.030305-16 | 0 · 0 · 0 · 0 | console into the ALC5686; two drivers on a host's data lines | WORKING C-57 |
 | R.030305-6 | Every hand-over step writes absolute pin levels, so each step is safe to repeat and any error can run the whole exit (choice of sequence: C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back) | D1 | 0 · 0 · 0 · 0 | a half-switched state after an error | WORKING |
 | R.030305-7 | GPIO0_14 stays a GPIO: never muxed to its alternate functions (UART2A_TX, I2S0_LRCK, EBC_GDSP) | F.030305-6 | 0 · 0 · 0 · 0 | the USB lines flip at a clock rate | SETTLED (forced by F.030305-6) |
@@ -63,13 +64,20 @@ None: the path has no lever besides GPIO0_14 (OE of U8, if it reached a GPIO, is
 |---|---|---|---|---|---|
 | C.A30305-1 | which chip the host sees | a stray GPIO0_14 write or mux change | the companion sees an unexpected `0bda:4a35`; a read-compare of the GPIO block | drive GPIO0_14 = 1 | R.030305-7, one owner |
 
-## 8. Open questions
+## 8. Protection and security
+Attacker class K3 can drive GPIO0_14: the computer loses the player or sees the Realtek chip with its microphone — a privacy exposure
+without USB DAC mode (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: the policy in C11.03.14 The USB switch and the microphone (user action + indicator, GPIO0_14 = 1 at every boot), cost ~0 B; detection: the
+companion notices an unexpected `0bda:4a35`. It cannot stop K3 (GPIO registers are plain memory). The hardware guarantees one thing
+against everyone: any reset returns S to 1 (F.030305-7), so recovery by buttons always has the lines. No persistence: the state ends
+with power.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | GPIO0_14 → U8 pin 10 (S); which leg goes to U5 and which to the SoC | T.03.036-C | ball A7 → pin 10; HSD2 = SoC | another pin, or legs swapped | F.030305-6 |
 | Does an 8 s reset in USB DAC mode land in loader mode? | T.03.133-D | loader mode appears | the computer still shows `0bda:4a35` | R.030305-1 — run it before any image with DAC mode is used longer |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.18.01 U8 "7227": the USB 2.0 DPDT switch (SGM7227 Rev B.2)](../18-sgm7227-usb-switch/01-identity-switching-and-timing.md) — the switch's own timing and limits, and why a software disconnect comes first.
 - [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](01-identity-and-role.md) — what the audio chip offers a computer.
 - [A3.03.04 ALC5686: host suspend and unplugging in USB DAC mode](04-suspend-and-unplug.md) — what happens on the audio side when the pair or VBUS goes away.
@@ -77,9 +85,10 @@ None: the path has no lever besides GPIO0_14 (OE of U8, if it reached a GPIO, is
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — GPIO0_14's ball, domain and pull.
 - C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the kernel's hand-over steps and invariants.
 - C9.04.02 The never-touch pins GPIO0_14 and GPIO1_0: a scoped exception for USB DAC mode — the never-touch rule and its DAC-mode exception.
+- C11.03.14 The USB switch and the microphone — the privacy policy for the microphone.
 - C1.01.24 USB switch (marking 7227) and USB audio chip (ALC5686): the hand-over of the port — the driver contract.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

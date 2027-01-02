@@ -51,7 +51,7 @@ image; recovery constraints WORKING (they rest on the SD specification [S]); MIN
 | F.021805-29 | 8 RTO response timeout (boot: BAR): no response within TMOUT[7:0] → command not answered; for a write command → F1 | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
 | F.021805-30 | 9 DRTO data read timeout (boot: BDS): no start bit within TMOUT[31:8] → read failed; CMD12 | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
 | F.021805-31 | 10 HTO host starvation (or volt-switch): FIFO empty (write) / full (read) for TMOUT[31:8] while the card clock is stopped → **not an error on writes** (refill continues the clock, TRM block-write step 7); on PIO reads a symptom of a starved CPU | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS, ch10.5.2 block-write step 7 |
-| F.021805-32 | 11 FRUN: software read an empty / wrote a full FIFO → a software bug or a stray FIFO access | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
+| F.021805-32 | 11 FRUN: software read an empty / wrote a full FIFO → a software bug or a stray FIFO access ([A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md)) | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
 | F.021805-33 | 12 HLE hardware locked write: CMD written while two commands are queued (or start set) → retry after `start_cmd` clears; repeated HLE = a second writer ([A2.18.02 MSHC command path (CMD register, start bit, HLE, STATUS, timeouts)](02-command-path.md)) | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
 | F.021805-34 | 13 SBE start-bit error: no start bit on all data lines in a read (wrong width / a line stuck) → read failed | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
 | F.021805-35 | 14 ACD auto-command done: auto-stop finished (only with CMD bit 12) | [V TRM] | RK-TRM-1.0 ch10.4 RINTSTS |
@@ -129,19 +129,26 @@ timeout. Neither is a data risk (back-pressure keeps data intact, [A2.18.03 MSHC
 | C.021805-3 | blocks after a rejected one | host keeps sending after a negative CRC status | DCRC; ACMD22 count | retry the rest | R.021805-2 |
 | C.021805-4 | evidence of a fault | masking or clearing an error bit another waiter needed | none | — | one writer per host ([A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) R.021801-1) |
 
-## 8. Open questions
+## 8. Protection and security
+Interrupt lines 3/4 reach core A only; a stray INTMASK/CTRL bit 4 store with a stuck bit causes a storm (availability only, caught by
+the watchdog). Error handling matters for integrity, not confidentiality: the two driver faults (C.021805-1/2) turn a transient bus error
+into data loss that persists on the card. Weakest path: core-B code (no MPU) can clear RINTSTS bits or store INTMASK and hide an error
+from the driver. A hostile card can hold DAT0 busy forever or never answer; with every wait bounded (R.021802-4) that is denial of service
+only ([A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](07-sdmmc-host.md) § 8) (**app from storage: MUNIX, partly fixed · native app built into the image: MUNIX, partly fixed**).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021805-1 | T.A2.608-W: CMD7 (R1b) with INTMASK = 0xFFFF; read MINTSTS/RINTSTS bit 16 after STATUS bit 9 falls | bit 16 stays 0 (no busy-end event) | bit 16 sets → interrupt-driven busy end possible | F.021805-8; O.021805-1 |
 | Q.021805-2 | T.A2.609-W: write 1 sector with TMOUT data = 0x1000 clocks at 400 kHz (10 ms) to the MUNIX area while the card is slow | no DRTO during busy | DRTO set → write paths must ignore it | E.021805-6 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.18.01 MSHC architecture (the DesignWare host, instantiated twice)](01-architecture.md) — the host; [A2.18.02 MSHC command path (CMD register, start bit, HLE, STATUS, timeouts)](02-command-path.md) — command bits, busy, timeouts; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — lines 3/4; [A2.01.06 NVIC, priorities, masks and the system control registers](../01-cortex-m3-cores/06-nvic-and-priority.md) — level inputs; C6.00.02 SD protocol facts the kernel stands on — card states and R1 bits.
 - Down: C6.01.05 Recovery from an uncertain card state — the kernel's recovery; C6.01.04 Every storage wait is bounded, and waits sleep — bounded waits; C6.01.01 A write counts only when the card says it is finished — CMD13 after writes;
-  C1.01.15 Storage host for the internal flash (EMMC controller), C1.01.16 Storage host for the card slot (SDMMC controller) — driver contracts.
+  (faults 1 and 2 are fixed in MUNIX); C1.01.15 Storage host for the internal flash (EMMC controller), C1.01.16 Storage host for the card slot (SDMMC controller) — driver contracts.
 - Sideways: [A2.18.09 Known DesignWare MSHC faults and their covers](09-known-dw-faults.md) — the IP faults behind these constraints; C10.05.05 Interrupt storms: the breaker; C3.01.06 Storms and minimum inter-arrival: every line has a spacing bound; [A2.18.03 MSHC data path (FIFO, DMA interface, block sizes, bus width)](03-data-path.md) — DTO/HTO on data.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch2 table 2-1, § 2.3; ch10.4 RINTSTS/MINTSTS/INTMASK, CTRL bit 4; ch10.5.2; "Error Handling" note; "Controller/DMA/FIFO Reset Usage".

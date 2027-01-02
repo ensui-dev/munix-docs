@@ -85,12 +85,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.020104-1 | `CCR.DIV_0_TRP = 1` in every build, **and** every divisor derived from stream data is checked before the divide | F.020104-6; 3.4 | RAM 0 · code 4 B (one CCR store per core at start) + ≈ 4-6 B per guarded divisor (compare + branch) [E] · 1-2 cycles per guarded divide · battery 0 [D] | a file with a zero divisor produces a silent 0 (no trap) or an avoidable fault (no guard) | WORKING C-22 | B3.02.07 first set-up: interrupts, vectors, debug (CCR at hand-over); C3.06.02 dispatcher (core B's CCR); the file parsers (divisor guards) |
+| R.020104-1 | `CCR.DIV_0_TRP = 1` in every build, **and** every divisor derived from stream data is checked before the divide (flag § 1) | F.020104-6; 3.4 | RAM 0 · code 4 B (one CCR store per core at start) + ≈ 4-6 B per guarded divisor (compare + branch) [E] · 1-2 cycles per guarded divide · battery 0 [D] | a hostile file produces a silent 0 (no trap) or an avoidable fault (no guard) | WORKING C-22 | B3.02.07 first set-up: interrupts, vectors, debug (CCR at hand-over); C3.06.02 dispatcher (core B's CCR); C11.03.01 hostile audio files (divisor guards) |
 | R.020104-2 | No division per sample; a division by a constant becomes a multiply by a precomputed reciprocal (`UMULL` high word, round-up method) | F.020104-5; 3.4 | RAM 4 B per precomputed reciprocal · code ≈ 0 (a `UMULL` replaces a `UDIV`) · saves up to ~8 cycles per division · battery 0 [D] | up to 1 % of core B per 44.1 kHz stream at 100 MHz | SETTLED | C13.06.01 precompute exchange rates (reciprocals at build time); C7.10.01 word lengths and precision budget |
 | R.020104-3 | Every per-sample loop is designed for at most 13-14 live values, counted before it is written | F.020104-11; 3.5 | RAM 0 · code 0 · 0 cycles when it fits; each spill costs a store + a reload (2-3 cycles) per value per iteration · battery 0 [D] | spills: a store + a reload per value per iteration | SETTLED | C7.10.06 EQ band budget; C3.06.11 core-B capacity per format |
 | R.020104-4 | No design decision (coefficient width, band count) rests on early termination until T.02.079 has run on the device | F.020104-4, -12; 3.1 | RAM 0 · code 0 · cycles 0 (a planning rule) · battery 0 | a DSP budget up to 23 % off (53 vs 43 cycles per band) | SETTLED | C7.10.06 EQ band budget |
 | R.020104-5 | WCET analysis uses the upper bounds (`UMULL`/`SMULL` 5, `UMLAL`/`SMLAL` 7, `SDIV`/`UDIV` 12) and adds one divide restart (≤ 12 cycles) per pre-emption of code that divides | F.020104-3, -5; 3.2 | RAM 0 · code 0 · cycles 0 at run time; bound + ≤ 12 cycles per pre-emption of dividing code · battery 0 [D] | an optimistic bound | SETTLED | C12.03.02 WCET cost model |
-| R.020104-6 | Signed division of stream-derived values guards the `INT_MIN / −1` case where the result's sign matters (the hardware gives `0x80000000` without a fault) | F.020104-7 | RAM 0 · code ≈ 6-8 B per guarded signed divide (two compares) [E] · 2 cycles per divide · battery 0 | a silently wrong sign in a parser or decoder | WORKING (derived from F.020104-7) | the file parsers (parser arithmetic) |
+| R.020104-6 | Signed division of stream-derived values guards the `INT_MIN / −1` case where the result's sign matters (the hardware gives `0x80000000` without a fault) | F.020104-7 | RAM 0 · code ≈ 6-8 B per guarded signed divide (two compares) [E] · 2 cycles per divide · battery 0 | a silently wrong sign in a parser or decoder | WORKING (derived from F.020104-7) | C11.03.01 hostile audio files (parser arithmetic) |
 
 Related: hand-written kernels never use `lr` as the high word of a long multiply right before a return (erratum 3922886) →
 [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md); word lengths and the DSP budget → C7.10.01 Word lengths and the precision budget;
@@ -118,7 +118,7 @@ fixed-point theory → [A1.09.01 Fixed-point arithmetic](../../physics/09-mathem
 | O.020104-1 | Replace division by build-time constants with reciprocal multiply (builder precomputes) | up to ~8 cycles per division (12 → 3-5) | a table or a constant per divisor | high [V] | — | adopted by C13.06.01 precompute exchange rates (R.020104-2); price: 4 B per reciprocal · up to ~8 cycles per division · battery 0 |
 | O.020104-2 | 16-bit coefficients in FIR kernels (DSD half-bands, MP3 window) if early termination triggers on one small operand | up to 23 % more EQ-band-equivalents per core-B budget (53 → 43 cycles per band) | ~96 dB coefficient accuracy; unusable for low-frequency biquads | unknown | T.02.079 | pending in C7.10.06 EQ band budget (after T.02.079); price: RAM −(½ per coefficient) · code 0 · −10 cycles per band [U] · battery: fewer core-B cycles |
 | O.020104-3 | Scaling from `SMULL`'s high word instead of a shift or `SMMUL` | a free ">> 32" | one more register | high [V] | register budget | pending in C7.10.01 word lengths and precision budget; price: one register · −1 cycle per scaling · battery 0 |
-| O.020104-4 | `CLZ`, `RBIT`, `REV`, `UBFX` in bit readers, unary codes and normalisation | 1-cycle primitives replace loops | none | high [V] | — | adopted by C13.01.02 compiler levels and flags (compilers emit them; hand use in bit readers); price: 0 · loops → 1 cycle · battery 0 |
+| O.020104-4 | `CLZ`, `RBIT`, `REV`, `UBFX` in bit readers, unary codes and normalisation | 1-cycle primitives replace loops | none | high [V] | — | adopted by C13.01.02 compiler levels and flags (compilers emit them; hand use in bit readers, C11.03.01); price: 0 · loops → 1 cycle · battery 0 |
 
 
 
@@ -128,7 +128,14 @@ fixed-point theory → [A1.09.01 Fixed-point arithmetic](../../physics/09-mathem
 | C.020104-1 | decoded values / parser state | a stream-derived zero divisor with DIV_0_TRP off gives 0; `INT_MIN / −1` gives `0x80000000` | none in hardware (no flag) | none | R.020104-1, R.020104-6 |
 | C.020104-2 | the return address | `UMULL/SMULL Ra, LR, …` then `MLA/MLS …, LR` then `BX LR` | image scan | — | [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md) R.020111-5 |
 
-## 8. Open questions
+## 8. Protection and security
+Long multiplies and divides take operand-dependent time (F.020104-3 to -5). For a signature check the time depends on public data
+only: the device holds no secret key (signature verification uses public keys), so this is no side channel of concern
+(C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM) [D]. A hostile file can choose divisors and operands:
+the silent results of F.020104-6/-7 are data-corruption paths inside confined readers, not control-flow paths (on core B a division by zero still gives 0: **MUNIX, not fixed**); R.020104-1 and
+R.020104-6 close them (C11.03.01 Audio files).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Early termination: which operand, what "ABS < 64K" means, cycles per width (T22 8.6 rows B1-B10) | T.02.079-W | one of "either operand", "Rn only", "Rm only" with 3/4/5-cycle steps | no early termination seen | O.020104-2; R.020104-4 |
@@ -137,12 +144,12 @@ fixed-point theory → [A1.09.01 Fixed-point arithmetic](../../physics/09-mathem
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A1.09.01 Fixed-point arithmetic](../../physics/09-mathematics/01-fixed-point.md), [A1.09.02 Digital filters: IIR and FIR in fixed point](../../physics/09-mathematics/02-filters.md), [A2.01.02 Pipeline, buses and the timing model](02-pipeline-and-timing-model.md).
-- **Down:** C7.10.01 Word lengths and the precision budget, C7.10.06 EQ band cost: cycles per band, cost per format and rate, where the EQ runs,
-  C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device, C3.06.11 Capacity of a core per format and clock, U_max, admission, and the table for restarting a core.
+- **Down:** C7.10.01 Word lengths and the precision budget, C7.10.06 EQ band cost: cycles per band, cost per format and rate, where the EQ runs, C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM,
+  C11.03.01 Audio files, C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device, C3.06.11 Capacity of a core per format and clock, U_max, admission, and the table for restarting a core.
 - **Sideways:** [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md), [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md), [A2.01.07 Faults, escalation, imprecise bus faults and lockup](07-faults-and-lockup.md) (UsageFault).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337H, ARM-DDI0337G, REC:T10, REC:T22, ARM-DDI0403E, munix@8e4d7b4.

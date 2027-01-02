@@ -108,14 +108,20 @@ glitch (debounce VBUS-lost) ([A1.04.06 USB HS/FS signalling: presence by pull-up
 | C.010501-4 | SoC state (register or SRAM) | an internal upset | fault / watchdog / checksums | C10.03.02 Soft errors in SRAM | — |
 | C.010501-5 | stored data | a torn write after an ESD-induced reset | the torn-write model | C6.05.01 The persistence model: prefix, subset, bounded window, and where the durability point can move | C6.01.02 The torn-write model and the damage radius |
 
-## 8. Open questions
+## 8. Protection and security
+
+ESD is an environment, not an attacker; a deliberate discharge is a crude fault-injection tool with no targeting on this board (C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter). The
+defences are re-establishment and detection, all in software, and they are called detection where they detect (scrubbing, read-back, counters).
+Residual: effects between natural check points; hardware damage.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Do ESD-class corrections happen in the field? (a controlled ESD-gun test is outside our means) | **T.01.501-D**: health-record counters of every self-detected correction, read from field units | rare, non-zero events | zero everywhere (checks may be relaxed) or frequent (a hardware issue) | the check points of § 6 |
 | `88` part number and clamping voltage; microSD protection | none (board inspection: marking and continuity) | — | — | exposure of each contact |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** IEC 61000-4-2 (the discharge model); [A1.04.03 Signal integrity: when a wire is a transmission line, and which AP30 buses are margin-limited](../04-buses-and-signals/03-signal-integrity.md) — signal integrity and coupling between nets; [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../04-buses-and-signals/09-back-powering.md) — back-powering through
   protection diodes.
@@ -125,7 +131,7 @@ glitch (debounce VBUS-lost) ([A1.04.06 USB HS/FS signalling: presence by pull-up
 - **Sideways:** [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](02-latch-up.md) — latch-up and why only power-off clears it; [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](../07-electromechanics-and-perception/01-contact-bounce.md) — samplers that reject single glitches; [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](../04-buses-and-signals/06-usb-hs-fs-signalling.md) — USB
   signalling under disturbance.
 
-## 10. Sources
+## 11. Sources
 
 - IEC 61000-4-2 (levels as commonly quoted, [S]); JEDEC JS-001 / JS-002 ([S]); CS43198 DS1156F2 § 1.4; RKNanoD TRM V1.0 ch. 15; EMC and reliability
   literature ([S]).

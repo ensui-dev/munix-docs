@@ -119,14 +119,20 @@ its power and its emission at once [D].
 | C.010410-1 | none if clocks start and stop between commands | the host updates the clock only when the card is not busy (F.010410-11) | — | — | stop and start only between commands |
 | C.010410-2 | a write's completion | the clock stopped while the card is busy → the next command too early | busy not released | wait for not-busy with the clock running | E.010410-1 rule (C6.01.04 Every storage wait is bounded, and waits sleep) |
 
-## 8. Open questions
+## 8. Protection and security
+
+Free-running clocks reveal bus activity to a nearby receiver or probe (when the card is read, not what); judged in C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM. A program that
+could keep clocks running or redraw at full rate could drain the battery: power state is a kernel-owned resource (C4.00.01 Stated shares, summed by the kernel: the principle for every run-time resource) and per-task
+energy accounting attributes it. Persistence: none (the drain stops with the program).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | What do running SD clocks and the MCLK pin cost? | T.01.417-B: full cell on a USB meter (or mV drop over 30 min), screen off, playing: CLKENA 1 vs low-power on both hosts; then MCLK on GPIO1_0 vs GPIO | 4-8 mA total saved | < 1 mA: capacitances far smaller than assumed; rules stay, lower priority | the priority of O.010410-1/2 |
 | IO domain voltages | T.01.413-B | 3.3 V | 1.8 V somewhere: × 0.30 | all tables |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../01-cmos-and-logic/01-switching-energy.md) — αCV²f inside the chip, the same law; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) — pad capacitance and pull fights.
 - **Down:** C4.02.02 SD clock gating — the SD clock-gating lever; C4.02.03 MCLK and I2S pins — MCLK and IO pin states as levers; C4.02.04 USB PHY suspend — USB PHY suspend;
@@ -134,7 +140,7 @@ its power and its emission at once [D].
 - **Sideways:** [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](07-i8080-parallel-bus.md) — the panel bus's energy per byte; [A1.05.03 EMC and coexistence: clock harmonics in the Bluetooth band, and switching noise in the audio band](../05-esd-latchup-emc/03-emc-and-coexistence.md) — running clocks as
   emitters in the 2.4 GHz band; [A1.08.02 Capacity math: usable charge and energy, sensitivity per milliamp, off-state arithmetic, self-measurement limits](../08-energy-storage-and-heat/02-capacity-math.md) — turning mA into minutes of battery.
 
-## 10. Sources
+## 11. Sources
 
 - J. Rabaey, A. Chandrakasan, B. Nikolić, *Digital Integrated Circuits* 2nd ed. ch. 5 ([S]); SD Physical Layer Simplified Specification 3.01
   § 4.4, § 6.7 (not held: [S SD301]).

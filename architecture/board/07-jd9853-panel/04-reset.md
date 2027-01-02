@@ -70,25 +70,31 @@ reset pulse is one rising edge) but TMS = 0 during panel resets happens in norma
 | C.030704-1 | Panel registers back to defaults | a glitch on GPIO2_15 (≥ 5-10 µs; shorter ones are filtered), ESD, a supply dip | none directly | full re-init | R.030704-4/5 |
 | C.030704-2 | PLAYON level (key / power) | the TAP in Shift-DR through panel resets with force_jtag on | PLAYON high without a press | clear force_jtag | R.030704-2 |
 
-## 8. Open questions
+## 8. Protection and security
+With force_jtag cleared the debug port is unavailable on those pads: a weak obstacle for an attacker with the case open, not a protection
+(C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins). Between reset and the first instructions of the image the port
+is open (ROM + loader); nothing the kernel can do about that window. Cost: one GRF write. Persistence: none (the bit resets with the SoC).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Shortened reset sequence safe on cold and warm starts | T.03.228-W | 50 cold + 50 warm boots: always a clean first picture | any garbled or white start | O.030704-1, R.030704-1 |
 | Does the GPIO output still reach the pad while force_jtag = 1 (today the bit is cleared before the first panel reset, so this matters only for a build that keeps the debug port) | none yet (proposed for R2: scope GPIO2_15 with the bit set and cleared) | yes (POWERHOLD already works as an output with the bit set) | no | R.030704-2 wording |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — the force_jtag bit.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — GPIO2_4 / 5 / 6 / 14 / 15 and their JTAG roles.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — which chips keep power across which resets.
 - [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md) — where force_jtag is cleared at start.
 - [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — the first writes after reset.
 - [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../../startup/04-first-set-up/10-board-chips.md) — the panel reset in the start stage.
+- C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins — the debug port as a physical attack surface.
 - D4.00.02 The boot screen: the first picture as a firmware hook, charged to namix — the first picture after reset.
 - [A3.07.03 JD9853 panel: the sleep state machine](03-sleep-state-machine.md) — sleep timing.
 - [A3.07.07 JD9853 panel: consequences of a write-only bus](07-write-only-consequences.md) — blind re-init.
 - [A3.17.01 Unidentified chips and the GPIO2_14 line](../17-unidentified-parts/01-unknown-chips-and-gpio2-14.md) — GPIO2_14 = TMS.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

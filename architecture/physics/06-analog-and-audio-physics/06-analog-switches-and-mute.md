@@ -108,7 +108,13 @@ None: the switches have no power lever the SoC controls (their supply is not swi
 | C.010606-1 | audio path state | a stray GPIO/GRF write on GPIO0_12 / GPIO2_1 | pin scrub | rewrite | [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../04-buses-and-signals/08-io-pads.md) R.010408-4 |
 | C.010606-2 | USB routing | a stray write on GPIO0_14 | pin scrub; host disconnect | rewrite, re-attach | [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../04-buses-and-signals/08-io-pads.md) R.010408-4 |
 
-## 8. Open questions
+## 8. Protection and security
+
+GPIO0_12, GPIO0_14 and GPIO2_1 are safety pins (audio path, recovery path): only the kernel writes them, and it scrubs them (C10.05.03 Configuration scrubbing). A hostile
+native writer could route USB to the ALC5686, denying recovery over USB until the next reset (the reset pull-up restores it: not persistent), or unmute
+bursts (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); the defence is the checker/VM boundary (C11.03.01 Audio files).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -117,7 +123,7 @@ None: the switches have no power lever the SoC controls (their supply is not swi
 | Cause of the 4.5 s USB silence | T.01.606-B: scope the amplifier enable and U7's mute during USB insertion | a mute held for the ALC5686's boot time | a short dip and ramp (a supply transient) | E.010606-4 |
 | GPIO0 domain voltage and the drive of S (direct or shifted) | T.A1.005-W (new): trace GPIO0_14 to U8 S and measure its high and low levels with the pin driven | 3.3 V domain, direct drive, VOL < 50 mV | 1.8 V domain or VOL near 0.3 V | § 3.5 worst-case margin |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](03-steps-clicks-pops.md) — a step at the jack is a click; 100 µV ≈ 50 dB SPL on a sensitive IEM; [A1.04.06 USB HS/FS signalling: presence by pull-up, termination, the switch in the path, and timing obligations](../04-buses-and-signals/06-usb-hs-fs-signalling.md) — full- and high-speed signalling and
   how a host detects attach and detach; [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../04-buses-and-signals/09-back-powering.md) — a pin driven above an unpowered chip's rail feeds it through its ESD diode.
@@ -128,7 +134,7 @@ None: the switches have no power lever the SoC controls (their supply is not swi
   amplifier stays on during Bluetooth and USB DAC mode); [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../../board/00-board/15-analog-audio-chain.md) — the analogue chain from the DACs to the jacks; C10.05.03 Configuration scrubbing —
   scrubbing safety pins.
 
-## 10. Sources
+## 11. Sources
 
 - SGM7227 DS Rev B.2 (SG Micro, April 2024) pp. 4-5; USB 2.0 Specification § 7.1.7.3, t7-13; RKNanoD DS V1.8 t3-3 (preliminary); ALC5686-CG DS Rev 0.10
   (preliminary); CS43198 DS1156F2 t3-4; WSP6582C datasheet Rev. 1.4 ([S rel]); WSP6580Q distributor listing ([S]); analog switch texts on charge

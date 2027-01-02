@@ -87,13 +87,19 @@ None: the rule costs one bit per key and no time; removing it gains nothing.
 |---|---|---|---|---|---|
 | C.090305-1 | "held since boot" bits | stray store | none needed | a wrongly set bit ignores a key until its next release (safe direction); a wrongly cleared bit on a held key can produce one press after the debounce time | one writer; the 30 s and 12 s stuck rules bound the damage |
 
-## 8. Open questions
+## 8. Protection and security
+The loader path (Right + Power with USB → loader mode → the whole flash readable and writable) is a documented recovery path and an attacker
+path for anyone holding the device (C11.01.03; **hardware** (no software can fix it)). MUNIX cannot block it (it runs before MUNIX) and must not pretend to; these rules only ensure
+MUNIX adds no second meaning to the gesture. No software attacker can simulate "held at boot" (it is sampled from the pin and the ADC before
+any program runs).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Keys held through boot are inert | T.09.157-E: the emulator boots with Right, with A, with Power held for 0.5 s, 3 s and 12 s after the first sample, then released and pressed again | no event and no power-off while held; no write while PLAYON high since entry; a normal press after the release; "broken" after 12 s of PLAYON | any event, power-off or write while held | R.090305-2, R.090305-3, R.B60006-1; C-51 |
 | A safe-mode gesture after the start screen | none until a gesture is decided | — | — | open decision (a safe-mode gesture) |
 
-## 9. Cross-links
+## 10. Cross-links
 - C8.04.03 The eight-second wall: power-off at 2 s, the fence at 4 s, a boot inside a hold, a held or broken Power input — the single home of the held-Power rule (fence, broken key, safe idle).
 - C8.03.04 Press/release pairing: one release for every press, early releases, stuck keys — the 3-sample release and the 30 s stuck rule.
 - C8.05.02 Wheel sampling: rate from the sampling theorem, only while moving, and which timer does it — why the wheel needs no mask.
@@ -105,7 +111,7 @@ None: the rule costs one bit per key and no time; removing it gains nothing.
 - [A3.11.02 The eight-second power cut](../../board/11-power-key-and-latch/02-eight-second-cut.md) — the external countdown.
 - [A3.10.03 Key ladder: D-pad Right as the loader key](../../board/10-key-ladder/03-right-key-loader-role.md) — the ladder slot the loader tests.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (button check); AP30-STOCK-FW (key table, input handling); AP30-RECOVERY-RECORDS; AP30-RECOVERY-TOOL; RKNANOD-EVK-SCH22
 ([S]); MUNIX@8e4d7b4 (services/input/input.c, services/power/pm.c).

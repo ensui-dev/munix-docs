@@ -27,7 +27,7 @@ GPIO0_13 cannot wake the chip from its sleep mode (only GPIO2 pins can).
 | F.031601-10 | Detect drain: set by the jack switch and the pull; ≤ 100 µA per closed path (a 33-68 kΩ pad pull at 3.3 V gives 49-100 µA while the switch holds the line low, i.e. while empty) | [U; D from the pad pull range] | `NOTES:research` · `DS:RKNANOD-1.8` |
 | F.031601-11 | The PMU's wake sources from the low-power mode are GPIO2 and the GPIO2 interrupt only: GPIO0_13 cannot wake the chip; GPIO2_8 (a GPIO2 pin) could | [V TRM:RKNANOD-1.0 § 5.3.3 Wakeup source] | `TRM:RKNANOD-1.0` |
 | F.031601-12 | Unplugging while playing loud is harmless electrically (the amplifier is unloaded) | [D] | `NOTES:research` |
-| F.031601-13 | The kernel's board file gives GPIO2_8 the role `hp_detect_a` and GPIO0_13 `hp_detect_b`, both inputs | [V munix@8e4d7b4:boards/ap30/board.toml (pins GPIO2_8, GPIO0_13; device jack)] | `CODE:munix@8e4d7b4` |
+| F.031601-13 | The kernel's board file gives GPIO2_8 the role `hp_detect_a` and GPIO0_13 `hp_detect_b`, both inputs; the device `jack` is kind `todo` ("driver not written") | [V munix@8e4d7b4:boards/ap30/board.toml (pins GPIO2_8, GPIO0_13; device jack)] | `CODE:munix@8e4d7b4` |
 
 ## 3. Derivation
 **D1. Polarity.** GPIO0_13 reads 1 plugged and 0 empty; with a pull-up on the line (pad or external), the jack's normally closed switch
@@ -67,7 +67,12 @@ wake; the level must be read again then [D].
 None for data: the detect holds no state. A stray write to GPIO0_13's direction or mux makes the detect read wrong; a read-compare of
 the GPIO0 direction register catches it.
 
-## 8. Open questions
+## 8. Protection and security
+Hearing is the stake (C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit): the edge action reduces insertion
+noise; the start cap and wait-for-Play limit the level for both jacks. The only attacker path is code that can mute or unmute the DAC or
+remux the detect pins (attacker class K3); the detect holds nothing that persists. Cost: none beyond R.031601-1.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Detect nets: GPIO0_13 to J3's switch, GPIO2_8's destination, J4's detect pins | T.03.260-C | GPIO0_13 to the 3.5 mm switch pin with a pull-up; GPIO2_8 to an unpopulated or J4-unrelated net | GPIO2_8 to J4 (then a 4.4 mm detect exists but is wired wrong or unused) | R.031601-2, C-19 |
@@ -75,7 +80,7 @@ the GPIO0 direction register catches it.
 | The detect's drain, empty and plugged | T.03.260-C (pull-up found) + a current reading | ≤ 100 µA empty, ~0 plugged | more, or while plugged | F.031601-10 |
 | 4.4 mm wiring | T.03.037-C (J4 wiring) | balanced (L±, R± separate) | parallel wiring | C-26 (balanced topology) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — balls, domains and pulls of GPIO0_13 and GPIO2_8.
 - [A3.00.12 Hot-plug events](../00-board/12-hot-plug.md) — the jack among the other hot-plug events of the board.
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../00-board/15-analog-audio-chain.md) — both jacks fed by one output stage, no switch between them.
@@ -83,8 +88,9 @@ the GPIO0 direction register catches it.
 - C7.09.03 Headphone plug: silence on the first edge, report after the debounce, clamp on request — the kernel mechanism that reacts to the edge.
 - C1.01.36 Headphone detection (GPIO0_13, GPIO2_8) — the driver contract for the detect.
 - D1.00.02 Headphone plug policy: what the player does after the debounce — what the player does after the debounce.
+- C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit — hearing harm as an asset.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

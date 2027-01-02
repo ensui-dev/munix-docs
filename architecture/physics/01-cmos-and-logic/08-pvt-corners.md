@@ -130,17 +130,25 @@ clock regime; SETTLED).
 | C.010108-1 | SRAM reads (silent) | a clock at the single-cycle limit on a slow/hot/low-VDD unit | periodic code CRC; data CRCs | reset | R.010108-2 |
 | C.010108-2 | a flash write in progress; settings; library index; RAM | brown-out without a detector: logic runs out of specification before the regulator collapses | boot without the clean-shutdown mark; record CRCs | discard invalid records | loaded thresholds; short, rare commits; self-validating records (C10.01.01 brown out) |
 
-## 8. Open questions
+## 8. Protection and security
+
+- **Fault injection (attacker class K7).** Pushing the chip to a corner on purpose (voltage dip on BAT+ or VBUS, clock glitch on
+  the crystal pads) corrupts execution without resetting it: no brown-out detector, no clock monitor (F.010108-10). The chip offers
+  no defence; a music player holds no secret worth this (C11.01.06 fault injection; **hardware** (no software can fix it)). Detection only (CRCs of code and records);
+  damage written to storage persists.
+- Heat as a vector is bounded by hardware (charger foldback, cell protection), not software (A1.08.05 heat).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Single-cycle at 144/150 MHz error-free at the worst reachable corner? | **T.01.106-W** | zero mismatches over 30 min warm at low battery | any mismatch: repeat at 120 MHz | R.010108-2; T-144 confirmation |
-| Does the board reset cleanly on undervoltage, or does the SoC run out of spec first? | **T.01.114-B** (needs a bench supply): adjustable USB source ramped from 5.0 V down by 50 mV/s (disconnecting the cell is invasive, so the cable path) while a RAM pattern test runs on both cores and reports to the screen | a clean reset/stop at the regulators' undervoltage point, no pattern error before | pattern errors before the reset: treat every low-voltage event as possible garbage (stricter thresholds) | C.010108-2; A1.08.04 regulators |
+| Does the board reset cleanly on undervoltage, or does the SoC run out of spec first? | **T.01.114-B** (needs the meter/supply of U10 and the decision): adjustable USB source ramped from 5.0 V down by 50 mV/s (disconnecting the cell is invasive, so the cable path) while a RAM pattern test runs on both cores and reports to the screen | a clean reset/stop at the regulators' undervoltage point, no pattern error before | pattern errors before the reset: treat every low-voltage event as possible garbage (stricter thresholds) | C.010108-2; A1.08.04 regulators |
 | Cycle counts at 144/150 MHz | **T.01.104-W** | unchanged from 48 MHz | hidden wait states | assumption A1 of A1.01.06 |
 | Is PVTM a usable thermometer? | **T.01.304-W** | monotonic drift of a few % from cold start through 30 min of charging + loud play + full backlight | no change above noise | R.010108-4 (indicator) |
 | What voltage feeds the PLL analog supply (VCC_PLL)? | **T.01.811-C** (regulator topology per rail, extended to VCC_PLL) | 3.3 V (VCO maximum 1.6 GHz) | 1.5-1.8 V (maximum 0.8-1.2 GHz) | R.010108-5; F.010108-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.01.06 Timing limits of synchronous logic: setup and hold, critical paths, why a RAM needs a response cycle above a frequency](06-timing-limits-of-synchronous-logic.md) — the timing constraint and the
   6.7 ns read path; [A1.01.02 Leakage and temperature: subthreshold and gate leakage at 55 nm, what PD_HIGH off saves](02-leakage-and-temperature.md) — how V_T and leakage move with temperature;
@@ -158,9 +166,10 @@ clock regime; SETTLED).
   tests named here.
 - **Sideways:** [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../08-energy-storage-and-heat/04-regulators.md) — hold-up and the missing brown-out detector;
   [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../08-energy-storage-and-heat/05-heat.md) — worst-case heat and the missing thermometer; [A1.03.05 RC and ring
-  oscillators](../03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — PVTM and RC drift.
+  oscillators](../03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — PVTM and RC drift; C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter
+  — glitch attacks that exploit the corners.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 § 12.3.1, §§ 3.4, 3.8, 3.10, fig. 3-6 p. 24; RKNanoD datasheet V1.8 t3-1, t3-2 (notes ① ②), t3-5 (note ②)
   (preliminary); CS43198 DS1156F2 t3-2..3-4; JD9853 Preliminary V1.01; SC70562x data sheet.

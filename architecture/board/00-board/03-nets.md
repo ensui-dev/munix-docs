@@ -85,17 +85,25 @@ None: nets are facts, not levers; the levers they carry are priced in A3.00.14.
 |---|---|---|---|---|---|
 | C.030003-1 | board documentation / the schematic reconstruction | an inferred net drawn as confirmed | review against the net class column | re-classify | R.030003-3 |
 
-## 8. Open questions
+## 8. Protection and security
+Test pads on confirmed nets are physical attack points: TP4 (likely UART1A TX, the Bluetooth command line and the loader
+banner), TP1 (storage clock: forcing it low at power-on may reach MaskROM), TP9-TP11 (I2C). Only an attacker of class K3 or
+above, with the case open, reaches them; nothing there persists unless a write follows
+(C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module — what the UART line gives;
+C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence — what the storage clock
+trick gives).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Analog route, mute and source select | T.03.032-C | GPIO0_12 → U7 select; ALC5686 HPO → U7; U7 → RT6863; mute position found | another topology | C-2, F.030003-12 / -13 / -15 |
 | GPIO0_14 → U8 S; legs | T.03.036-C | as drawn | OE pin, or legs swapped | F.030003-20 |
 | GPIO2_2 target | T.03.002-C | regulator EN or RESET | — | E.030003-2 |
 | TP4 TX identity | T.03.033-D | loader banner at 115200 | no output | F.030003-25 |
-| TP1 CLK | T.03.034-C | continuity to U2 CLK / U1 G11 | open | — |
+| TP1 CLK | T.03.034-C | continuity to U2 CLK / U1 G11 | open | the MaskROM path (B2.00.04) |
 | Level translator | T.03.001-C | SCLK passes U9 | direct | F.030003-9 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.01 Board overview](01-board-overview.md) — the block diagram these nets fill in.
 - [A3.00.02 Parts and identification](02-parts-and-identification.md) — which part each endpoint is.
 - [A3.00.04 Pin table (board view)](04-pin-table.md) — every SoC pin with its net and board function.
@@ -106,7 +114,7 @@ None: nets are facts, not levers; the levers they carry are priced in A3.00.14.
 - R1.01.02 C-2 GPIO2_1 as the mute line, and GPIO1_4 on the Bluetooth path — the open conflict on the mute net.
 - R2.02.03 Tests of A3: board and chips — the continuity tests of the open questions.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

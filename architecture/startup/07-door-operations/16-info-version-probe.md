@@ -71,7 +71,11 @@ construction (major ≥ 1), and `probe` returns a bitfield whose "present" bit i
 |---|---|---|---|---|---|
 | C.B50116-1 | the door header or entry table | wild store, stale block | header CRC, record CRC | END_NO_DOOR → reload from the slot | R.B50116-1 |
 
-## 8. Open questions
+## 8. Protection and security
+Discovery proves integrity against accidents (CRC + build id), not against a party that can rewrite both the slot and the record. It
+binds the kernel to a door version, not to a provider; an own loader's door is accepted on the same terms (the own-loader decision).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Version selection with two providers | T.S1-10 | image door chosen on a major mismatch | loop or wrong door | R.B50116-3 |
@@ -79,13 +83,13 @@ construction (major ≥ 1), and `probe` returns a bitfield whose "present" bit i
 | Operation ids stable across builds | T.B5.181-H | build fails on a removed or moved id | passes | R.B50116-5 |
 | CRC of a 5 KB block on the device | T.S1-09 | ≈ 0.28 ms at 200 MHz (≈ 0.39 ms at 144) | > 1 ms | audit period, entry cost |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.00.06 Versioning and discovery of the door: header, major/minor, probe, refusal](../06-setup-door/06-versioning-and-discovery.md) — the version policy this operation reports.
 - [B5.00.01 The set-up door: one checked interface for every hardware set-up, first and again](../06-setup-door/01-door-overview.md) — the header and calling convention.
 - [B4.00.02 How the kernel checks the hand-over record: order, read-back, cost](../05-handover-record/02-checks-and-read-back.md) — the record checks that come first.
 - [B4.00.03 A missing or wrong hand-over: counted reset, and the named end state that cannot loop](../05-handover-record/03-failure-policy-and-end-state.md) — END_NO_DOOR and the named end state.
 - C1.01.38 Door client: the kernel's only way to the set-up door — the kernel's side of discovery and every door call.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 SPEC:UEFI-2.8 · SPEC:RISCV-SBI · SPEC:PSCI-DEN0022 · MUNIX@8e4d7b4 · REC:T22 · REC:T35

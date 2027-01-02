@@ -76,7 +76,7 @@ and previous values (e.g. PLLCFG1-4 after a family change) [D].
 | R.022401-1 | The PLL's frequency is shared by every audio consumer and its registers have no write mask: PLLCFG0-5, MODE_CON[5], CLKGATE0[14] and CLKGATE9[6] need the one owner that also starts and stops I2S1; every other ACODEC register has no consumer and stays at reset or at a one-time power-down | D2 | 0 at run time | the PLL retuned under a running consumer; analog parts powered | SETTLED (forced by F.022401-7, F.022401-18) | B5.01.03 door op 3 (audio PLL programming); C7.01 audio clocks (rate choice); C1.01.20 audio pll contract |
 | R.022401-2 | `ACODEC_SRST`, `TMCFG0`, `CRU_SOFTRST3[5]`, HPLOCFG2 and every "debug only" field have no product use and can reset the PLL, enter test modes or possibly reset the PMU | D4, § 7 | 0 (a never-written list checked at build time) | the PLL to defaults, test modes, a possible PMU reset | SETTLED (forced by F.022401-11/-20) | B5.00.03 register-ownership table (never-written set); A2.00.10 |
 | R.022401-3 | With `pclk_acodec` gated, ACODEC writes are lost and reads return old values without a fault; the register clock must be on before any access, and a set-up proven by a changed read-back | F.022401-25, D6 | 1 APB load per set-up | a silently unprogrammed PLL (wrong pitch or no clock) | SETTLED (forced by REC:T22) | B5.01.03 door op 3 |
-| R.022401-4 | A stray write can reach the window 0x40090000-0x4009FFFF and its bit-band alias 0x43200000-0x433FFFFF (0x42000000 + 0x90000·32), so its addresses must be checked | F.022401-26 | 0 at run time (checker range) | audio clock stopped or wrong; analog outputs into unknown nets | SETTLED (forced by the absent MPU) | C5.03.01 the checker |
+| R.022401-4 | The window 0x40090000-0x4009FFFF and its bit-band alias 0x43200000-0x433FFFFF (0x42000000 + 0x90000·32) can be reached by any code | F.022401-26, § 8 | 0 at run time (checker range) | audio-clock denial of service; analog outputs into unknown nets (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | SETTLED (forced by the absent MPU) | C5.03.01 the checker |
 | R.022401-5 | A stray power-up or test mode raises no signal (no interrupt, F.022401-13); only a read-back of RTCFG2, DACACFG2, HPLOCFG3, HPLOCFG5, TMCFG0, PLLCFG0, PLLCFG5 detects it | D5 | 28 B shadow · ~40 B · 7 APB loads ≈ 0.5 µs per check | a stray power-up or test mode unnoticed | WORKING | C10.05.03 configuration scrubbing (at audio silence and level changes) |
 | R.022401-6 | The ACODEC's I2S port as master with SCK_EN drives I2S0's clocks internally when `GRF_IOMUX_CON[12]` = 1; I2S0 must then be slave | F.022401-7, C.022401-4 | 0 | an internal clock fight on I2S0 (harmless to I2S1) | SETTLED (forced by RK-TRM-1.0 13.5) | C7 audio (test images that own I2S0) |
 
@@ -99,30 +99,39 @@ The PLL's own power-down and `clk_acodec` gating are in A2.24.02 § 6; analog-pa
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022401-1 | the PLL's configuration (silently stale) | the codec's APB clock gated, then a reprogramming: the writes are lost, the reads return the old values; the PLL keeps running at the old family | a read-back that does not change; a wrong measured frame rate | ungate, reprogram | R.022401-3; single-owner CRU (A2.04.08) |
-| C.022401-2 | the PMU (if the name is right) | the soft-reset bit named "pmu_srst_sel" (described as the ACODEC reset) asserted: power-domain control, the PD_HIGH switch, SYS_REG reset — catastrophic, possibly a hang [U] | — | unknown | never write it (R.022401-2); forbidden in the CRU owner's table |
-| C.022401-3 | analog power and outputs | the undocumented factory test modes (ATE, burn-in): a burn-in mode typically enables all analog blocks at once → maximal analog current, outputs driven [U, general practice] | read-back 0 (R.022401-5) | probably writing 0 or SRST [U] | never written (R.022401-2) |
-| C.022401-4 | I2S0's clocks | the codec's I2S master mode with I2S0 routed to it: the ACODEC drives I2S0's SCLK/LRCK internally; I2S0 must then be slave; harmless to I2S1 [V RK-TRM-1.0 13.5] | — | rewrite | I2S0 owner only (R.022401-6) |
+| C.022401-1 | the PLL's configuration (silently stale) | `CRU_CLKGATE9[6]` pclk_acodec = 1, then a reprogramming: the writes are lost, the reads return the old values; the PLL keeps running at the old family (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | a read-back that does not change; a wrong measured frame rate | ungate, reprogram | R.022401-3; single-owner CRU (A2.04.08) |
+| C.022401-2 | the PMU (if the name is right) | `CRU_SOFTRST3[5]` ("pmu_srst_sel", described as the ACODEC reset): power-domain control, the PD_HIGH switch, SYS_REG reset — catastrophic, possibly a hang [U] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | — | unknown | never write bit 5 (R.022401-2); forbidden in the CRU owner's table |
+| C.022401-3 | analog power and outputs | `TMCFG0` ATE_TEST_MODE / BURN_IN_MODE: undocumented factory modes; a burn-in mode typically enables all analog blocks at once → maximal analog current, outputs driven [U, general practice] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | read-back 0 (R.022401-5) | probably writing 0 or SRST [U] | never written (R.022401-2) |
+| C.022401-4 | I2S0's clocks | `I2SCKM.I2S_MST` + `SCK_EN` with `GRF_IOMUX_CON[12]` = 1: the ACODEC drives I2S0's SCLK/LRCK internally; I2S0 must then be slave; harmless to I2S1 [V RK-TRM-1.0 13.5] (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | — | rewrite | I2S0 owner only (R.022401-6) |
 | C.022401-5 | nothing persistent | registers reset on power loss; nothing stored | — | — | — |
 
 PLL-register corruption (and SRST's effect on the PLL) is in A2.24.02 § 7; analog power-state corruption in A2.24.03 § 7.
 
-## 8. Open questions
+## 8. Protection and security
+**Reach:** any code that can form 0x4009xxxx (no MPU [M REC:T0, REC:M3], no peripheral privilege [V absence: RKNanoD TRM V1.0 (no privilege or access check in any block chapter)]; no block refused an unprivileged read on the device [M REC:T34]). **Worst effects:** audio-clock denial of
+service or a pitch change (PLL rows, recoverable, A2.24.02); analog outputs or bias powered into unknown board nets (possible current or
+heat; the board side must be learned before this is rated: A2.24.03); undocumented test modes (C.022401-3); a possible PMU reset through
+the CRU (C.022401-2) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). **Not a data path:** the ACODEC has no bus-master capability [F.022401-26] and its ADC hears nothing on this board
+(its inputs are not connected to the microphone [M REC:M7d]). **Containment and cost:** kernel-only access to the window (R.022401-4,
+attacker classes C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix); a read-back of the safety-relevant registers (≈ 0.5 µs, detection); SRST / TMCFG0 / SOFTRST3[5] on a
+build-checked never-written list. Weakest path: kernel bugs and core-B code. Persistence: none (the block resets with the IP logic).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022401-1 | T.A2.537-W (device, watchdog armed, step mark in PMU-SRAM): CLKGATE9[6] = 1, write PLLCFG3 = 0x32, read PLLCFG3, ungate, read again | the old value both times, no stall (as on I2C0) | a stall, or 0x32 read back: the ACODEC behaves unlike I2C0 | C.022401-1, R.022401-3 (A2.02.07) |
 | Q.022401-2 | T.A2.538-W (device; reset-survival family): write PLLCFG3 = 0x32, fire the watchdog, read PLLCFG3 at entry | 0x19 (reset) | 0x32 kept | E.022401-2 |
 
-## 9. Cross-links
-- Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — where the ACODEC sits; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) — MODE_CON[5], CLKSEL3/4; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE0/9, SOFTRST3; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — a gated write is lost; A2.00.10 Registers with whole-chip effects — the never-written set.
+## 10. Cross-links
+- Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — where the ACODEC sits; [A2.04.03 Clock tree, selects and dividers: which clock follows which source](../04-cru/03-clock-tree-and-selects.md) — MODE_CON[5], CLKSEL3/4; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE0/9, SOFTRST3; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — a gated write is lost; [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md) — the never-written set.
 - Down: [A2.24.02 The ACODEC audio PLL: I2S1's master clock](02-audio-pll.md) — the one used part; [A2.24.03 ACODEC analog parts: reset states, power-down, what powering them would do](03-analog-parts-off.md) — what stays off; C1.01.20 Audio PLL and the rest of the codec block — the contract; [B5.01.03 Audio clock: the ACODEC PLL per rate family (door operation 3)](../../startup/07-door-operations/03-audio-clock.md) — PLL programming behind the door; C7.01.01 I2S frame math — rate choice.
-- Sideways: [A2.23.01 I2S block (I2S0 / I2S1)](../23-i2s/01-block.md) — I2S1, the PLL's consumer; [A3.01.01 CS43198 DAC: identity and role on the board](../../board/01-cs43198-dac/01-identity-and-role.md) — the real DAC.
+- Sideways: [A2.23.01 I2S block (I2S0 / I2S1)](../23-i2s/01-block.md) — I2S1, the PLL's consumer; [A3.01.01 CS43198 DAC: identity and role on the board](../../board/01-cs43198-dac/01-identity-and-role.md) — the real DAC; C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix — reach classes.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch9 (pp. 145-184), ch3 (pp. 28-31, 35, 37, 47, 52, fig. 3-2..3-5), 13.5, fig. 1-1, tables 2-1, 2-2, 5-1.
 - RK-DS-1.8 pin table, tables 3-1, 3-2, 3-8 ([V prelim] for the electrical tables).
 - MUNIX@8e4d7b4: soc/rknanod/clk/clk.c, soc/rknanod/acodec/acodec.c.
 - STOCK-V1.7.8 (the PLL routine; clock ungating at track start).
-- REC:T10, REC:T22 (2027-01-01), REC:T0, REC:M3, REC:M7b, REC:M7d, REC:M13a.
+- REC:T10, REC:T22 (2027-01-01), REC:T0, REC:M3 (no MPU on either core), RK-TRM-1.0 (no privilege or access check in any block chapter), REC:T34 (2026-12-31), REC:M7b, REC:M7d, REC:M13a.

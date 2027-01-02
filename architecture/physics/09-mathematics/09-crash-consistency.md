@@ -23,7 +23,9 @@ for rings and copies, **false for an updater without D**.
 | F.010909-2 | SSDs show "unserializable writes" (a later write kept, an earlier lost) and loss of acknowledged writes with volatile caches | [V] (SSDs) | Zheng et al., FAST '13 |
 | F.010909-3 | A torn or garbage record passes a CRC-32 with probability 2⁻³² | [D] | A1.09.04 § 3.1 |
 | F.010909-4 | munix@8e4d7b4 settings store: N slots (N set by the caller); each commit writes the whole image with a new sequence into a slot other than the one holding the newest valid image ("good"); open takes the valid slot with the largest sequence; a commit tries at most three slots and advances the sequence by the tries used if all fail; an unreadable slot at open makes the sequence jump by 4 × N; sequences ≤ 0 as int32 are invalid; a newer-format slot makes the store read-only; "no slot readable" refuses writes | [V] | munix@8e4d7b4:services/cfgstore/cfgstore.c:53, :96-122, :224-255; services/cfgstore/include/munix/cfgstore.h:30 |
+| F.010909-5 | In the v1 layout the 32 settings slots span 32 KiB and share one 128 KiB erase group (**MUNIX, not fixed**) | [M] + [S] | CSD (REC:M6a); our area layout notes at the v1 snapshot |
 | F.010909-6 | munix@8e4d7b4 favourites (two halves): header {magic, version, seq, count, rec_crc, order, log_bad, crc}, record sectors, log sectors per half; a change writes one log entry {magic, seq = the half's seq, place, record, crc} and reads it back; a full log triggers a move into the other half: (1) clear the other header, (2) records, (3) zero and read back the log sectors, (4) header with seq = 1 + max of every sequence seen (unreadable sectors add 64); open: highest valid header, then its log entries whose seq matches, in place order | [V] + [S] | munix@8e4d7b4:services/favs/favs.c:11, :15-16, :75-77, :162; our library specification (move order) |
+| F.010909-7 | In the v1 layout both favourites halves share 128 KiB erase group 1 (**MUNIX, not fixed**) | [S] | our area layout notes at the v1 snapshot |
 | F.010909-8 | munix@8e4d7b4 library index: two copies; header {magic, version, seq, copy, used, table_crc, …, crc} and a table of CRC-32 per 8-sector block; a header is valid only with its CRC over 508 bytes, a matching copy, a nonzero sequence and bounded `used`; the highest valid sequence counts; a block failing its CRC later invalidates the copy and starts a rebuild; the index is a cache [V]. Update order (other copy's blocks, read back, table, then header) [S] | [V] + [S] | munix@8e4d7b4:services/library/index/idxfile.c:9, :21-25; our library specification |
 | F.010909-9 | The loader accepts a slot iff magic and header == copy at header.size | [S] | analysis of the stock loader (in prose) |
 | F.010909-10 | exFAT: create = VolumeDirty on, FAT, bitmap, entry, VolumeDirty back; delete = VolumeDirty on, entry, FAT, bitmap, VolumeDirty back; entry sets carry SetChecksum; FAT32 has no official order; FatFs names cross-links as the real danger | [S] | Microsoft exFAT file system specification; FatFs application notes (elm-chan) |
@@ -63,7 +65,7 @@ one session issues > N failing tries and the store is reopened with all N slots 
 A2 (in-flight sectors as F.010909-1), **A3' no collateral loss to the slot holding the highest valid sequence**, the 2⁻³² residual and strictly increasing
 sequences. Proof: invariant I (the slot s* with the highest valid sequence is never a write target); a commit writes only slot k ≠ s*; after the cut k is
 invalid (ignored) or complete with seq(s*) + 1; all other slots are unchanged, so the maximum is ≥ seq(s*); unreadable slots are skipped with a sequence
-jump. ∎ **Breaks if A3' fails:** with all slots in one erase group a torn merge can take the whole ring. A second ring in another group closes
+jump. ∎ **Breaks if A3' fails:** with all slots in one erase group (F.010909-5; **MUNIX, not fixed**) a torn merge can take the whole ring. A second ring in another group closes
 it (C-10: mirrored, every commit to both), **but only under block-associative logs**: under a shared log the two rings' back-to-back writes can sit in one
 open log block and fall to one torn merge (A1.02.09 § 3.5).
 **Liveness.** Sequences must stay below 2³¹ (int32): 2³¹ commits at one per 2 s = 136 years of continuous writing [D] (an unsigned 2³² counter at 1/min
@@ -90,7 +92,7 @@ match. ∎
 ("lost changes only"; e.g. from {}, add X, add Y with only "add X" lost gives {Y}, a list that never existed (the states were {}, {X}, {X, Y}), but no record damaged and no change
 half-applied). Never older than D except by collateral damage to the chosen half (then the other half gives the state before its last move, ≤ one log of
 changes old). **Conditions:** headers carry no half identity (harmless: a misdirected header fails rec_crc unless both halves hold the same records); with
-both halves in one erase group collateral loss of that group damages both → the halves must lie in different groups (and not share a log).
+both halves in one erase group (F.010909-7; **MUNIX, not fixed**) collateral loss of that group damages both → the halves must lie in different groups (and not share a log).
 
 ### 3.4 Two copies, header last, block CRC table (library index) and firmware slots
 
@@ -151,7 +153,7 @@ invalidation [U basis for 1 s; the order costs nothing].
 | favourites | one change lost | each change applied or lost as a unit | halves in one group: both; halves apart: the state before the last move | total; count bounded |
 | internal index | rebuild | rebuild on a bad block | rebuild | totality (every count and walk bounded) |
 | card index | rebuild | rebuild | rebuild | totality; the card is hostile by default |
-| firmware slots | slot invalid, other slot boots | **valid header over old body possible**: first-stage checks (B3.01.04) | other slot | out of scope here |
+| firmware slots | slot invalid, other slot boots | **valid header over old body possible**: first-stage checks (B3.01.04) | other slot | out of scope here (C11.02.01 Images and updaters: stock auto-installs any HIFIYFnn.IMG; MUNIX updater rules) |
 | user volume (FAT) | ≤ one step's clusters unowned | § 3.5 | intent log | hostile-volume rules |
 
 ## 4. Hardware constraints (forced by facts; no choices)
@@ -195,7 +197,15 @@ invalidation [U basis for 1 s; the order costs nothing].
 | C.010909-3 | a setting silently reverting | a non-deterministic lookup on a duplicate key | none | — | R.010909-6 |
 | C.010909-4 | other files on a FAT volume | torn shared metadata sector | FAT1 ≠ FAT2; exFAT checksum; intent log CRCs | pre-image | R.010909-4 |
 
-## 8. Open questions
+## 8. Protection and security
+
+The proofs cover accidents (cuts, reverts, collateral). Against hostile bytes (a computer over USB, a card from elsewhere, a slot written in loader mode)
+the guarantee is **totality**: every reader bounds every count and walk and recomputes places, so forged but CRC-valid records cause at most a rebuild or a
+read-only mode (C6.06.07, C11.03.05). The weakest path is any writer of the medium, which can forge CRC-valid records (A1.09.04 § 3.7). Writes from MUNIX are
+confined to its own area by the write guard; one writer per volume at block level. **Persistence:** a forged record persists until overwritten; totality
+keeps it from doing more than a rebuild.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -203,7 +213,7 @@ invalidation [U basis for 1 s; the order costs nothing].
 | Are the stores SM-safe on the real code? | T.01.921-E — in ap30emu, after each store operation revert a random subset of the writes since boot (and tear the last), reopen, compare with the set of committed states; 10⁴ trials per store incl. the intent log's recovery | every reopen returns a committed state (or "lost changes only" for favourites), never older than the last forced-durable write | any invented or older state → the proof's model of the code is wrong | R.010909-1 |
 | The durability window D | T.01.222-W (described in A1.02.09) | never lost for any τ | lost for small τ | R.010909-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.10 Torn-write physics: what a power cut or reset does to a write in flight](../02-memory-physics/10-torn-write-physics.md) — what a cut leaves in flight: old, new, unreadable, garbage, collateral.
@@ -226,7 +236,7 @@ invalidation [U basis for 1 s; the order costs nothing].
 - **Sideways:**
   - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](../02-memory-physics/08-nand-pages-blocks.md) — erase groups decide where copies may live.
 
-## 10. Sources
+## 11. Sources
 
 - Zheng et al., FAST '13; Microsoft exFAT file system specification; FatFs application notes (elm-chan).
 - munix@8e4d7b4: services/cfgstore/cfgstore.c, services/cfgstore/include/munix/cfgstore.h, services/favs/favs.c, services/library/index/idxfile.c.

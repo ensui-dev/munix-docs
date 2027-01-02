@@ -45,7 +45,7 @@ playback chain except volume, mute and the PCM filter may change only with PDN_H
 128 = 64 dB; 0x78 → 0x00 (reset value replaced by zero) is +60 dB [D]. I2C has no error detection [S, I2C specification UM10204]. So a
 corrupted write is a hearing hazard, not a cosmetic error.
 
-**D2. Worst level reachable by a buggy writer.** 0 dB, OUT_FS 11 + `+1dB_EN`, HV_EN = 1 → 2.0 Vrms at the DAC. Through the
+**D2. Worst level reachable by a hostile or buggy writer.** 0 dB, OUT_FS 11 + `+1dB_EN`, HV_EN = 1 → 2.0 Vrms at the DAC. Through the
 amplifier the vendor's balanced figure is 137 mW at 32 Ω: on a 100 dB/mW headphone S + 10·log10(137) = 121.4 dB SPL [D from the vendor
 figure, [A3.02.01 RT6863: identity, outputs and the level it can deliver](../02-rt6863-amplifier/01-identity-and-outputs.md)]. On a 110 dB/mW 16 Ω IEM, 2 Vrms would be 250 mW → ~134 dB SPL *if the
 amplifier could deliver it* [D]; the amplifier's limit is in A3.02.01. Either is far above the ≈ 85 dB SPL 8 h reference [S]. Hence the
@@ -113,7 +113,16 @@ cannot be live ([A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-i
 | C.030103-3 | all registers | POR (VD below the POR threshold) | ASP error / NAK / mismatch | full set-up muted (R.030103-8) | supply margins ([A3.01.04 CS43198: power-up and power-down sequences](04-power-sequences.md)) |
 | C.030103-4 | IIR coefficients | stray write → unstable filter, oscillation to full scale | DAC_OVFL_INT count; read-back | disable sections, re-validate (under PDN_HP = 1) | [A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-internal-iir-filter.md) |
 
-## 8. Open questions
+## 8. Protection and security
+K3 native code reaches I2C1 and so every safety register (C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix); no
+hardware stops it (no MPU). K1/K2 reach it only after an escape. Defence in layers, each called by its real name: one owner
+(prevention against honest bugs only); read-back and event re-reads (detection, bounded by R.030103-4's events); the amplifier's
+own output limit (the only bound that holds against K3; [A3.02.01 RT6863: identity, outputs and the level it can deliver](../02-rt6863-amplifier/01-identity-and-outputs.md)). A
+Bluetooth frame never raises the volume above the driver's limit without a matching action on the device. Persistence: none in the chip;
+a wrong level lasts until the next write or power cycle. Residual: K3 can play at 0 dB / 2 Vrms for as long as it runs (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Cost: ~0.2 ms bus
+time per checked write; ~16 B shadow.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Level at OUT_FS 0x10 vs 0x20 vs 0x31 | T.03.023-B | 0x10 is 3.0 ± 0.3 dB below 0x20 | equal or silent | R.030103-5 |
@@ -122,7 +131,7 @@ cannot be live ([A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-i
 | Read-back recovery path works after a forced DAC reset | T.03.117-W | a 5 ms GPIO2_2 drop while playing is detected, output muted, set-up re-run at the limited level | re-init at the old level or not detected | R.030103-2, R.030103-8 |
 | Do event reads alone leave the level upsets uncaught long enough to matter? | T.17.154-W / T.08.016-B | no upset counted during steady playback | upsets counted → a low-rate compare in album gaps | R.030103-4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](02-interfaces.md) — the bus these registers travel on.
 - [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](../../physics/06-analog-and-audio-physics/05-spl-and-hearing.md) — why a level is a hazard.
 - [A1.09.04 Error-detection codes: CRC algebra, Hamming distance, and why a CRC is no integrity check](../../physics/09-mathematics/04-error-detection-codes.md) — why I2C catches no bit error.
@@ -137,7 +146,7 @@ cannot be live ([A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-i
 - [A3.01.10 CS43198: faults, and scrubbing by read-back](10-faults-and-scrubbing.md) — what fails and how it is found.
 - [A3.02.02 RT6863: the enable line and the disputed mute line](../02-rt6863-amplifier/02-enable-and-mute-lines.md) — the lines that silence the output.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

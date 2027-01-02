@@ -82,7 +82,11 @@ not a fixed table; moving it would mean rewriting it as tables first. It stays w
 | C.B50108-1 | panel state | ESD; nothing to read back | none (write-only panel) | blind re-init through this runner | — |
 | C.B50108-2 | a table | wild store | door CRC, first-step CRC | refuse + planned reboot | R.B50108-7 |
 
-## 8. Open questions
+## 8. Protection and security
+Tables are part of the image (trusted), never loaded from a card. A table can drive only lines its caller owns. The Bluetooth module's
+parser is another chip: MUNIX sends it nothing but its own commands. No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Runner + panel table give the same bus trace and start time as today's `panel_init`; I2C failure and bad cursor handled | T.B5.144-E | identical trace; INVALID on a bad cursor | any difference | R.B50108-1, -2 |
@@ -90,13 +94,13 @@ not a fixed table; moving it would mean rewriting it as tables first. It stays w
 | ESD re-init from a dark panel in the emulator | T.B5.146-E | picture restored | garbage | R.B50108-1 |
 | Picture, song and start time unchanged by the move | T.12.021-E | same or shorter | longer | the migration step |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.07.03 JD9853 panel: the sleep state machine](../../board/07-jd9853-panel/03-sleep-state-machine.md) and [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](../../board/07-jd9853-panel/04-reset.md) — the chip facts behind the panel table.
 - C8.01.02 Sleep and wake: a timestamped state machine, the frame written inside the 120 ms window, backlight last — the display service decides wake and ESD re-init and runs the table.
 - [B3.02.10 First set-up of the board chips: amp and DAC safe, panel reset begun with t₀, Bluetooth quiet, I2C recovered once](../04-first-set-up/10-board-chips.md) — reset low and t₀.
 - [B5.01.07 VOP init and bus timing (door operation 7)](07-vop-init-and-timing.md), [B5.01.13 DAC supply and I2S1 set-up per stream (door operation 13)](13-dac-power-and-i2s-init.md), [B5.01.14 Bluetooth module power and UART1 set-up (door operation 14)](14-bt-power-and-uart1.md) — the level-1 operations tables call.
 - [B5.01.09 I2C controller init, re-time and bus recovery (door operation 9)](09-i2c-init-recover.md) — recovery after a failed I2C action.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · JD9853-V1.01-prelim · MUNIX@8e4d7b4 · AP30-STOCK-FW · AP30EMU · REC:T27 · REC:T22 · REC:T35 · REC:M10a · REC:T26

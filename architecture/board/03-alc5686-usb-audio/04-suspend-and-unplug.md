@@ -65,14 +65,18 @@ GPIO2_1 high second; both are single GPIO writes, so the pair costs two writes o
 ## 7. Corruption modes
 None: no stored data is involved in suspend or unplug.
 
-## 8. Open questions
+## 8. Protection and security
+A K4 "charger / kiosk" toggling VBUS fast can make the player silence and restore repeatedly: harmless (no persistence, no data path).
+No data path exists from the ALC5686 to the RKNanoD.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Enter / leave 5× with host silence, once by unplugging | T.03.132-W | headphones on the plug, not on a head: no click louder than play / stop; `0bda:4a35` listed within 2 s | a click at the unplug → silencing too late (F.030304-8 shorter than the sample period) | R.030304-1 |
 | Host suspend with VBUS on in DAC mode | T.03.135-D | stock: no click at suspend or resume; audio resumes after wake | a pop or dead audio after wake | E.030304-1, F.030304-2 |
 | Does the VBUS / session-end interrupt fire with the controller in reset? | T.A3.301-W (new: a test image holds the controller in reset, counts the interrupt over 10 plugs) | it fires on each edge | no interrupt → sampling stays | F.030304-9, O.030304-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.03.02 ALC5686: pins, reset and power (no reset, no enable; VBUS-fed)](02-pins-reset-power.md) — why the chip lives and dies with VBUS.
 - [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md) — why the RKNanoD is off the bus in this mode.
 - [A3.02.03 RT6863: pops, and its order with the DAC and the mute](../02-rt6863-amplifier/03-pops-and-sequencing.md) — the audibility threshold and the amplifier's order.
@@ -85,7 +89,7 @@ None: no stored data is involved in suspend or unplug.
 - C9.01.04 USB suspend: keep the session, stop servicing; suspend followed by VBUS loss is an unplug — suspend when the SoC owns the bus.
 - D6.00.06 DAC-mode exit and Bluetooth return: silent until a key, the earlier radio choice back, no music by itself — what the product does after leaving DAC mode.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

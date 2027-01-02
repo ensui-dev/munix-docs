@@ -156,7 +156,14 @@ columns.
 | C.010704-3 | LC cells (retention ghost) | a static picture for hours without inversion, or power loss without discharge | none | time; prevention only | R.010704-6 |
 | C.010704-4 | the panel's one-time-programmable registers (VCOM, ID) | a vendor command beyond the stock table | none; irreversible | none | never send vendor commands beyond the stock table ([A3.07.02 JD9853 panel: commands used and commands forbidden](../../board/07-jd9853-panel/02-commands-used-and-forbidden.md)) |
 
-## 8. Open questions
+## 8. Protection and security
+
+Any native code can draw anything (spoofing a system screen), sleep, scroll or hold the panel in reset (**app from storage: MUNIX, partly fixed · native app built into the image: MUNIX, not fixed**); none of this damages hardware except
+one-time-programmable vendor commands (never sent). There is no trusted on-screen mark: the trusted path is the Function key opening the
+system sheet, delivered to the system alone (C-38; C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over). Only the display service touches the VOP and the panel lines. A program
+cannot flush faster than once per period (service-enforced), so it cannot raise bus energy above the 60 fps bound.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -165,7 +172,7 @@ columns.
 | Does C4 set the frame rate; T_f spread with temperature | **T.03.223-W** (and T.03.229-W for temperature) | 16.7 / 18.9 / 23.8 ms ± 5 %; ≤ 3 % change cold | unchanged; > 5 % cold | O.010704-4; temperature-aware calibration |
 | Is TE routed to any SoC pin? | **T.03.222-B** | no | a GPIO toggling at 59.95 Hz: closed-loop sync possible | the whole open-loop scheme |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](../04-buses-and-signals/07-i8080-parallel-bus.md) — the i8080 byte-time law t_B = (S + 3.5)/f_hclk used in § 3.7; [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — RC oscillators and why T_f drifts.
 - **Down:** [A3.07.01 JD9853 panel: identity and glass](../../board/07-jd9853-panel/01-identity-and-glass.md) — the panel's identity and glass; [A3.07.02 JD9853 panel: commands used and commands forbidden](../../board/07-jd9853-panel/02-commands-used-and-forbidden.md) — its command set and what not to send; [A2.21.01 VOP in MCU mode: the i8080 display controller](../../chip/21-vop/01-mcu-mode.md) — the VOP that emits
@@ -173,7 +180,7 @@ columns.
   policy (C-48); C8.01.09 The tear-free theorem: F = 1 − (N − 1)\|T_r − T_w\| / T_f — scan-order streaming, pacing and matched timing; C8.06.01 Press to photons: the chain, its floors (best ~31, typical ~51, worst ~97 ms at core A 144 MHz) and the levers — the latency budget with the LC term.
 - **Sideways:** [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](05-led-backlight-and-flicker.md) — the backlight; [A1.07.06 Perception: lightness, the 100 ms rule, and the latency floors of key → photons and wheel → sound](06-perception.md) — what the eye sees of tearing and latency; C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over — the trusted path (C-38).
 
-## 10. Sources
+## 11. Sources
 
 - JD9853 Data Sheet, Preliminary V1.01 §§ 8, 8.4, 8.6.1, 8.7, 9.1.2, 9.2.11-12, 10.3.6 ([V prelim]); ER-TFT020A1-4 module data § 4.3 and demo
   code ([S rel]); RKNanoD TRM V1.0 ch. 15 (table 15-1, § 15.4); LC display physics (textbooks); munix@8e4d7b4 boards/ap30/panel/panel.c,

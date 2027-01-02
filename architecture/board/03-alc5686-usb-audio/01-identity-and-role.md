@@ -29,7 +29,7 @@ measured: T.03.130-D); a USB audio class on the RKNanoD itself is an open decisi
 | F.030301-11 | One reviewer writes that in this mode audio "goes through its CS43198 chip", without a measurement | [S review] | `NOTES:research` |
 | F.030301-12 | MK1 (round brass-top capsule, ~3.2 mm) is the ALC5686's mono electret microphone: USB DAC mode capture follows taps and voice at the capsule (+45-50 dB), mono; nothing appears on the RKNanoD's MIC balls | [M capture on a computer 2026-12-06; M REC:M7d 2026-12-06 run R1] | `BOARD:recon` · `REC:M7d` |
 | F.030301-13 | The SDK's own USB audio class (one stock overlay: UAC1 48 kHz/16 bit → I2S1 → CS43198) is present in the stock image but never selected on the AP30 (its class selector is only ever 0); the Snowsky Echo Mini uses that class as its USB DAC | [V stock V1.7.8; S Echo Mini firmware study] | `STOCK:V1.7.8` · `NOTES:spec-audio` · `NOTES:hardware` |
-| F.030301-14 | The RKNanoD has no path to the ALC5686's firmware (no control path) | [D from F.030301-6, F.030303-8] | `DS:ALC5686-R0.10` · `NOTES:research` |
+| F.030301-14 | The ALC5686's firmware can be changed only by a computer in USB DAC mode if Realtek's update path is exposed, or by a person with the case open (K7); the RKNanoD cannot verify or repair it (no control path) (**hardware** (no software can fix it)) | [D from F.030301-6, F.030303-8; U update path] | `DS:ALC5686-R0.10` · `NOTES:research` |
 
 ## 3. Derivation
 **D1. The sound is the ALC5686's own.** Four independent pieces of evidence: (1) it has a full DAC and headphone output (F.030301-7);
@@ -39,7 +39,7 @@ Against: one unmeasured review (F.030301-11). Consequences: no two masters on th
 the CS43198; local filter, volume and EQ settings cannot apply. Conditions: the inferred U7 wiring (T.03.032-C) and stock's behaviour
 as traced. It breaks if T.03.130-D hears the tone only with GPIO2_2 = 1.
 
-**D2. Why the kernel cannot depend on the chip.** It runs its own firmware from its own flash (F.030301-5, F.030301-6), has no reset
+**D2. Why the chip stays outside the kernel's trust.** It runs its own firmware from its own flash (F.030301-5, F.030301-6), has no reset
 or enable pin (F.030302-1) and no channel the RKNanoD can talk on (F.030303-8), so no software on the RKNanoD can observe, verify or
 restart it; only VBUS removal restarts it [D].
 
@@ -48,7 +48,7 @@ restart it; only VBUS removal restarts it [D].
 | --- | --- | --- | --- | --- | --- |
 | R.030301-1 | Software that enters USB DAC mode must treat the analog source as the Realtek: the CS43198 powered down, the RKNanoD's I2S1 stopped and I2C1 idle while GPIO0_14 = 0 (the entry sequence itself: C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back) | D1 | 0 · ≈ 24 B [E] in the entry sequence · a few register writes per entry · saves the DAC's 8-15 mA [S] while in the mode | 8-15 mA wasted; if D1 is wrong: silence, no damage | WORKING |
 | R.030301-2 | The RKNanoD has no control path to the ALC5686 (its I2C is master-only, no UART is known), so any driver contract for it can cover only the pins around it (GPIO0_12, GPIO0_14, VBUS) and must say why it has no driver (the contract: C1.01.24 USB switch (marking 7227) and USB audio chip (ALC5686): the hand-over of the port) | F.030301-5, D2 | 0 · 0 · 0 · 0 | a driver written against a channel that does not exist | SETTLED (forced by F.030301-5, F.030306-1) |
-| R.030301-3 | Nothing in the kernel may depend on the ALC5686's behaviour | D2, F.030301-14 | 0 · 0 · 0 · 0 | a dependency on a chip the RKNanoD cannot reach | WORKING |
+| R.030301-3 | Nothing the kernel trusts may depend on the ALC5686's behaviour; the computer-side risk (it sits on the computer's USB) can be stated, not defended, from the RKNanoD | D2, F.030301-14 | 0 · 0 · 0 · 0 | a trust assumption on a chip nobody can check (**hardware** (no software can fix it)) | WORKING |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -61,16 +61,25 @@ None: at the identity level there is no lever; the chip's power comes from VBUS,
 in DAC mode belong to the power-state documents.
 
 ## 7. Corruption modes
-None on the RKNanoD's side: the chip's firmware is not ours and cannot be reached (F.030301-14).
+None on the RKNanoD's side: the chip's firmware is not ours and the RKNanoD cannot reach it (F.030301-14).
 
-## 8. Open questions
+## 8. Protection and security
+A compromised ALC5686 (K8 supply chain, or K4 through an exposed update path) sits on the **computer's** USB, not on the SoC; it can reach
+the RKNanoD only through the analog line (audio) and VBUS. It can record the room through MK1 toward the computer whenever the switch points
+at it: that is why the switch is a privacy boundary ([A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md),
+C11.03.14 The USB switch and the microphone). Detection: a
+companion program on the computer can notice an unexpected `0bda:4a35` enumeration. Cost on the device: none. Persistence: whatever is in
+its flash survives every power cycle and cannot be removed from our side.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Sound from the ALC5686 with the CS43198 unpowered? | T.03.130-D | stock, mode entered after a fresh start without playing, tone from the computer: audible while the DAC NAKs (probe, or an I2C read of 0x33 from a test image in the stock pin state) | the tone needs GPIO2_2 = 1 | D1, R.030301-1 |
 | Stock's GPIO2_2 on DAC-mode entry after playback (the two teardown flags) | T.03.137-E | an emulator run of stock logs GPIO2_2 low on entry | high | E.030301-1 |
 | Do the HPO vias reach U7? | T.03.032-C | HPO_L/R → U7 inputs | elsewhere | D1 |
+| Is there an update path for its firmware from the computer? | none yet (no test planned; a computer-side question) | unknown | — | F.030301-14 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.01 Board overview](../00-board/01-board-overview.md) — where U5, Y3 and MK1 sit on the board.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — the parts table with U5's marking and evidence.
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../00-board/15-analog-audio-chain.md) — the inferred route from either DAC through U7 to the jacks.
@@ -83,8 +92,9 @@ None on the RKNanoD's side: the chip's firmware is not ours and cannot be reache
 - C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the kernel's entry and exit steps for USB DAC mode.
 - C1.01.24 USB switch (marking 7227) and USB audio chip (ALC5686): the hand-over of the port — the driver contract and its written reason for no driver.
 - C9.02.07 A USB audio class on the RKNanoD itself: FIFO layout, endpoint budget, the ≤ 250 µs deadline — what a USB audio class on the RKNanoD itself would cost.
+- C11.02.03 Other chips' firmware and state: JieLi Bluetooth, ALC5686, SD NAND controller, and the register-only chips — the supply-chain view of firmware we cannot check.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

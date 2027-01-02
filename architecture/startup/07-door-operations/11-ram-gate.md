@@ -71,19 +71,23 @@ measured, the kernel gates only macros the build leaves unused from boot (a stat
 | C.B50111-1 | data in the macro, or core A's progress | access to a gated macro: reads 0, stores lost (REC:T35), or a stall (REC:M3) | the memory manager's non-zero pattern check; watchdog + step marker if it stalls | ungate, zero, rebuild; reset if stalled | R.B50111-2, -3, -6 |
 | C.B50111-2 | data in a re-ungated macro | contents not kept under gating [U] | — | zero before use | E.B50111-3 |
 
-## 8. Open questions
+## 8. Protection and security
+Any code can gate a macro (no MPU): a denial of service by stall. The watchdog is the last line; the audit compares CLKGATE7 with the
+memory manager's view. No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Gate map of SYSRAM0 and survival of contents: gate one gate at a time with the watchdog armed and a step marker in PMU-SRAM, read one word per macro (non-zero pattern), read back after ungating | T.B5.157-W | each gate turns a known macro set to reads of 0 (or stalls it); contents kept after ungating | other mapping; contents lost | R.B50111-4, E.B50111-3 |
 | Battery current with the build's unused macros gated vs ungated, screen off, idle | T.B5.158-M | a difference below the meter's resolution to a few tens of µA | ≥ 0.1 mA | O.B50111-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.03.03 Sub-block (32 KiB) clock gating](../../chip/03-sram-and-boot-rom/03-sub-block-gating.md) — the SRAM gate facts.
 - [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../../chip/02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — why a wrong gate stalls.
 - C4.02.12 RAM bank gating: when given-back memory lets a RAM macro be gated — the kernel's decision to give a macro back.
 - [B3.02.03 First set-up of the RAM: what is zeroed, what survives, what is gated](../04-first-set-up/03-ram.md) — zeroing and gating from the build map.
 - [B5.01.04 Core-B start, stop and hold (door operation 4)](04-coreb-start-stop-hold.md) — HIGHRAM bank gates.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · REC:M3 · REC:T22 · REC:T35

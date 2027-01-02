@@ -80,19 +80,24 @@ is set while pull-ups stay on.
 
 Other unused-feature corruption (SRT, reads, bit 3) is covered in [A2.21.03 VOP write queue, drain and DMA target](03-queue-and-dma.md) § 7 and [A2.21.01 VOP in MCU mode: the i8080 display controller](01-mcu-mode.md) § 7.
 
-## 8. Open questions
+## 8. Protection and security
+None of these paths gives a new capability: the read path has no pin, the YUV path only changes how given pixels are shown, the frame model
+only counts. A stray write can garble or stop the picture (C.022104-1/2), nothing persists past a re-init. Weakest path and defence as for the
+whole block (core-B code can reach it; apps only through the display service, CON only through the driver's shadow: [A2.21.01 VOP in MCU mode: the i8080 display controller](01-mcu-mode.md) § 8).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022104-1 | T.A2.643-W: one window of known size in four-phase at 2/8/2, LCD_SIZE set, START, poll raw bit 3 and log STATUS; compare with the timed drain | raw frame_done rises at the end of the drain (± 1 entry) | rises early, never, or the FIFO stops accepting data after W × H: keep the timed drain | D2, O.022104-3, R.022104-2 |
 | Q.022104-2 | T.09.020-W: one 64 × 64 YUV420 test block per fig. 15-3 layout A, LCD_SIZE 64 × 64, CON yuv420 + two-phase, START, DMA; photograph | correct colours (BT.601 limited) | wrong layout or colours (note the real layout), or nothing drawn: path unusable without more documentation | O.022104-1 |
 | Q.022104-3 | T.09.030-W: flush soak with CON bit 12 set, USB meter | identical pictures, small current drop | lost bytes, stalls or glitches: leave it off | O.022104-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.21.01 VOP in MCU mode: the i8080 display controller](01-mcu-mode.md) — CON fields, register list; C1.01.21 Unused blocks: the keep-off policy and the reasons.
 - Down: C8.01.11 Frame-buffer strategies: memory vs CPU vs energy — YUV as an option; C1.01.18 Panel bus (VOP); C4.02.07 Gate masks.
 - Sideways: [A2.21.03 VOP write queue, drain and DMA target](03-queue-and-dma.md) — drain, watermark, reads; [A2.21.02 VOP timing register](02-timing-registers.md); [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md).
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch15.1.1, ch15.2 (fig. 15-1), ch15.4 (CON, LCD_SIZE, SRT, START, INT), ch15.6.1 / 15.6.3 / 15.6.4 (notes, fig. 15-3), table 15-1.

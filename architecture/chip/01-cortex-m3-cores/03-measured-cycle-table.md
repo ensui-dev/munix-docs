@@ -234,7 +234,12 @@ literal pools → C13.02.04 Literal pools against MOVW/MOVT; barriers only where
 
 The table itself damages nothing; timing facts only feed proofs (C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device).
 
-## 8. Open questions
+## 8. Protection and security
+Instruction time depends on data only for long multiplies and divides ([A2.01.04 Multiply, divide and the arithmetic the core has](04-multiply-divide.md)); everything else depends
+on encoding, alignment, memory and contention (F.020102-16). Contention on shared RAMs and the APB is a possible channel between
+activities, but the device holds no secret for it to leak (C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does `LDMIA r0,{r1-r8}` cost ~10 cycles at 200 MHz against ~18 for 8 single `LDR` (burst pays the response cycle once)? | T.02.068-W | LDM ~10, 8 LDR ~18 | LDM ~18: no burst benefit | R.020103-5 |
@@ -244,7 +249,7 @@ The table itself damages nothing; timing facts only feed proofs (C12.03.02 The W
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A1.02.02 The SRAM response-cycle model](../../physics/02-memory-physics/02-response-cycle-model.md), [A2.01.02 Pipeline, buses and the timing model](02-pipeline-and-timing-model.md) (the model these rows fit).
 - **Down:** C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device, C13.02.04 Literal pools against MOVW/MOVT,
   C13.02.05 Branches, cross-core calls and the Thumb bit, C2.00.03 Code and data separation on core A (C-4),
@@ -252,6 +257,6 @@ The table itself damages nothing; timing facts only feed proofs (C12.03.02 The W
 - **Sideways:** [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md), [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md),
   [A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](../02-bus-matrix-and-bridges/08-bandwidth-per-port.md), [A2.01.04 Multiply, divide and the arithmetic the core has](04-multiply-divide.md), [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): munix@8e4d7b4, REC:T10, ARM-DDI0337H, ARM-DDI0337G.

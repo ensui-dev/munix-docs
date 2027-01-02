@@ -57,10 +57,11 @@ only then from copy 0.
 our copies would remove the way out. Also F.120107-3: a read error in copy 0's header skips every copy, so the IDB's physical health is
 checked read-only first (B7.00.07) [D].
 
-**Claim 4: a key adds nothing.** A key embedded in our loader is rewritten together with the loader by anyone who can write the loader.
+**Claim 4: it adds no security.** A key embedded in our loader raises nothing against K3, K6 or K7 (native code, a person with the
+player, a person with the case open), who rewrite loader and key together.
 Its values are elsewhere: a correct FW2 fallback for small images, a boot counter with a watchdog over the loader, faster boot, quiet UART,
 a busy check before CMD0, an open boot chain. It must keep an unauthenticated, presence-gated install path: an own loader that locks owners
-out breaks the project's purpose [D].
+out breaks the project's purpose (C11.04.04) [D].
 
 **Claim 5: the set-up door in the IDB gives storage, not isolation.** An own loader can carry the set-up door's stored original in the IDB
 and install it into the door's RAM block (B5.00.04). At run time that copy is as reachable as any RAM (no MPU, F.B20007-1/2); what the IDB
@@ -73,7 +74,7 @@ boot; reset → light ≈ ROM + 0.36 s instead of 0.79 s [U → T.B2.006-H], pan
 software (the firmware's direct path, never 0x18BF), list identity, leave; (2) a tiny RAM program from MaskROM (sign of life, restart);
 (3) a rescue program in RAM that reads and compares with the backup; (4) a rescue program writes FW1 and verifies; (5) writing the loader
 area: only on a spare or an already dead player. Before the first IDB write: a request that brings the next start up in USB mode so a cut
-write can be finished (the planned restart's loader request, marker 0x18AF, is the candidate: for MUNIX's restart it reached the loader without buttons with the USB PHY's GRF controls at their power-on values, 3/3 ([B2.00.04 Loader USB mode and MaskROM USB: what they expose](04-loader-usb-and-maskrom.md) F.120105-19), and stays only with the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14); the stock firmware's path is T.12.016-W); one copy at a
+write can be finished (the planned restart's loader request, marker 0x18AF, is the candidate: for MUNIX's restart it reached the loader without buttons with the USB PHY's GRF controls at their power-on values, 3/3 ([B2.00.04 Loader USB mode and MaskROM USB: what they expose](04-loader-usb-and-maskrom.md) F.120105-19), and stays only with the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14); the stock firmware's own path does not bring the loader up on USB, B2.00.04 F.120105-18); one copy at a
 time (write, read back, compare, one retry), never fewer than two good copies; built only from the player's own backup.
 
 > ⚠ **Can make the player unusable:** a write or erase that reaches the loader area (the IDB copies in the first 0x2000 sectors of the internal flash) can destroy loader USB mode and with it the D-pad Right recovery. Nothing tested brings it back: only MaskROM USB with a matching loader, untested on the AP30.
@@ -105,14 +106,17 @@ time (write, read back, compare, one retry), never fewer than two good copies; b
 |---|---|---|---|---|---|
 | C.120107-1 | IDB copy 0 | an interrupted or lost write | magic/tag check by the ROM | the ROM uses copy 1 | header last; read-back; R.120107-3 |
 
-## 8. Open questions
+## 8. Protection and security
+None added (Claim 4): the plan is about recoverability and speed, not trust. The presence-gated owner path stays (R.120107-4).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does the ROM move to copy 1 when copy 0's stage C returns? | T.12.019-W (only after the restore tool and an explicit decision; forbidden today) | yes | no: the shape fails | the whole plan |
 | MaskROM by software works and the 8 s press exits it | T.12.017-W | yes | no | proving steps 2-4 |
 | Size and timing of stage C, and the stuck-key path, in the emulator with a loader model | T.B2.006-H: build stage C from the start-stage sources + button check; measure size; run in the emulator's ROM/loader model with Right held, released, stuck | ≤ 10 KB; Right held → copy 1 path; ≈ 0.36 s to light | > 10 KB or no fall-through in the model | the cost figures of Claim 5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.08 Loader harms: what only an own loader can undo](08-loader-harms.md) — the items only a replacement loader could change.
 - [B2.00.01 The stock loader as a function, and the state it leaves](01-loader-as-a-function.md) — the stock loader that copies 1-4 keep.
 - [B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](05-recovery-path.md) — the path the fallback preserves.
@@ -120,8 +124,9 @@ time (write, read back, compare, one retry), never fewer than two good copies; b
 - [B3.01.01 The start stage: role and border](../03-start-stage/01-role-and-border.md) — the start stage is written to become stage C unchanged.
 - [B4.00.04 Who writes the hand-over record, when, and how two producers choose a version](../05-handover-record/04-producers-and-versions.md) — an own loader is producer 2 of the same record.
 - [B5.00.04 Where the door lives, its stored original, and repair by reload](../06-setup-door/04-placement-and-stored-original.md) — the door's stored original could live in the IDB.
+- C11.04.04 No boot-time authenticity: the theorem and its consequence — why a loader key adds nothing.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (IDB choice, field names, recovery plan, RAM footprint); AP30-RECOVERY-RECORDS (step 13); CM3-TRM-r2p0-DDI0337 (p. 8-24,
 VECTRESET with SYSRESETREQ); MUNIX@8e4d7b4 (soc/rknanod/first/first.c).

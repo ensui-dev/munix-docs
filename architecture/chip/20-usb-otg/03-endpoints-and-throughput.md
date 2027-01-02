@@ -41,7 +41,7 @@ records; the rate bound is derived and waits on the packet store time measured o
 | F.022003-23 | One periodic IN endpoint ≤ 64 bytes exists (periodic TX FIFO 1, 16 words) | [V TRM] + [M REC:M13a DIEPTXF1] | RK-TRM-1.0 ch14.1.1; REC:M13a |
 | F.022003-24 | USB 2.0 HS bulk ceiling: 13 packets of 512 bytes per microframe = 6,656 B / 125 µs = 53.2 MB/s | [V USB2.0] | USB2.0 § 5.8.4 table 5-10 |
 | F.022003-25 | Stock's USB audio class has several defects; the class is never selected | [V stock V1.7.8] | STOCK-V1.7.8 |
-| F.A22003-1 | `GRSTCTL.TxFNum` is sticky: a flush that only ORs `TxFFlsh` onto the register uses the FIFO number written before, so after a value of 0x10 ("all") an endpoint flush flushes **all** TX FIFOs (periodic FIFO 1 included) | [S public driver] + [D] | DWC2-public; F.022001-23 |
+| F.A22003-1 | `GRSTCTL.TxFNum` is sticky: a flush that only ORs `TxFFlsh` onto the register uses the FIFO number written before, so after a value of 0x10 ("all") an endpoint flush flushes **all** TX FIFOs (periodic FIFO 1 included). MUNIX today ORs `TxFNum` = 0x10 ("all") into `GRSTCTL` at device init and later flushes with `GRSTCTL \|= TxFFlsh` without clearing the field, so its endpoint flush flushes all TX FIFOs, although the code comment says "TxFNum 0" (**MUNIX, not fixed**) | [S public driver] + [D] + [V munix@8e4d7b4] | DWC2-public; F.022001-23; MUNIX@8e4d7b4 soc/rknanod/usb/usbd.c |
 
 ## 3. Derivation
 **D1. IN pipeline and bound** [D]. Per packet: host IN token → the core sends 512 bytes from the FIFO → ACK → FIFO empty → NPTxFEmp →
@@ -150,19 +150,27 @@ the CPU free meanwhile.
 | C.022003-3 | FIFO pointers | writes beyond `GNPTXSTS` space by CPU or DMA: possibly misaligned FIFO pointers until a flush or core reset [S family; U exact effect] | host CRC / data mismatch | core reset | R.022003-2, R.022003-8 |
 | C.022003-4 | periodic IN data | a flush with a stale TxFNum (F.A22003-1) | lost interrupt/iso IN packets | re-send | R.022003-5 |
 
-## 8. Open questions
+## 8. Protection and security
+The FIFO windows are the data path between RAM and a foreign computer. A bug or app that can store to 0x60081000-0x60084FFF injects
+packets into whatever transfer is in flight (data the host trusts and may write to its disk: persistent there; C.022003-1) or pops OUT data
+meant for the storage layer; a read of the RX window steals host-written data. Weakest path: core-B code (no MPU) can do all of it (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**).
+Defence: the windows are kernel-only addresses (C5.03.01 The checker in the kernel: passes, tables, where it runs), one owner task (R.022001-5); cost none at run time. From the
+host side, payloads are only data handed to the class parsers (BOT/SCSI: C9.03.01 Bulk-Only Transport and SCSI: the invariants, and what real hosts send); the size fields the host
+controls (OUT length) are bounded by R.022003-4 before any copy. Residual: a kernel bug or core-B code.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022003-1 | T.A2.631-W: time a 512-byte FIFO fill on the device (the mass-storage test's packet-store row), at core A 200 and 144 MHz | ~25 µs (emulator model) | much larger: DMA into the FIFO becomes worth testing; much smaller (~3 µs): D3's storage-limited regime | D1, D3, O.022003-3 |
 | Q.022003-2 | T.A2.632-W: with t_f known, measure read rate with interrupt refill against two hosts (EHCI, xHCI) | rate > 4.1 MB/s on a host that retries within the microframe | 4.1 MB/s flat on both: the retry gap, not t_f, limits | D2's host assumption |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.20.01 DWC2 configuration (the USB OTG controller as built)](01-dwc2-configuration.md) — configuration, FIFO map, single buffering; [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md) — the recorded access costs by clock; [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md); [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md).
 - Down: C9.02.02 USB throughput: the single-buffer ceiling (≤ 512 B per microframe = 4.1 MB/s) and the only lever; C9.02.03 The USB handler: not a hard deadline, ≤ 1 packet per invocation; C9.02.07 A USB audio class on the RKNanoD itself: FIFO layout, endpoint budget, the ≤ 250 µs deadline; C9.03.07 MSC buffers: sized by the current USB ceiling, streaming, lent memory, placement in core A's RAM;
   C3.05.01 Response-time analysis on core A: fixed priority, ceilings, suspension; the task set — the USB handler's C; C1.01.17 USB device controller.
-- Sideways: [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md) — NPTxFEmp / RxFLvl handling; C4.03.05 On USB and charging — energy of a copy.
+- Sideways: [A2.20.04 USB interrupts, controller states and the start / stop / reboot sequences](04-interrupts-and-states.md) — NPTxFEmp / RxFLvl handling; C4.03.05 On USB and charging — energy of a copy; C11.03.08 USB host as a hostile input (and the player as a hostile device).
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch14.1.1 (endpoint features, FIFO size); table 2-2.

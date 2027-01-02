@@ -111,14 +111,21 @@ help the radio. Effect size [U]: T.03.019-W [D].
 | C.030007-1 | a bus transaction | a clock glitch during a frequency switch | CRC (SD) or none (I2C / panel) | retry / rewrite | R.030007-4 |
 | C.030007-2 | stored timestamps | RTC drift or a VL-invalid time used for ordering | VL flag, plausibility | — | never order by RTC time ([A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../15-at85163s-rtc/02-vl-flag-and-trust.md)) |
 
-## 8. Open questions
+## 8. Protection and security
+Clock glitching by an attacker needs access to Y1's pads (attacker class K3 or above); no on-chip clock monitor exists [V TRM V1.0
+(absence)]; a glitched write persists in flash
+(C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter — the glitching threat).
+Free-running clocks are also an emission side channel that reveals bus activity timing, not content
+(C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM — what emissions reveal).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Y2's maker and size | T.03.018-C | NX2016SA class (2.0 × 1.6 mm, NDK) → bias 0x02 is the listed value | another maker → 0x04 / 0x06 | the bias choice in A3.01.05 |
 | Do running SD clocks degrade Bluetooth? | T.03.019-W | fewer dropouts with clocks gated, or no difference | more dropouts gated | R.030007-3 priority |
 | Analog conversion clock source (LRCK tracking vs Y2) | owned by C7.00.02 | — | — | jitter analysis |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.03.01 Crystal oscillators: Pierce oscillator, start-up time, bias and drive level, XTAL_READY](../../physics/03-clocks-and-oscillators/01-crystal-oscillators.md) — the physics of Y1-Y5.
 - [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../../physics/03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — why the panel drifts by percent.
 - [A2.04.02 The system PLL (APLL): factors, slow mode, lock, VCO window, power](../../chip/04-cru/02-plls.md) — the SoC PLL fed by Y1.
@@ -132,7 +139,7 @@ help the radio. Effect size [U]: T.03.019-W [D].
 - [A3.00.11 ESD, connectors and EMC](11-esd-connectors-emc.md) — emission and coexistence.
 - [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](../04-ac6956c-bluetooth/01-identity.md) — the radio D6 is about.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

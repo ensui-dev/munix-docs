@@ -115,7 +115,7 @@ stage does first on every boot.
 | --- | --- | --- | --- | --- | --- |
 | R.030006-1 | Software keeps the pad pull enabled on those of POWERHOLD, mute, DAC power, amplifier enable, source select, USB switch and Bluetooth enable that sit on GPIO0/1, at all times (79-80 µA per pin driven against it), until T.03.015-W shows what the watchdog leaves in GPIO0/1; for the GPIO2 pins the watchdog keeps the driven level (REC:T40), so the rule no longer binds them | D2 | 0 · 0 · 0 · ≈ 0.4-0.5 mA while playing [D] | floating safety pins after a watchdog reset | OPEN C-21 |
 | R.030006-2 | Silence must not depend on software running: GPIO1_4 low (the measured silencer of the wired path) and GPIO2_1 high whenever no audio flows; the amplifier enabled only while a stream plays; a watchdog handler silences first; on the Bluetooth path neither line silences (the DAC level does) | D1, D6 | 0 · ~20 B · 2 GPIO writes per stop and start · 0 | a pop or loud output on a hang | OPEN C-2 (for GPIO2_1's scope; the GPIO1_4 part is forced by the measurement) |
-| R.030006-3 | Every product image clears force_jtag in its first instructions; GPIO2_14 is never driven low while force_jtag = 1; a development image that keeps SWD holds GPIO2_14 high and resets the panel no more than needed (homes: [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md), [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md)) | D3 | 0 · ~8 B · one GRF write per boot · 0 | the TAP drives PLAYON (false key, power held) | SETTLED (forced by F.030006-8 / -9) |
+| R.030006-3 | Every product image clears force_jtag in its first instructions; GPIO2_14 is never driven low while force_jtag = 1; a development image that keeps SWD holds GPIO2_14 high and resets the panel no more than needed (homes: [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md), [B3.01.06 Debug units at boot: force_jtag, DEMCR, DWT, FPB](../../startup/03-start-stage/06-debug-units-at-boot.md)) | D3 | 0 · ~8 B · one GRF write per boot · 0 | the TAP drives PLAYON (false key, power held); the debug port stays open (C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins) | SETTLED (forced by F.030006-8 / -9) |
 | R.030006-4 | Before any VD_LOGIC power-down: amplifier off, muted, DAC off; GPIO0/1-controlled switches (USB, source) are undefined during sleep; never enter it with VBUS present | D5 | 0 · ~20 B · a few GPIO writes per sleep · 0 | the host sees the wrong device; the loader path is lost; a possible audio glitch | WORKING |
 | R.030006-5 | Boot brings every external chip to a known state with an idempotent sequence (card busy-wait + CMD12 + identify; panel reset pulse + full init; DAC supply off ≥ 1 ms then power-up); never assume "fresh power-on" (homes: C6.01.05 Recovery from an uncertain card state, C8.01.02 Sleep and wake: a timestamped state machine, the frame written inside the 120 ms window, backlight last, [A3.01.04 CS43198: power-up and power-down sequences](../01-cs43198-dac/04-power-sequences.md)) | D4 | 0 · ~100 B · a busy wait up to the card's limit, a 120 ms panel wait, ≥ 1 ms DAC low per boot · 0 | data loss (CMD0 to a busy card), a garbled screen, a DAC with stale volume | SETTLED (forced by F.030006-16..19) |
 | R.030006-6 | No reset-cause register: software classifies the cause from evidence (PMU_SYS_REG3 marker, a PMU-SRAM record with magic + CRC, VBUS, PLAYON level) and accepts "unknown" (home: [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md)) | F.030006-4 / -5 / -6 | ~32 B PMU-SRAM record · ~100 B · one CRC per boot · 0 | a wrong diagnosis drives a wrong recovery | SETTLED (forced by F.030006-4) |
@@ -143,7 +143,16 @@ stage does first on every boot.
 | C.030006-2 | DAC register state | a reset with GPIO2_2 kept (soft reset): the DAC keeps old, unverified registers | read-back at the next level change or before unmute (never periodically while music plays) | rewrite | R.030006-5; [A3.01.10 CS43198: faults, and scrubbing by read-back](../01-cs43198-dac/10-faults-and-scrubbing.md) |
 | C.030006-3 | RTC time | a write interrupted between the seconds byte and the rest | VL / BCD checks | set again | write all time registers in one transaction ([A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../15-at85163s-rtc/02-vl-flag-and-trust.md)) |
 
-## 8. Open questions
+## 8. Protection and security
+JTAG on by default at reset is the hardware's choice: the window lasts from reset until the image clears force_jtag (ROM + loader
++ first instructions); debug units survive a system reset
+(C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins — the debug port as an attack path;
+C11.01.05 Debug units survive reset: DWT, FPB, DEMCR across resets; no FPB stealth patching — what persists
+across a reset; [A2.01.10 Debug units: DWT, FPB, DebugMonitor, DEMCR, ROM table, debug ports](../../chip/01-cortex-m3-cores/10-debug-units.md)
+— the units themselves). An attacker of class K3 with the case open can use it regardless of software; nothing persists unless the
+attacker writes flash. The TAP-walk hazard (D3) is a reliability issue, not an attack path.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | What survives a watchdog reset: answered for the GRF and GPIO2 (kept, REC:T40); left: GPIO0/1 levels and the CRU | T.03.015-W (narrowed) | GPIO0/1: no prediction; CRU reset | — | R.030006-1, O.030006-1, C-21 |
@@ -152,7 +161,7 @@ stage does first on every boot.
 | Watchdog on battery | T.03.011-W | reboot or power-off | a hang | E.030006-5 |
 | GPIO2_14's net | T.03.264-C | a part's enable or nothing | — | C-19 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.00.12 Reset survival matrix](../../chip/00-overview/12-reset-survival-matrix.md) — what every reset keeps inside the SoC.
 - [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) — force_jtag and noc_remap.
 - [A2.05.03 The chip's low-power flow, and why the AP30 probably cannot use it](../../chip/05-pmu/03-sleep-flow.md) — the VD_LOGIC power-down of D5.
@@ -167,7 +176,7 @@ stage does first on every boot.
 - [A3.01.10 CS43198: faults, and scrubbing by read-back](../01-cs43198-dac/10-faults-and-scrubbing.md) — when the DAC's registers are read back.
 - [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](../07-jd9853-panel/04-reset.md) — the panel reset shared with TCK.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -12,13 +12,13 @@ needs t_r ≤ 300 ns, so with only the SoC's ≈ 41 kΩ pull-ups (t_r ≈ 1.04 �
 cut mid-byte can hold SDA low for ever; the cure is up to **nine SCL pulses, then STOP**. A slave holding SCL low cannot be freed by the
 master, and the RKNanoD controller has no timeout, so every phase needs a software timeout. A CS43198 register read is an aborted write +
 STOP + START: ≈ 67 bit times = **171 µs** at 390.6 kHz.
-**Status:** law [S] (UM10204, not held); board pull-up values [U] (T.03.007-W); constraints WORKING.
+**Status:** law [S] (UM10204, not read first-hand); board pull-up values [U] (T.03.007-W); constraints WORKING.
 
 ## 2. Facts
 
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
-| F.010404-1 | Open-drain line: a 0 is driven, a 1 is the pull-up charging C_b; t_r(30 %→70 %) = 0.8473·R_p·C_b. | [S] (spec not held) | NXP UM10204 § 7.1 |
+| F.010404-1 | Open-drain line: a 0 is driven, a 1 is the pull-up charging C_b; t_r(30 %→70 %) = 0.8473·R_p·C_b. | [S] (spec not read first-hand) | NXP UM10204 § 7.1 |
 | F.010404-2 | Limits: Standard mode t_r ≤ 1000 ns, t_LOW ≥ 4.7 µs, t_HIGH ≥ 4.0 µs; Fast mode t_r ≤ 300 ns, t_LOW ≥ 1.3 µs, t_HIGH ≥ 0.6 µs; C_b ≤ 400 pF; minimum R_p = (V_DD − V_OL)/I_OL = (3.3 − 0.4)/3 mA = 967 Ω. | [S] | UM10204 t10, § 7.1 |
 | F.010404-3 | CS43198 control port: Fast-mode Plus (≤ 1 MHz, t_LOW ≥ 500 ns, t_HIGH ≥ 260 ns); R_p ≥ 350 Ω at VL = 1.8 V; spike filter 50 ns; VIH ≥ 0.7·VL = 1.26 V, VIL ≤ 0.3·VL = 0.54 V; SDA VOL ≤ 0.2·VL; t_PUD ≥ 1.5 ms after RESET release; timing stated at TA = +25 °C. (home: [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md)) | [V] | CS43198 DS1156F2 t3-11, t3-20 p. 23 |
 | F.010404-4 | The RKNanoD I2C controller caps the bus at 400 kHz, supports clock stretching and has **no timeout register**. SCL = pclk / (8·((L+1)+(H+1))): t_LOW = 8(L+1)/pclk, t_HIGH = 8(H+1)/pclk. TRX mode (I2C_CON[2:1] = 01) sends the address (W), the register address from MRXRADDR, then a **repeated START** and the address (R). Whether the controller monitors SCL (counts t_HIGH from the real rising edge) is not documented. (home: [A2.15.01 I2C controllers (I2C0-2)](../../chip/15-i2c/01-block.md)) | [V] / [U] monitoring | RKNanoD TRM V1.0 § 22.1, § 22.3.2 |
@@ -135,7 +135,16 @@ Instance: [A2.15.02 I2C timing: SCL generation and specification compliance](../
 | C.010404-3 | bus state | stuck SDA | line check before START | 9-pulse clear | R.010404-1, R.010404-7 |
 | C.010404-4 | GPIO2 pin state | the clear's DDR read-modify-write racing another owner | none | scrub | a single GPIO2 owner |
 
-## 8. Open questions
+## 8. Protection and security
+
+I2C1 controls the analog output level and the DAC's power: code reaching it can produce a sudden 0 dB output (hearing harm,
+C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit), mute, or wedge the DAC. I2C0 controls the wall clock (a time rollback defeats time-based logic) and the RTC oscillator.
+Containment: the I2C blocks are kernel-only; no passthrough interface; the RTC is written only by the time service with plausibility rules. A
+physical attacker can drive the DAC or RTC through the pads; the kernel's defence is periodic read-back and a plausibility window
+(detection). The I2C1C pads are also JTAG1: they stay muxed to I2C, or core B's debug port is exposed there (C11.01.01 SWD / JTAG: `force_jtag` resets to 1; the TAP on the power-key, power-hold, backlight and panel-reset pins). Persistence:
+the RTC's registers survive every reset while its cell lasts; the DAC's registers last until its power is cut.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -144,7 +153,7 @@ Instance: [A2.15.02 I2C timing: SCL generation and specification compliance](../
 | Does the controller monitor SCL? | T.A1.001-D (proposed; scope or logic analyser on the DAC pads, CLKDIV (4, 4), capture SCL during a read) | period ≈ 2.56 µs + t_r + t_f | exactly 2.56 µs | stretching support; real SCL rate |
 | Does the CS43198 accept a TRX-mode read (repeated START, no control byte)? | T.A1.002-D (proposed; read a known register both ways, compare) | same value | wrong value or NAK | O.010404-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) — pull values and input thresholds of the pads; [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](09-back-powering.md) — what a line driven above an unpowered chip's rail
   does through its clamp diode.
@@ -154,7 +163,7 @@ Instance: [A2.15.02 I2C timing: SCL generation and specification compliance](../
 - **Sideways:** [A1.04.02 APB: two pclk per access, PREADY, and the missing byte strobes of APB2/3](02-apb.md) — SCL follows pclk; [A1.04.03 Signal integrity: when a wire is a transmission line, and which AP30 buses are margin-limited](03-signal-integrity.md) — the other buses' margins;
   [A1.05.01 ESD in a running system: what a discharge does, and which outcomes software must survive](../05-esd-latchup-emc/01-esd.md) — ESD glitches that can wedge a slave.
 
-## 10. Sources
+## 11. Sources
 
 - NXP UM10204, *I2C-bus specification and user manual* § 3.1.6, § 3.1.16, § 7.1, t10 (not held: [S]).
 - CS43198 DS1156F2 t1-1, t3-2 p. 12, t3-3 p. 13, t3-11, t3-20 p. 23, § 4.12, fig. 4-29, fig. 4-31 p. 53.

@@ -6,7 +6,8 @@
 
 **Question:** what does one access from a core into the other domain cost, why, and what throughput does the bridge allow?
 **Answer:** a crossing costs about **4 cycles of each clock plus the far RAM's own access**: t ≈ 4.2·T_A + 4.1·T_B for core A → HIGHRAM0
-(8.4 cycles at 48/48 MHz, 12.5 at 200/100), core B → SYSRAM0 9.4 / 7.3 cycles (B 48 / 100). That is two-flop synchronisation in each
+(8.4 cycles at 48/48 MHz, 12.5 at 200/100), core B → SYSRAM0 9.4 / 7.3 cycles (B 48 / 100). Inside a short loop core B's timer load costs 11-21 cycles, up to 8 more while core A reads
+the timer too (F.020204-10). That is two-flop synchronisation in each
 direction, a fixed cost that no clock choice removes. **Stores cost almost as much as loads**, which suggests the bridge does **not post writes** ([D, weak]: the store/load gap at
 100/200 MHz weakens it): one transfer in flight, throughput = 1 / latency ≈ **18 MB/s** at 48/48 MHz and, scaled by the measured DMA
 cost, **≈ 51 MB/s** (HIGHRAM0) / **≈ 44 MB/s** (HIGHRAM1, where the rings are) at 200/100 MHz. A crossing inner loop runs 6-12× slower
@@ -26,6 +27,7 @@ than a local one. This page holds **the one table of T10 crossing rows** (F.A202
 | F.020204-7 | DMA across the bridge: SYSRAM0 ↔ HIGHRAM0 9.3-10.8 cycles/word, ↔ HIGHRAM1 10.4-12.0 at 48 MHz (≈ core A's crossing + the DMA's local half) | [M] | REC:M3b |
 | F.020204-8 | Metastability: the probability that a synchroniser flop is still unresolved after time t_r is e^(−t_r/τ); MTBF = e^(t_r/τ) / (T_w · f_clk · f_data) (3.1); τ ≈ 10-30 ps for 55-65 nm flops | [S] | Ginosar, "Metastability and Synchronizers: A Tutorial", IEEE D&T 28(5), 2011 |
 | F.020204-9 | Mailbox echo core A → B → A: 42.2 µs min, 42.9 avg; "start to READY" 36 µs in that run (the mailbox itself: [A2.09.01 Mailbox: registers and semantics](../09-mailbox/01-registers-and-semantics.md)). Start-up figures from different runs measure different spans and must not be mixed: M3 "start to READY" 36 µs; T10 R2 split at 48 MHz: release → first instruction 1.3 µs, first instruction → READY posted 45.3 µs, READY → seen by core A 15.5 µs (A2.01.14 F.020114-6); M3b "core_b_ready" 84 µs at 48 MHz; a module copy SYSRAM → HIGHRAM is a further span (D5). One table of every component with clock and record: C3.06.12 | [M] | REC:M3 · REC:M3b · REC:T10 |
+| F.020204-10 | In short loops (a subtraction and a taken branch, the empty loop taken off), core B pays **4 cycles per load and 3 per store in its own RAM** at every clock setting, undisturbed by core A; a load of the timer over the bridge costs **11 to 21 core-B cycles** depending on the clock setting (core A / core B / APB 24/24/12, 100/100/25, 100/50/25, 100/100/12.5 MHz), and **up to 8 more** while core A reads the timer too. These loop figures sit beside the unrolled figures of F.020204-4 and -5 (1.25 cycles per own-RAM load, 12.1-12.4 per timer load): they measure one access inside a loop round, not the throughput of back-to-back accesses | [M REC:T45, one unit] | REC:T45 |
 
 F.A20204-1 — **The one table of T10 crossing, APB and own-RAM rows** (other pages cite these row ids; cycles of the measuring core;
 core-A rows: system 48 MHz with core B 48, system 200 MHz + response cycle with core B 100, APB ÷2 at 48 (pclk 24) and ÷8 at 200 (pclk 25);
@@ -150,7 +152,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020204-1 | a word in the far RAM, or the bridge state | core-B reset in the middle of a bridge transfer (E.020204-2): a half-written word, or a transfer left open [U] | a stall, if one occurs [U] → watchdog; data: core A re-initialises every B-owned word after a kill | reset / re-init | power-off parks first, the kill re-initialises instead (R.020204-4); T.02.119-W |
 
-## 8. Open questions
+## 8. Protection and security
+The bridge carries every cross-domain access without any filter: it is the path by which a compromised core B (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) reaches core A's RAM,
+DMAC1 and the CRU ([A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md) D3). Its fixed latency also makes core B's SYSRAM accesses visible to core A as timing (a weak channel).
+No defence exists in the bridge; the defences are trusted core-B code and core A's right to reset core B.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Core A loads from HIGHRAM0 at A 100 / B 100 and A 144 / B 72 | T.02.101-W (also T.01.403-D) | 83.7 ns and ≈ 87 ns | off by > 15 % → a different bridge structure (e.g. registered stages per side); re-fit with three points | D2 |
@@ -161,11 +168,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../../physics/04-buses-and-signals/01-ahb-lite.md) (AHB-Lite: one outstanding transfer), [A1.03.03 Clock trees and dividers: muxes, integer and fractional dividers, glitch-free switching, slow mode](../../physics/03-clocks-and-oscillators/03-clock-trees-and-dividers.md) (clock domains), [A2.02.01 Bus topology: matrices, bridges and the cores' I/D/S buses](01-topology.md) (topology), [A2.00.03 Address map, core B](../00-overview/03-address-map-core-b.md) (core B's map).
 - Down: C2.00.01 Memory facts, applied (memory facts), C3.07.01 Theorem SC-DMB: sequential consistency at the RAM ports (SC-DMB, assumption a4), C3.07.05 P2: the SPSC ring (Lamport) with free-running counters (SPSC ring placement), C3.06.07 Placement: which core a job runs on (core-B placement), C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help (liveness and kill).
 - Sideways: [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](03-arbitration-and-contention.md) (arbitration), [A2.02.05 APB access cost and byte lanes](05-apb-access-cost.md) (APB from core B), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](06-write-buffer.md) (write buffer), [A2.09.01 Mailbox: registers and semantics](../09-mailbox/01-registers-and-semantics.md) (mailbox), R1.01.06 C-6 Core B's main stack: HIGHRAM0 bottom or HIGHRAM1 (C-6).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T10, REC:M3b, REC:M3, munix@8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T10, REC:M3b, REC:M3, munix@8e4d7b4, REC:T45.

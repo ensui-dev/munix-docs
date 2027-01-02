@@ -100,7 +100,14 @@ reads follow (C6.01.06 Read cost and large reads).
 | C.030502-1 | The write in flight | timeout declared too early → re-identify → CMD0 during programming | self-identifying records, CRC | older copy | R.030502-1, C6.01.05 |
 | C.030502-2 | Later blocks of a CMD25 | one block's CRC16 fails: that block and all later ones discarded | CMD13 / write status | rewrite the request | R.030502-2 |
 
-## 8. Open questions
+## 8. Protection and security
+Slow writes are a denial-of-service lever: a program that writes continuously to the internal chip can keep it in merges (95 ms each) and
+starve internal-chip playback at high rates. Defence: one turn for background writes (pace.c,
+C6.01.07 The stall budget and the pacing of work that can wait) and write budgets per hour
+(C11.05.03). Wear as harm: at 100,000 P/E even a write loop needs years to wear out a levelled chip (§ 3.4), so flash wear is a matter of
+detection (count writes per hour in the system record) rather than prevention. Cost: a counter. No persistence beyond the wear itself.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Write-time series: 1, 8, 32, 128 sectors; 2 / 5 places; jumps; same slot; 20 ms rest; second run | T.03.200-W | all read back OK, REFUSED 0; longest 90-100 ms; 1 sector min 0.5-1 ms, avg 3-8 ms, a 95 ms pause every 15-40 writes; 128 sectors 6-10 ms, no pause; 2 / 5 places ≤ 3× 1 sector; same slot like 1 sector; 20 ms rest no change; second run within 20 % | any write > 250 ms (raise the internal pacing figure); no pauses at all; pause length grows with size; every write ≈ 95 ms with 2 places; > 20 ms average at 128 sectors; drift > 20 % | R.030502-1/3, § 3.1-3.2 |
@@ -109,7 +116,7 @@ reads follow (C6.01.06 Read cost and large reads).
 | Busy-end interrupt fires | T.03.204-W | interrupt within 10 µs of DAT0 high | never set | O.030502-2 |
 | Does the data-timeout counter run during write busy | T.03.205-W | a write with busy > 335 ms (slow card, 50 MHz): no data-timeout bit | DRTO raised: software limits only (they are) | R.030502-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](../../physics/02-memory-physics/08-nand-pages-blocks.md) — why a page write can cost a block copy.
 - [A1.02.09 Flash translation layers: mapping, merges, write amplification](../../physics/02-memory-physics/09-ftl-theory.md) — log-block merges and write amplification in general.
 - [A2.18.03 MSHC data path (FIFO, DMA interface, block sizes, bus width)](../../chip/18-mshc/03-data-path.md) — the host's side of t_sec.
@@ -126,7 +133,7 @@ reads follow (C6.01.06 Read cost and large reads).
 - [A3.05.04 TM3F04GUAI: sleep and energy](04-sleep-and-energy.md) — the 5 ms sleep rule and write energy.
 - [A3.06.01 microSD cards: variety and limits](../06-microsd-cards/01-variety-and-limits.md) — the card's own, different figures.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

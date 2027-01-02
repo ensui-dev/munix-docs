@@ -34,6 +34,7 @@ Facts **SETTLED** [V TRM ch4, DS V1.8] except the pull-bit polarity on this chip
 | F.020602-16 | Stock's reboot routine writes every IOMUX and PULL of banks 0-2 = 0xFFFF0000: all pins GPIO, all pulls **on** (then DDR = 0 on all three banks, [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md)) | [V] | stock-V1.7.8 |
 | F.020602-17 | The loader's MaskROM branch writes 0xFFFF0000 to all IOMUX and PULL | [V] | NOTES:loader |
 | F.020602-18 | Stock sets pins mux → DDR → DR (a glitch is possible for a few bus cycles when DR held the opposite level) | [V] | the stock board pin set-up |
+| F.020602-19 | `munix@8e4d7b4:soc/rknanod/i2c/i2c.c` IOMUX for SCL/SDA, GPIO bus recovery, IOMUX_CON route (ok); `i2s.c:33-34, 99` IOMUX_CON bit 13 = 0 (I2S1A), GPIO1A 0x00FF → 0x0055, bit 12 for the ACODEC (ok); `mshc.c:252-253` SDMMC pins GPIO1A5-B2 = 01 (ok); `services/player/player.c:2735-2737` and `products/ap30-player/main.c:1292` write IOMUX(2,0) mask 0x003C, IOMUX(1,0) 0x0300, IOMUX(0,1) 0x0300 / 0x00C0 → GPIO: pin writes outside the board layer (**MUNIX, not fixed**) | [V] | munix@8e4d7b4 (code) |
 | F.020602-20 | A CMOS input held near mid-supply turns on both transistors of its input stage: tens of µA to over a mA of through current, and oscillation if noise crosses the threshold. The RKNanoD's Schmitt inputs (hysteresis typ 0.5 V) stop oscillation but not the through current at a mid-rail level | [S] [D] | TI SCBA004 · from V thresholds |
 | F.020602-21 | Unbonded pads sit at a rail with their reset pull on; disabling that pull makes a floating input. Stub lines to the empty eMMC footprint (GPIO0_A7, B0, B1, B2): a few cm of trace, no load; the default pull-up keeps them high; without it they float and pick up crosstalk from the busy SD-NAND lines beside them | [V] [D] | NOTES:hardware · board photo |
 | F.020602-22 | Input and tri-state leakage ≤ ±10 µA per pin (spec limit, not typical) → worst 0.56 mA for 56 pins; typical CMOS pad leakage is nA-scale at room temperature, rising roughly ×2 per 10 °C; not measurable per pin by software | [V prelim] [S] | DS-RKNanoD-1.8 table 3-4 · general |
@@ -166,10 +167,17 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.020602-1 | a pad's function | stray IOMUX store; whole-register store | idle read-back of owned fields against the table (R.020601-6) | rewrite from the table | R.020601-3, R.020602-3 |
-| C.020602-2 | input definition of unbonded / stub pads | its pull switched off | idle current above expectation (no direct detection) | switch the pull back on | R.020602-3/-4 |
+| C.020602-2 | input definition of unbonded / stub pads | its pull switched off (PULL bit set to 1) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | idle current above expectation (no direct detection) | switch the pull back on (rewrite 0) | R.020602-3/-4 |
 | C.020602-3 | peripheral inputs | route field wrong | driver errors (I2C NAK, UART garbage) | rewrite; read-back after each set | R.020602-6 |
 
-## 8. Open questions
+## 8. Protection and security
+IOMUX and PULL registers are among the most dangerous register writes in the system: a wrong select creates two drivers on one net or
+takes a power/audio pin away from its GPIO ([A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md) holds the per-pin hazard list). The write mask limits a correct driver to its own
+bits, so accidents between drivers are impossible; but **any code with GRF access can reconfigure every pin** [V TRM; D]. The
+defence is the kernel-only rule and the builder's per-field mask list (R.020601-1, -3); detection by the idle read-back. A hostile pull-bit
+write can only cost current or float an input; a hostile IOMUX write can cut power (GPIO2_6), tear a NAND command, or unmute audio (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Pull-bit polarity on this chip: GPIO0_13 input, no plug: PULL bit 5 = 0 then 1, read EXT_PORT each time | T.02.202-W | 0: reads 1 (pad pull-up on); 1: reads the external level 0 | inverted: the TRM text is wrong; fix every pull table | the pull polarity; every pull column of [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](03-pin-ownership-56-pins.md) |
@@ -178,12 +186,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.06.01 GRF: register map and write masks](01-registers.md) (register map, write mask), [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) (package LFBGA121), [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](06-io-domains.md) (pad electrical facts per domain).
 - Down: [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](03-pin-ownership-56-pins.md) (pin ownership and safe states), [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md) (mux hazards), [A3.00.04 Pin table (board view)](../../board/00-board/04-pin-table.md) (board pin table), [A3.00.10 IO power (what toggling and fighting pins cost)](../../board/00-board/10-io-power.md) (IO power,
   pull-fight per net), C4.02.06 Pin table (pin table as an energy lever), C12.01.01 Build-time invariants: the catalogue (B1-B17), what the builder checks today, and its gaps (builder checks).
 - Sideways: [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md) (DR/DDR), [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../15-i2c/03-bus-recovery.md) (I2C bus recovery by GPIO), [A2.23.01 I2S block (I2S0 / I2S1)](../23-i2s/01-block.md) (I2S route), [A2.14.02 UART1 route A: the link to the Bluetooth module](../14-uart/02-uart1-for-bluetooth.md) (UART1 route).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, stock-V1.7.8, DS-RKNanoD-1.8, munix@8e4d7b4.

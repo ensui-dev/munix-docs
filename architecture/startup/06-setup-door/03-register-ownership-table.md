@@ -16,18 +16,21 @@ by a kernel driver, listed so the table covers every writer. The table is data (
 checks: (1) a link-time scan that no object outside a block's owners contains that block's register addresses; (2) an emulator store
 trace that faults any store to a set-up field from code outside its owner; (3) the kernel's idle audit, which reads the audited fields back
 and compares them with what their owner last reported, each comparison including a non-zero expected value (an unpowered or unclocked block
-reads 0). Status: WORKING.
+reads 0). At munix@8e4d7b4 several writers sit outside their owner (§ 3.4): pin functions are set by a service and by the firmware's
+main program; removed in a later version (by f475d31) (the board code now sets pin functions); other reaches past a driver remain (**MUNIX, not fixed**). Status: WORKING.
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
-| F.020408-1 | No MPU and no peripheral privilege: every CRU register is reachable by any code on either core that can form its address; only the System Control Space refuses unprivileged access | [V absence; V ARMv7-M ARM B3.1.1; M REC:T0, REC:M3] | TRM-RKNANOD-V1.0 |
+| F.020408-1 | No MPU and no peripheral privilege: every CRU register is reachable by any code on either core that can form its address (no block refused an unprivileged read on the device [M REC:T34]; **missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); only the System Control Space refuses unprivileged access | [V absence; V ARMv7-M ARM B3.1.1; M REC:T0, REC:M3, REC:T34] | TRM-RKNANOD-V1.0 |
 | F.020408-2 | Write-masked registers (CRU, GRF, some PMU: bits 31:16 enable bits 15:0) let several writers change different bits without locks, but each bit's meaning still needs one owner | [V TRM-RKNANOD-V1.0 ch3.7, ch4; D] | TRM-RKNANOD-V1.0 |
 | F.020408-3 | Registers without a write mask are read-modify-write and there is no atomic RMW across the bus: one writer per unmasked register (in the CRU: APLL_CON2, FRACDIV_CON0/1, STCLK_CON0/1, GLB_SRST_FST_VALUE; also PMU_PWRDN_CON and GPIO DR/DDR) | [V TRM-RKNANOD-V1.0; M REC:M3 no global exclusive monitor] | TRM-RKNANOD-V1.0 |
 | F.020408-4 | Core B owns nothing global (no CRU, GRF, PMU, GPIO, watchdog, DMAC1); core A powers, clocks and resets PD_HIGH; stock let core B write CRU gate bits | [V AP30-STOCK-FW; D] | AP30-STOCK-FW |
+| F.020408-5 | Today's gate and reset helpers accept any id from any driver, including ids that stop the clock of the core itself (**MUNIX, not fixed**) | [V MUNIX@8e4d7b4 soc/rknanod/include/rknanod/cru.h] | MUNIX@8e4d7b4 |
 | F.020408-7 | Builder checks at zero run-time cost: every gate and reset id claimed by exactly one owner or by "start-up / off"; no code outside the owner references the block's address range (link-time symbol and literal-pool scan) | [D] | — |
 | F.020408-9 | A whole-chip audit reads CRU CLKGATE0-9 / SOFTRST0-3, GRF safety fields (INTER_CON0, GPIO2A iomux), GPIO2 DR/DDR bit 6, PMU_PWRDN_CON, PMU_SYS_REG3, WDT CR/TORR, NVIC enables, DMAC ChEnReg; 14-20 APB reads for the CRU part ≈ 1.1-1.6 µs | [D] | — |
 | F.B50003-1 | A block that is unpowered (core-B memory and the mailbox with PD_HIGH off) reads 0 and drops stores without a fault; a store to an APB block with its pclk gated is lost silently; a powered core-B target with `hclk_cal_core` gated was seen to stall once and is untested since (C-71) | [M REC:T35 7/7 (PD_HIGH off only), REC:T22, REC:RESET-1; M REC:M3 run 2] | AP30-RECOVERY-RECORDS |
+| F.B50003-3 | Today's writers of CRU, GRF and PMU set-up fields outside the table's owners: `services/player/player.c` and `products/ap30-player/main.c` set pin functions (GRF IOMUX); `boards/ap30/base/board.c` and `soc/rknanod/{i2c,i2s,uart,vop,mshc}/*.c` set pin functions each for its own block; `soc/rknanod/mshc/mshc.c` writes CLKSEL7; `soc/rknanod/kport/ktime.c` starts TIMER1 in the kernel; `soc/rknanod/adc/adc.c` writes CLKSEL6 and the SAR-ADC reset; `soc/rknanod/i2s/i2s.c` writes CLKSEL4 (CRU + 0x24) and the I2S0 reset (CRU_SOFTRST0_CON bit 3, reset id 0x03) (recording test); `i2s.c`, `uart.c`, `i2c.c` write route fields of GRF_IOMUX_CON (I2S1 b13, I2S0 b12, UART1 b9, I2C 2 bits per bus). No writer of CRU, GRF or PMU was found in the kernel core, the architecture port or the generic drivers. Found by register names, so a write through a computed pointer would not show (**MUNIX, not fixed**) | [V MUNIX@8e4d7b4, register-name search of soc, drivers, boards, services, kernel, products] | MUNIX@8e4d7b4 |
 | F.B50003-4 | Nobody in MUNIX writes GRF_VREF_CON today; the SAR-ADC runs on the value the stock loader leaves (0x57) | [V MUNIX@8e4d7b4 (no writer); S loader notes for the value] | MUNIX@8e4d7b4 |
 | F.B50003-5 | CRU_CLKSEL4_CON (CRU + 0x24 = 0x14 + 4 × 4, reset 0x00000007) is I2S0's: b15 i2s0_pll_sel (0 SoC PLL, 1 ACODEC PLL), b9:8 i2s0_clk_sel (PLL, fractional divider, 12 MHz), b6:0 i2s0_div_con (clk = src / (div + 1)), write-masked. I2S0's soft reset is CRU_SOFTRST0_CON (CRU + 0xC0) bit 3 `i2s0_srst_sel`, beside I2S1's bit 4 `i2s1_srst_sel`; as reset ids (register × 16 + bit) 0x03 and 0x04, the ids MUNIX uses | [V TRM-RKNANOD-V1.0 ch3 CRU register summary, CRU_CLKSEL4_CON, CRU_SOFTRST0_CON] | TRM-RKNANOD-V1.0 |
 | F.B50003-2 | The clock performer must set every divider on the PLL output (core A, core B, the storage-host ratio, UART/SFC on the PLL select) in slow mode before a relock returns to normal mode, and owns the SRAM response bits | [D] | C4.01.07 (invariants I3, I8) |
@@ -83,9 +86,9 @@ CRU	CLKSEL0	[14:12] core B divider	clk (DOOR-4 clock step)	+15	A	row value
 CRU	CLKSEL1	pclk divider	clk	+15	A	PV-36 value 3 (÷4) non-zero
 CRU	CLKSEL2	timer clock selects	START	—	A	24 MHz select value
 CRU	CLKSEL3	audio clock select/divider	DOOR-3	—	A	DOOR-3's last value
-CRU	CLKSEL4 (+0x24)	b15 i2s0_pll_sel, b9:8 i2s0_clk_sel, b6:0 i2s0_div_con	DOOR-13	—	—	—
-CRU	CLKSEL6	[7:0] SAR-ADC divider	DOOR-17	—	A	23 (1 MHz)
-CRU	CLKSEL7	storage-host clock source/ratio (b15 + b12:8 internal host, b7 + b4:0 microSD host)	DOOR-5	clk (inside a relock)	A	a declared pair (Claim 2): op 5 computes and writes under the clock lock; op 1 derives the ratio from the limit op 5 stored (Hz per host), never from the old ratio; each write only its host's half (mask 0x9F00 / 0x009F); audit: the ratio for the current point and the stored limit
+CRU	CLKSEL4 (+0x24)	b15 i2s0_pll_sel, b9:8 i2s0_clk_sel, b6:0 i2s0_div_con	DOOR-13	—	—	today i2s.c (recording test); CRU_I2S0_* macros of its own in a later version (by f475d31) (machine code unchanged)
+CRU	CLKSEL6	[7:0] SAR-ADC divider	DOOR-17	—	A	23 (1 MHz); today adc.c
+CRU	CLKSEL7	storage-host clock source/ratio (b15 + b12:8 internal host, b7 + b4:0 microSD host)	DOOR-5	clk (inside a relock)	A	a declared pair (Claim 2): op 5 computes and writes under the clock lock; op 1 derives the ratio from the limit op 5 stored (Hz per host), never from the old ratio; each write only its host's half (mask 0x9F00 / 0x009F); audit: the ratio for the current point and the stored limit; today mshc.c writes it
 CRU	CLKSEL9	UART1 clock select	DOOR-14	—	—	—
 CRU	CLKGATE0-9	gate id per block (clk_saradc CLKGATE0 b10 and pclk_saradc CLKGATE9 b3: DOOR-17)	per id: the block's DOOR-n; unused ids START; never-gate ids NONE	+15	A	a gate of a used block reads 0 (on) while its owner reports on; cross-proof: the block's own non-zero register
 CRU	SOFTRST0-3	cal_core, DMAC2, HIFIACC, mailbox	DOOR-4	+15 panic(cal_core)	A	cal_core=1 while core B is held
@@ -97,8 +100,8 @@ CRU	SOFTRST0-3	lcdc (VOP)	DOOR-7	+15	—	—
 CRU	SOFTRST0-3	I2C0/1	DOOR-9	+15	—	—
 CRU	SOFTRST0-3	PWM0	DOOR-12	+15	—	—
 CRU	SOFTRST0	b4 i2s1 (reset id 0x04)	DOOR-13	+15	—	—
-CRU	SOFTRST0	b3 i2s0 (reset id 0x03)	DOOR-13	+15	—	—
-CRU	SOFTRST1	b6 saradc	DOOR-17	—	—	pulsed ≥ 2 µs at start and restart
+CRU	SOFTRST0	b3 i2s0 (reset id 0x03)	DOOR-13	+15	—	today i2s.c
+CRU	SOFTRST1	b6 saradc	DOOR-17	—	—	pulsed ≥ 2 µs at start and restart; today adc.c
 CRU	SOFTRST0-3	UART1	DOOR-14	+15	—	—
 CRU	SOFTRST0-3	ACODEC	NONE	—	—	never written: on the builder's never-written list (B5.01.03 R.B50103-7)
 CRU	SOFTRST0-3	GPIO0/1, timers, watchdog	START	+15	—	DOOR-15 pulses the watchdog's (SOFTRST1 b15) just before a loader request: it keeps running over the reset request (A2.10.03 F.021003-14)
@@ -114,10 +117,10 @@ GRF	INTER_CON0	b5 b6 b12 b13 SYSRAM/PMU-SRAM response	clk	+15	A	set iff the row 
 GRF	INTER_CON0	b14 b15 HIGHRAM response	clk (DOOR-4 clock step)	+15	A	set iff core B's clock needs it
 GRF	IOMUX, PULL	pin functions and pulls	DOOR-10 (START applies the pin table through it; DOOR-9 recovery calls it)	—	A	pin-table CRC; GPIO2A iomux of POWERHOLD
 GRF	UOC_CON*, USBPHY_CON*	USB PHY control	DOOR-6	+15	—	+15 restores the power-on values (UOC_CON2 0x0008: ID pull-up on)
-GRF	IOMUX_CON (+0xBC)	I2C route select (2 bits per bus)	DOOR-9	—	—	one masked register, four route fields, three owners
-GRF	IOMUX_CON (+0xBC)	I2S1 route (b13)	DOOR-13	—	—	—
-GRF	IOMUX_CON (+0xBC)	I2S0 route (b12: to the ACODEC or to the pads)	DOOR-13	—	—	set: to the ACODEC
-GRF	IOMUX_CON (+0xBC)	UART1 route (b9)	DOOR-14	—	—	—
+GRF	IOMUX_CON (+0xBC)	I2C route select (2 bits per bus)	DOOR-9	—	—	one masked register, four route fields, three owners (was listed as SOC_CON); today i2c.c
+GRF	IOMUX_CON (+0xBC)	I2S1 route (b13)	DOOR-13	—	—	today i2s.c
+GRF	IOMUX_CON (+0xBC)	I2S0 route (b12: to the ACODEC or to the pads)	DOOR-13	—	—	today i2s.c (set: to the ACODEC)
+GRF	IOMUX_CON (+0xBC)	UART1 route (b9)	DOOR-14	—	—	today uart.c
 GRF	VREF_CON	SAR-ADC reference trim, band-gap select, power-down	NONE	—	—	nobody writes it today (loader's 0x57 kept, F.B50003-4); becomes a DOOR-17 field when something needs it
 SARADC	CTRL	b3 power	DOOR-17	KDRV:adc (no write mask: both sides read-modify-write CTRL under the ADC driver's lock; DOOR-17 never from an interrupt while the lock is held)	A	b3=1 while the converter is started
 SARADC	CTRL b2:0 b4-6, DATA, STAS	channel, start, interrupt enable and flag; result	KDRV:adc	DOOR-17 (read-modify-write: power | int_en set at start, cleared at stop, the rest kept)	—	operation fields
@@ -176,21 +179,24 @@ caller of DOOR-17 and calls it while holding that lock. DOOR-17 is never called 
 handler could neither wait for the lock (deadlock) nor write without it (it would tear the driver's read-modify-write). So the two writers
 never interleave, and the pair is listed in the table like the other shared rows (B5.01.17 R.B50117-10; B5.01.18 Claims 3, 3a) [D].
 
-### 3.4 Writers outside the table
-A writer of a set-up field outside its owner is moved to the owner: pin functions to DOOR-10 from the board's code, every divider on the
-PLL to the clock performer (invariant I3), the ADC's divider and reset to DOOR-17, I2S0's clock, reset and route to DOOR-13, and each
-GRF_IOMUX_CON route field to its operation (DOOR-9, -13, -14). A search by register names is backed by the link-time scan of § 3.2
-check 1, which also catches writes through computed pointers [D].
+### 3.4 Today's writers the table does not allow
+The table is the target. At munix@8e4d7b4 (F.B50003-3): a service (the player) and the firmware's main program set pin functions
+themselves, which puts pin set-up in a service and even in the firmware; removed in a later version (by f475d31) (the board code now sets pin
+functions). The board file and the SoC drivers set pin functions each for its own block: that is DOOR-10's work in the target. The storage driver writes CLKSEL7
+(the clock performer's in the target, because every divider on the PLL must return to the clock performer before a relock, invariant I3), the kernel's
+time code starts TIMER1 (START's in the target), the ADC driver writes its divider and reset (DOOR-17's), the I2S driver writes I2S0's clock,
+reset and route (DOOR-13's), and three drivers write route fields of GRF_IOMUX_CON (DOOR-9, -13, -14 by field) (**MUNIX, not fixed**). The search was by register
+names; the link-time scan of § 3.2 check 1 will also catch writes through computed pointers [D].
 
 ## 4. Design rules
 | R-id | Rule | Trace | Cost to follow (RAM · code · cycles · battery) | Cost of breaking | Design |
 | --- | --- | --- | --- | --- | --- |
 | R.020408-1 | Every set-up field of § 3.3 has one owner; CRU clock fields are owned by the clock performer behind the door, gates and resets by the block's door operation; drivers and handlers request states, never register values | Claims 1-2 | the table (≈ 1-2 KB of builder data, 0 on the device) | broken change procedure; drivers gating each other's clocks | WORKING |
-| R.020408-2 | No job calls the door or writes a global register (CRU, GRF, PMU, GPIO); it asks the kernel: a job's accelerator gate and reset needs are requests to the kernel (DOOR-4) | F.020408-4 | 0 | a bug in a job gates or resets any block | SETTLED (forced: jobs parse file data) |
+| R.020408-2 | No job calls the door or writes a global register (CRU, GRF, PMU, GPIO); it asks the kernel: a job's accelerator gate and reset needs are requests to the kernel (DOOR-4) | F.020408-4 | 0 | a hostile decoder reaches every clock-death id (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**) | SETTLED (forced: jobs read untrusted data) |
 | R.020408-3 | The builder fails the build unless every gate id and reset id has exactly one owner, "START" or "NONE", and the RAM-bank gate set follows the bank map | F.020408-7 | builder only | an unowned or doubly owned id | WORKING |
 | R.020408-4 | No object outside a block's owners contains the block's register addresses (link-time relocation and literal scan) | § 3.2 check 1 | builder only | a hidden writer | WORKING |
 | R.020408-5 | The kernel's idle audit reads every field marked A and compares it with its owner's last report, each comparison with a non-zero proof; a mismatch is logged, then rewritten by the owner or a planned reboot by policy | § 3.2 check 3; F.B50003-1 | ≈ 40 APB reads ≈ 3 µs per pass | stray masked writes unnoticed until they bite; an unclocked block read as fine | WORKING |
-| R.020408-6 | The CRU, PMU and GRF are never mapped for non-kernel code and never DMA targets | F.020408-1 | 0 | a stray write reaches the CRU, PMU or GRF | WORKING |
+| R.020408-6 | The CRU, PMU and GRF are never mapped for non-kernel code and never DMA targets | F.020408-1 | 0 | confinement escapes (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | WORKING |
 | R.B50003-1 | DOOR-15 is the only writer allowed on fields it does not own, and only as its last act before the reset request | Claim 3 | 0 | conflicting restores | WORKING |
 | R.B50003-2 | A field owned by START is never written after the hand-over | Claim 4 | 0 | e.g. force_jtag set again, TIMER1 restarted | WORKING |
 | R.B50003-3 | The emulator store trace (check 2) runs on every build's test set and fails on a store from outside the owner's code range | § 3.2 check 2 | emulator time only | a stray writer in a rarely used path | WORKING |
@@ -217,17 +223,22 @@ check 1, which also catches writes through computed pointers [D].
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.020408-1 | any gate or reset bit | a stray masked store (kernel bug, app, DMA) | idle audit | the owner rewrites or a reboot by policy | R.020408-1, -4, -6 |
+| C.020408-1 | any gate or reset bit | a stray masked store (kernel bug, escaped app, DMA; **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | idle audit | the owner rewrites or a reboot by policy | R.020408-1, -4, -6 |
 | C.020408-2 | the owner's last report | a soft error or wild store into RAM | a mismatch the hardware does not explain | re-read the hardware, rebuild the report from the owner | reports with a checksum (optional) |
 
-## 8. Open questions
+## 8. Protection and security
+The owner model is software only (no MPU): it stops bugs and confined principals (apps after the checker, modules, DMA descriptors
+through the window check) but not trusted image code; against that it gives detection (the audit) and the build's guarantee that no
+shipped object names a foreign block. Cost ≈ 3 µs per audit pass, zero for the build checks.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Emulator store trace over boot, playback, USB, core restarts, clock switches | T.B5.010-E | no store from outside an owner | any | R.B50003-3; the table's completeness |
 | Audit race and gated-bank handling (emulator) | T.B5.011-E | re-read once; stray reported; gated block caught by its non-zero proof | false alarm or a missed stray | R.020408-5 |
-| Does the link-time scan find writers through computed pointers that the register-name search missed? | T.B5.010-E (emulator store trace) and the build's scan | none beyond the known ones | more writers | § 3.4's completeness |
+| Does the link-time scan find writers through computed pointers that the register-name search missed? | T.B5.010-E (emulator store trace) and the build's scan | none beyond F.B50003-3 | more writers | § 3.4's completeness |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../../chip/04-cru/08-guard-facts.md) — the hardware facts behind the guard (masks, unmasked registers).
 - [A2.04.01 CRU registers and write-mask semantics](../../chip/04-cru/01-registers.md) — the registers named in § 3.3.
 - [A2.06.01 GRF: register map and write masks](../../chip/06-grf/01-registers.md) — GRF fields named in § 3.3.
@@ -239,7 +250,7 @@ check 1, which also catches writes through computed pointers [D].
 - [B5.01.18 SAR-ADC block start, restart and stop (door operation 17)](../07-door-operations/18-saradc-block.md) — the owner of the converter's gates, reset, divider and power bit.
 - [B5.01.10 Pin function changes with an owner check (door operation 10)](../07-door-operations/10-pin-function.md) — the one writer of pin functions in the target, called from the board's code.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch3.7 CRU, ch4 GRF, ch5 PMU, controller chapters); AP30-RECOVERY-RECORDS (REC:T0, REC:M3, REC:T22, REC:T35, REC:RESET-1, REC:T40);
-ARMV7M-ARM-DDI0403E B3.1.1; AP30-STOCK-FW; MUNIX@8e4d7b4.
+ARMV7M-ARM-DDI0403E B3.1.1; REC:T34 (device record T34 "T34: what can an app reach without privilege?", run 2026-12-31; munix docs/t34.md @21eced8, public); AP30-STOCK-FW; MUNIX@8e4d7b4.

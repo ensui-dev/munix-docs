@@ -67,7 +67,12 @@ finished; integrity relies on write ordering
 | C.031302-1 | a write in flight | a trip during a write | record CRCs at the next start | the older copy | A3.05.03 rules |
 | C.031302-2 | RTC time | the cell disconnected (RTC on the cell side) | VL flag | the owner sets the time | [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../15-at85163s-rtc/02-vl-flag-and-trust.md) |
 
-## 8. Open questions
+## 8. Protection and security
+The protection PCB is pure hardware; no software can disable it, which is the point
+([A3.12.03 Charger: charge safety lives outside software](../12-charger/03-safety-outside-software.md)). A physical attacker can short
+outputs to trip it: equal to a power cut, covered by R.031302-1. No persistence beyond a lost RTC time. Cost: none.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Protection IC identity and thresholds | T.03.255-C | lift the kapton, read the markings: a DW01 / 8205 pair or equivalent | a different protection scheme | F.031302-1, F.031302-3, F.031302-4 |
@@ -75,18 +80,19 @@ finished; integrity relies on write ordering
 | What the charger's STAT does with the cell disconnected on USB | T.03.248-W (STAT column, if a trip occurs) | STAT toggling or open | steady low | F.031302-6 |
 | Off-state drain | T.03.254-B (bench supply with a µA meter, player off) | 15-25 µA | > 40 µA (shelf < 25 days from the drain alone) | F.031302-9, F.031302-10 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — self-discharge and ageing below the protection threshold.
 - [A1.08.02 Capacity math: usable charge and energy, sensitivity per milliamp, off-state arithmetic, self-measurement limits](../../physics/08-energy-storage-and-heat/02-capacity-math.md) — the off-state arithmetic.
 - [A3.00.05 Power tree](../00-board/05-power-tree.md) — where the protection sits between the cell and BAT+.
 - [A3.00.12 Hot-plug events](../00-board/12-hot-plug.md) — battery events among the hot-plug cases.
 - C10.01.03 Battery disconnect: no cell, protection trips — what the system does after a trip.
 - C4.03.04 Off and shelf — the off-state budget that uses § 3.1.
+- C11.05.02 Battery and power traps: drain, one-store power-off, charge safety outside software — physical harm and the power path.
 - [A3.13.04 Battery: low voltage, load peaks and cold cells](04-low-voltage-and-peaks.md) — the cut-off that sets the reserve.
 - [A3.12.03 Charger: charge safety lives outside software](../12-charger/03-safety-outside-software.md) — the protection as the last line.
 - [A3.15.02 AT85163S RTC: the VL flag, drift and what time may be trusted for](../15-at85163s-rtc/02-vl-flag-and-trust.md) — the VL flag after a trip.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

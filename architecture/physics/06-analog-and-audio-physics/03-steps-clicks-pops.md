@@ -131,7 +131,12 @@ mute-to-on (≈ 160 ms). Test T.01.606-B.
 
 None to stored data. Signal corruption (clicks) is handled above; the safety-relevant corruption (a flipped volume register) is in [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](05-spl-and-hearing.md).
 
-## 8. Open questions
+## 8. Protection and security
+
+A program that could write the ring or the analogue-control GPIOs could produce steps up to ≈ 130 dB SPL on sensitive IEMs (§ 3.4) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**): the ring's writer is core
+B only (trusted), the GPIOs belong to the kernel only; the start cap and volume-after-ring bound the signal ([A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](05-spl-and-hearing.md)). Residual: kernel bugs.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -140,7 +145,7 @@ None to stored data. Signal corruption (clicks) is handled above; the safety-rel
 | Does PDN_DONE need clocks? (its 176.4 kHz timing part answered (REC:T22 second run): 86.9 ms as at the other rates; stopped clocks: A3.01.04 F.A30104-3) | **T.03.102-W** | within 5 ms with clocks; not within 500 ms without | comes without clocks | the power-down order ([A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](02-delta-sigma-dacs.md)) |
 | First-play unmute delay | **T.03.120-W** | no difference at 500 / 100 / 50 ms | a thump at shorter delays | O.010603-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](02-delta-sigma-dacs.md) — the delta-sigma DAC's automatic behaviours (soft ramp, auto-mute, PDN sequence); [A1.06.04 Headphone amplifiers and Class H: the DAC's rails, the VP condition, and the op-amp stage after it](04-headphone-amplifiers-class-h.md) — the output stage and its
   sequencing; [A1.06.06 Analog switches and mute: switch transients, mute FETs, charge injection, break-before-make](06-analog-switches-and-mute.md) — analogue switches and mute lines.
@@ -149,7 +154,7 @@ None to stored data. Signal corruption (clicks) is handled above; the safety-rel
   and sequencing; [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../../board/00-board/15-analog-audio-chain.md) — the analogue chain.
 - **Sideways:** [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](05-spl-and-hearing.md) — SPL and the hearing dose; R1.01.02 C-2 GPIO2_1 as the mute line, and GPIO1_4 on the Bluetooth path — conflict C-2; R1.01.27 C-27 Order of the amplifier enable and the DAC's output stage — conflict C-27.
 
-## 10. Sources
+## 11. Sources
 
 - CS43198 DS1156F2 t3-4, t3-7, §§ 4.1.7, 4.2.1, 5.6.1, 5.7.1, 7.5.1, 7.5.5; WSP6582C datasheet ([S rel], candidate for U7); SRT6863 datasheet ([S rel]);
   standard headphone arithmetic and Fourier results ([S]/[D]); munix@8e4d7b4 drivers/cs43198/cs43198.c; REC:M5, REC:M7a, REC:M7b, REC:T22, REC:T24, REC:T36 (munix test record T36, munix docs/t36.md), REC:T37B (the second build of T37; public record: the munix test record T37, munix docs/t37.md).

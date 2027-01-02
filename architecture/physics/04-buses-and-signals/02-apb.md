@@ -17,7 +17,7 @@ registers are forbidden until measured.
 
 | F-id | Statement | Mark | Source |
 |---|---|---|---|
-| F.010402-1 | Every APB transfer takes at least two pclk cycles (SETUP, then ACCESS). | [S] (spec not held) + [M] F.010402-5 | Arm IHI 0024C *AMBA APB Protocol Specification* v2.0 |
+| F.010402-1 | Every APB transfer takes at least two pclk cycles (SETUP, then ACCESS). | [S] (spec not read first-hand) + [M] F.010402-5 | Arm IHI 0024C *AMBA APB Protocol Specification* v2.0 |
 | F.010402-2 | APB3 adds PREADY (slave wait states) and PSLVERR; **only APB4 adds PSTRB (byte strobes) and PPROT**. | [S] | IHI 0024C |
 | F.010402-3 | Which APB version the RKNanoD uses is not documented (the CRU states only "compliance to the AMBA APB interface"). | [V absence] / [U] | RKNanoD TRM V1.0 § 3.1 |
 | F.010402-4 | The AHB2APB bridge stalls the AHB side for the whole APB transfer; a read cannot complete before its data exists; stores are paced at ≈ 2 pclk each too. | [D] (§ 3.1) + [M] F.010402-5 | REC:T10 row H8 |
@@ -115,7 +115,14 @@ C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how
 | C.010402-2 | another owner's bits | read-modify-write race between two writers | none | scrub (C10.05.03 Configuration scrubbing) | one owner; write masks (GRF, CRU) |
 | C.010402-3 | a peripheral's timing (I2C rate, baud, WDT period) | pclk changed without re-arming its consumers | wrong bus rate, early or late watchdog | re-arm | R.010402-3 |
 
-## 8. Open questions
+## 8. Protection and security
+
+No PPROT is known to be checked (F.010402-2/3): APB slaves accept user-mode accesses ([M REC:T34]: no SoC block refuses unprivileged reads; documented: no per-block check [V absence: RKNanoD TRM V1.0, no privilege or access check in any block chapter]; unprivileged
+access faults only in the PPB [V ARMv7-M ARM DDI 0403E.e B3.1.1; Cortex-M3 TRM r2p0 DDI 0337H § 3.2.3]; **missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Any code that can form an APB address reaches CRU, GRF, PMU, GPIO2 (power hold, mute, DAC power): the containment is address
+confinement (C11.00.04 The weakest-path rule and its consequences), not the bus. Residual: kernel bugs. Cost at run time: none. Persistence: none
+on the bus; what such a write changes (a gated clock, a power pin) lasts until reset.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -123,7 +130,7 @@ C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how
 | Is the PD_PMU APB as fast as PD_LOGIC? | T.02.115-W: 10,000 loads GPIO2_EXT_PORT vs GPIO0_EXT_PORT at 48 MHz | within 20 % | GPIO2 much slower (check PMU_SOFT_CON low-frequency select) | ISR bounds for GPIO2 keys and power pins |
 | Core-A APB cost at PV-36 (144/÷4, 72/÷2, 36/÷1) | T.02.101-W (same image, row A) | 8 / 4 / 2 (+1) cycles | off by more than 1 hclk: a bridge term | § 3.1 at T-144 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](01-ahb-lite.md) — the AHB side of the bridge: one outstanding transfer, no timeout, so the bridge stalls the core
   for the whole APB transfer.
@@ -132,10 +139,10 @@ C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how
   C3.01.05 The interrupt epilogue: barrier, read-back, idempotent handlers, erratum 838469 — interrupt bounds that count APB accesses in pclk periods; C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how long to stay — the switch sequence, pclk kept fixed or re-armed.
 - **Sideways:** [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](04-open-drain-and-i2c.md) — the I2C bus whose rate follows pclk.
 
-## 10. Sources
+## 11. Sources
 
 - Arm IHI 0024C, *AMBA APB Protocol Specification* v2.0 (not held: [S]).
 - Arm DDI 0337G § 12.5.2, § 12.10.
 - RKNanoD TRM V1.0 § 3.1, fig. 2-1, § 3.7.2 (CRU_CLKSEL1_CON, gate names), § 19.4.2, § 22.3.
-- Device records REC:T10 2026-12-21 (rows A, G1, G3, G4) and 2026-12-22 (row H8); ARMv7-M ARM (DDI 0403E.e) B3.1.1; Cortex-M3 TRM r2p0 (DDI 0337H) § 3.2.3.
+- Device records REC:T10 2026-12-21 (rows A, G1, G3, G4) and 2026-12-22 (row H8); REC:T34 2026-12-31 (munix docs/t34.md); ARMv7-M ARM (DDI 0403E.e) B3.1.1; Cortex-M3 TRM r2p0 (DDI 0337H) § 3.2.3.
 - munix@8e4d7b4: soc/rknanod/system/system.c:105, soc/rknanod/coreclk/coreclk.c:19 (pclk 25 MHz at both points).

@@ -70,18 +70,22 @@ four-phase: ≈ 44 µs + 10 µs, inside the door's 100 µs busy-wait limit.
 |---|---|---|---|---|---|
 | C.B50107-1 | displayed windows | CON or timing write with words queued | visible only (the panel is write-only) | redraw; re-init | R.B50107-2 |
 
-## 8. Open questions
+## 8. Protection and security
+The VOP is a DMA target reachable by any master; a stray write shows wrong pixels (a photosensitivity concern is the display service's,
+not this operation's). No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Drain from read-back and TIMEOUT behaviour | T.B5.140-E | bound as computed; no corrupted window in the emulator's VOP model | corruption | R.B50107-2 |
 | 1/1/1 at hclk 144 over a 10-minute animation (visual check against a reference frame sequence) | T.B5.141-D | no wrong pixel | wrong pixels | O.B50107-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.21.02 VOP timing register](../../chip/21-vop/02-timing-registers.md) — MCU_TIMING, CON and the drain facts.
 - C8.01.05 Clock-change rule: TIMING legal for the higher clock before hclk rises; VOP and DMA idle — when the kernel needs a timing write.
 - [B5.01.08 Chip sequences as data: the sequence runner (door operation 8)](08-chip-sequences-runner.md) — the panel's command tables.
 - [A3.07.05 JD9853 panel: bus timing limits](../../board/07-jd9853-panel/05-bus-timing.md) — the panel side of the strobe limits.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · JD9853-V1.01-prelim · MUNIX@8e4d7b4 · REC:M4 · REC:M4D · REC:T22 · REC:T35

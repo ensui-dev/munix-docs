@@ -35,6 +35,7 @@ sequence on the device are open (T.02.063, T.02.071).
 | F.020107-17 | `CCR.BFHFNMIGN` lets code at −1 or −2 probe an address without dying (precise data bus errors ignored): the tool for a crash handler that dumps memory | [V] | v7M B3.2.8 |
 | F.020107-18 | **An access to a block without power or clock raises no fault.** Measured: core A's stores to HIGHRAM0/1 and mailbox reads with PD_HIGH off, also with its clock off, all returned (7/7): reads 0, stores lost, no bus fault, no reset [M REC:T35 2027-01-01, one run]; a store to an APB block with its pclk gated was lost, its read gave the old value, no stall [M REC:T22 2027-01-01, one run]. The third case stays open: with PD_HIGH **on** and `hclk_cal_core` gated, HIGHRAM stores never completed and the watchdog reset the player [M REC:M3 run 2]; T35 did not test that case, so it is a possible stall until T.02.284-W / T.A2.111-W / T.B3.020-D. A transfer that never completes would stall the core mid-instruction with no fault and no interrupt (it cannot be abandoned), the watchdog being the only way out; whether any access on this chip does that is [U] (home: [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md)) | [M] [U] stall | REC:T35 2027-01-01 · REC:T22 2027-01-01 · REC:M3 run 2 |
 | F.020107-19 | RAM blocks whose lowest address borders a hole: SYSRAM0 at 0x03000000 (core A's data RAM; below: reserved down to 0x01080000) and HIGHRAM0 at 0x01000000 (core B's code RAM; below, in core B's map, reserved 0x00020000-0x00FFFFFF after the alias). Measured faulting addresses are only 0x4000, 0xFFFC and 0x02000000; whether the words right below the RAMs (0x02FFFFFC, 0x00FFFFFC) fault is untested (T.02.012-D, home [A2.00.08 Holes, aliases and false "accesses" in the map](../00-overview/08-holes-and-aliases.md)) | [V] [M] | TRM-RKNanoD-1.0 fig 2-1 · REC:T31 |
+| F.020107-20 | munix@8e4d7b4 leaves SHCSR = 0 (configurable faults disabled, so faults arrive as HardFault with FORCED) and does not reserve 0x00 for faults (**MUNIX, not fixed**) | [V] | munix@8e4d7b4:soc/rknanod/system/system.c:75 · munix@8e4d7b4:soc/rknanod/first/first.c:126 · munix@8e4d7b4:arch/armv7m/src/port.c |
 
 
 
@@ -152,7 +153,15 @@ APB/8, ~8 at T-144 with pclk 36; imprecise faults handled by DSB-first) is a wri
 | C.020107-3 | DMA throughput on a locked core's code RAM | the locked core's endless fetches take port slots | watchdog / GRF lockup bit / heartbeat | reset the core | fast lockup exit |
 | C.020107-4 | fault behaviour | stray privileged write clears SHCSR enables (diagnosis poorer) or sets CCR.BFHFNMIGN / clears DIV_0_TRP | read-back audit | rewrite | written once at boot ([A2.01.12 Privilege, CONTROL and the configuration register CCR](12-privilege-and-control.md)) |
 
-## 8. Open questions
+## 8. Protection and security
+Faults are the hardware's only immediate reaction to bad accesses: bad instructions, bad EXC_RETURN, XN fetches, unprivileged PPB
+access and bus errors on holes. They never fire for a wrong store into valid RAM, a write to a peripheral, or a store to the boot ROM
+(silent) [D]. An attacker with native code can force faults at will (cheap denial of service only inside its own
+context while the kernel ends the thread) or, in the possible, still open case (PD_HIGH on with its clock gated, REC:M3 run 2), stall the whole core with one access (no fault, watchdog only) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); with PD_HIGH off or an APB block's pclk gated the access returns zeros or the old value (REC:T35, REC:T22)
+(C5.00.01 What the silicon enforces, C11.03.15 Containment analysis).
+The crash path must not print into the powered Bluetooth module (its UART1 RX is the module's input: C11.03.09 Bytes from the Bluetooth module (UART1)).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does GRF_SOC_STATUS1 bit 2 show core B's lockup (core B runs `UDF` inside its HardFault handler; core A reads 0x500100E4, then resets core B); same for bit 0 with `WFI` and bits 0+1 with SLEEPDEEP | T.02.063-W | bit 2; bit 0; bits 0 and 1 | not set: use a heartbeat word | lockup detection of core B |
@@ -161,7 +170,7 @@ APB/8, ~8 at T-144 with pclk 36; imprecise faults handled by DSB-first) is a wri
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A2.01.05 Exception entry, return, tail-chaining and late arrival](05-exception-entry-exit.md), [A2.01.06 NVIC, priorities, masks and the system control registers](06-nvic-and-priority.md), [A2.00.08 Holes, aliases and false "accesses" in the map](../00-overview/08-holes-and-aliases.md), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md).
 - **Down:** C10.03.05 HardFault, escalation and lockup, C10.03.06 Imprecise fault attribution,
   C10.03.04 Stack overflow without an MPU, C2.04.04 The emergency stack and the fault entry,
@@ -169,6 +178,6 @@ APB/8, ~8 at T-144 with pclk 36; imprecise faults handled by DSB-first) is a wri
 - **Sideways:** [A2.01.10 Debug units: DWT, FPB, DebugMonitor, DEMCR, ROM table, debug ports](10-debug-units.md) (DebugMonitor, DFSR), [A2.01.11 Cortex-M3 r2p0 errata and their triggers on this chip](11-errata-r2p0.md), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md),
   R1.01.06 C-6 Core B's main stack: HIGHRAM0 bottom or HIGHRAM1, R1.01.07 C-7 Core A's four DWT comparators, five wishes.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:T31, REC:T32, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T0, REC:M3, munix@8e4d7b4, REC:T35 2027-01-01, REC:T22 2027-01-01.

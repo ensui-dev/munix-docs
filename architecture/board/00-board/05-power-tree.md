@@ -30,7 +30,7 @@ power-fail rescue of a write**; a 0.6-0.7 V dip on VSYS when USB leaves a low ce
 | F.030005-11 | Path resistance cell + protection + wires ≈ 0.15 Ω: 3789-3803 mV without, 3912-3930 mV with the cable (~125-140 mV over a ~0.9 A step); ×1.5 per 10 °C colder; ≈ ×2 after ~100 cycles (low-frequency part) | [M REC:M5 2026-11-29 run R1; D; S TI SLYP819 for the temperature and ageing factors] | `REC:M5` · `NOTES:research` |
 | F.030005-12 | Average playback current ≈ 115 mA (1200 mAh / 10-11 h, reviewers) | [S reviews; D] | `NOTES:research` |
 | F.030005-13 | 3450 mV under ~115 mA ≈ 2 % left, 3350 mV ≈ 1 %; the curve falls off a cliff below 3640 mV (5 % → 2 % is 180 mV); warning at 3620 mV ≈ 5 % ≈ 30 min | [D from the cell curve, A3.13.01] | `NOTES:research` |
-| F.030005-14 | The SoC's VBUS ball is rated 5 V absolute maximum (A2.20.06); a USB source may deliver 5.25 V steady and more in a hot-plug transient; software sees only GRF_SOC_USB_STATUS bit 1 (B-session valid) | [V RKNanoD DS V1.8 table 3-1; V USB 2.0 § 7.2.1; V TRM V1.0 ch. 4; M REC:M5 2026-11-29] | `DS:RKNANOD-1.8` · `SPEC:USB-2.0` · `TRM:RKNANOD-1.0` · `REC:M5` |
+| F.030005-14 | The SoC's VBUS ball (K4) is rated 5 V absolute maximum (A2.20.06); a USB source may deliver 5.25 V steady and more in a hot-plug transient; software sees only GRF_SOC_USB_STATUS bit 1 (B-session valid) | [V RKNanoD DS V1.8 table 3-1; V USB 2.0 § 7.2.1; V TRM V1.0 ch. 4; M REC:M5 2026-11-29] | `DS:RKNANOD-1.8` · `SPEC:USB-2.0` · `TRM:RKNANOD-1.0` · `REC:M5` |
 | F.030005-15 | GPIO direction resets to input on a power-on reset; pad A1 (POWERHOLD) has a pull-down of 33 / 42 / 68 kΩ at 3.3 V | [V RKNanoD DS V1.8 § 1.2, table 2-2 ball A1, table 3-3 Rpd] | `DS:RKNANOD-1.8` |
 | F.030005-16 | SD-NAND write busy phase 1-95 ms (one 2-sector commit incl. read-back: 1.13 ms best, ~6 ms average, 95 ms worst) | [M REC:M12b 2026-12-27] | `REC:M12b` |
 | F.030005-17 | No on-chip brown-out detector and no BOR/LVD register; the only power-on reset is the external NPOR pin | [V TRM V1.0 § 3.4, § 3.8 (absence)] | `TRM:RKNANOD-1.0` |
@@ -161,7 +161,21 @@ front of K4 [D]; software cannot help.
 | C.030005-2 | SD transfers, IO behaviour | a slow sag stopping just above dropout: 3.3 V IO below 2.97 V while the 1.2 V core runs (no BOD): weaker outputs, shifted thresholds, CRC errors | a rising CRC error rate; battery near cut-off | — | R.030005-2 keeps the system out of the region |
 | C.030005-3 | DAC registers | VD dips below the DAC's POR level: it returns to reset values (muted, all blocks down) | read-back mismatch at the next level change, NAK | full re-init ([A3.01.10 CS43198: faults, and scrubbing by read-back](../01-cs43198-dac/10-faults-and-scrubbing.md)) | — (safe failure direction: silence) |
 
-## 8. Open questions
+## 8. Protection and security
+- A hostile or broken charger (VBUS above spec): protection is the charger's input limit and whatever sits in front of K4;
+  software cannot react faster than hardware [D].
+- Voltage glitching (attacker class K3 or above, on BAT+ or VBUS): with no on-chip BOD a short dip can corrupt execution without
+  resetting the chip [D from F.030005-17]; the chip offers no defence; a glitched write persists in flash. Whether it matters:
+  C11.01.06 Fault injection: the alpha-power law, why it changes no security level here, and the accidental versions that matter — the glitching threat and its
+  limits.
+- A hostile USB host cannot switch the player on or off except by VBUS, which only powers it [D].
+- Lasting harm through the power path: none reachable by software except driving GPIO2_3 / GPIO1_0 against the charger
+  (R.030005-7; C11.05.02 Battery and power traps: drain, one-store power-off, charge safety outside software
+  — what software could do to the cell and charger) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+
+> ⚠ **Can make the player unusable for good:** GPIO2_3 or GPIO1_0 driven as outputs against the charger's lines fight its drivers, which can damage the charger or the pads; only native code built into the image can do it, and MUNIX's pin service refuses directions the board file does not list.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Watchdog on battery: reboot or power-off? | T.03.011-W | either, repeatably | a hang > 10 s with the backlight on | R.030005-6, crash records, C-21 |
@@ -172,7 +186,7 @@ front of K4 [D]; software cannot help.
 | Battery ADC reference | T.03.024-W | ∓4 % shift with the trim | no change ⇒ the ADC is rail-referenced and cannot see its own supply sag | C-12 |
 | What a watchdog reset keeps: answered for the GRF and GPIO2 (kept, REC:T40); left: GPIO0/1 and the CRU | T.03.015-W (narrowed) | GPIO0/1: no prediction | — | D3, O.030005-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](../../physics/08-energy-storage-and-heat/01-li-ion-cells.md) — the cell physics behind F.030005-11.
 - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../../physics/08-energy-storage-and-heat/04-regulators.md) — the laws behind D4, D6, D7.
 - [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../../chip/05-pmu/04-sys-reg-boot-markers.md) — what the 8 s cut clears.
@@ -194,7 +208,7 @@ front of K4 [D]; software cannot help.
 - R1.01.08 C-8 The Power-hold write fence: 4 s, 4.8 s bound or 5 s — the fence conflict.
 - R1.01.12 C-12 Battery thresholds: 3400 vs 3450 mV, and a possibly blind ADC — the threshold conflict.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

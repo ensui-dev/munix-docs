@@ -74,14 +74,20 @@ leave the decoder's state unreliable; masking the whole line removes both [D; ch
 |---|---|---|---|---|---|
 | C.030902-1 | Step count (lost detents) | invalid samples (fast spin, long bounce, starved sampler) | INVALID counter | none needed: the loss is in the safe direction (never a jump) | R.030902-2 |
 
-## 8. Open questions
+## 8. Protection and security
+An ESD event on the knob produces one-sample glitches: single-phase glitches cancel (Lemma 1), double ones count as INVALID. A noisy encoder must never
+change the volume by itself: above a set INVALID rate the wheel is judged faulty and its whole line is masked (C-54; the threshold and the offer of
+volume by keys are C8.05.03 Detents and plausibility: hysteresis, signed sums, a clamp above any human spin, and the faulty wheel's).
+Cost: one counter (4 B) and one compare per second.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Δ_min and t_b vs speed | T.03.234-W | 1 µs edge timestamps (level trick) through slow, normal, fastest spins: t_b ≤ 1-2 ms; Δ_min ≥ 2 ms | Δ_min < t_b + 100 µs (even 10 kHz may miss at top speed) | R.030902-2, F.030902-5 |
 | Lowest safe rate | T.03.235-W | spins at 10 / 4 / 2 / 1 kHz vs a pen-marked count: 0 invalid down to 2-4 kHz | invalid at 10 kHz | O.030902-1 |
 | Burst decoding equals polling | T.03.027-W | 12 per revolution, INVALID 0, idle CPU ≈ 0; logs the burst duration | lost steps | C8.05.02 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](../../physics/07-electromechanics-and-perception/01-contact-bounce.md) — the bounce law behind § 3.
 - [A1.07.02 Quadrature encoders: Gray code, bounce, the lemmas of a sampled decoder, and the sampling theorem](../../physics/07-electromechanics-and-perception/02-quadrature-encoders.md) — Lemma 1 and the sampling theorem.
 - [A3.09.01 ALPS wheel: mechanics and states](01-mechanics-and-states.md) — pins, detents and states.
@@ -93,7 +99,7 @@ leave the decoder's state unreliable; masking the whole line removes both [D; ch
 - R1.01.53 C-53 Wheel sampling burst: rate and quiet stop — rate and stop time.
 - R1.01.54 C-54 What a faulty wheel loses: volume-up only, or the whole line — masking the whole line.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

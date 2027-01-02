@@ -39,7 +39,7 @@ in SYSRAM and the image's own start code claims SYSRAM, and HIGHRAM dies with PD
 overwrites on the way back in (F.020305-9) and that survives PD_HIGH off.
 
 **D2. Why records need magic, CRC and two slots.** A reset can arrive at any instruction: a store still in the write buffer is lost
-(C.020305-1, [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md)), a multi-word record can be half-written, and after a power-on the cells hold random values (F.020305-4, A1.02.05 SRAM power-up state and data remanence). So a
+(C.020305-1, [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md)), a multi-word record can be half-written, and after a power-on the cells hold random values (F.020305-4, [A1.02.05 SRAM power-up state and data remanence](../../physics/02-memory-physics/05-sram-power-up-state-and-remanence.md)). So a
 record is valid only if its magic and CRC check out; two slots written alternately guarantee one complete older record while the newer is torn. The
 same property distinguishes power-on (no valid record, or a RAM signature absent) from the soft resets (signature present) [D].
 
@@ -66,7 +66,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | R.020305-3 | Same constraint as R.020004-4 (its home, [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md)): HIGHRAM loses its contents with PD_HIGH off and reads 0 meanwhile, so lock words and inter-core control mirrors that must outlive core B cannot live there (SYSRAM0 or PMU-SRAM) | D1; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) | as R.020004-4 [D] | silent zeros (REC:T35) or a hang after core B stops | SETTLED (forced by F.020004-5) | C3.07.19 The shared control block |
 | R.020305-4 | Stock writes its reboot flag into 0x0309_FFF0-0x0309_FFFF, and 0x030A_0000 starts a reserved gap: an object there collides with stock's flag after a stock reboot, and one spanning the end of PMU-SRAM gets a DMA error or a half-written word | F.020305-6; E.020305-2 | RAM 16 B unused · code 0 · cycles 0 · battery 0 (a builder check) [D] | a DMA error or a half-written word into the gap | SETTLED (forced by F.020305-6, E.020305-2) | C13.02.03 Placement contracts; C2.01.04 PMU-SRAM: one allocation |
 | R.020305-5 | A gated PMU-SRAM bank stops answering correctly (stall or silent garbage) and PMU_SOFTRST_CON bit 0 resets the RAM's logic: the crash-record RAM stays usable only if its banks are never gated and bit 0 is never asserted | F.020305-1; [A2.03.03 Sub-block (32 KiB) clock gating](03-sub-block-gating.md) | RAM 0 · code 0 · cycles 0 · battery: forgoes ≤ 2 macros' clock saving [D] | the crash-record RAM hangs, returns garbage or resets under the kernel | SETTLED (forced by F.020305-1) | C4.02.12 RAM bank gating: when given-back memory lets a RAM macro be gated; [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](../../startup/06-setup-door/03-register-ownership-table.md) |
-| R.020305-6 | PMU-SRAM keeps whatever the previous boot (or a bug, a wild store, a runaway DMA) left: everything read back after a reset is usable only after validation (magic, length bounds, CRC) and never as code | D2 | RAM 0 · code ≈ 40-60 B · cycles: one CRC-32 per record once per boot · battery 0 [D] | a corrupted record steering the kernel | SETTLED (forced by D2) | [B4.00.02 How the kernel checks the hand-over record: order, read-back, cost](../../startup/05-handover-record/02-checks-and-read-back.md) |
+| R.020305-6 | PMU-SRAM keeps whatever the previous boot (or a bug, a wild store, a runaway DMA) left: everything read back after a reset is untrusted input, usable only after validation (magic, length bounds, CRC) and never as code | D2 | RAM 0 · code ≈ 40-60 B · cycles: one CRC-32 per record once per boot · battery 0 [D] | a corrupted or planted record steering the kernel | SETTLED (forced by D2) | [B4.00.02 How the kernel checks the hand-over record: order, read-back, cost](../../startup/05-handover-record/02-checks-and-read-back.md) |
 
 
 
@@ -97,7 +97,13 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020305-2 | the crash record | NULL stores with `noc_remap` = 1 land in PMU-SRAM | CRC | the other slot (if spared) | never set remap; DWT null watch |
 | C.020305-3 | any PMU-SRAM word | wild store or runaway DMA (no MPU); soft error ([A2.03.06 No ECC, no parity: silent corruption and what detects it](06-no-ecc-no-parity.md)) | CRC on records; none on tables | rebuild volatile tables; drop bad records | validation on read (R.020305-6); kernel-only DMA |
 
-## 8. Open questions
+## 8. Protection and security
+PMU-SRAM is reachable by every master like any RAM ([A2.02.02 Masters and slaves: who can reach what](../02-bus-matrix-and-bridges/02-masters-and-slaves.md)). Its special exposure is persistence: whatever a compromised program, a bug or a wild store writes
+there is read by the **next** boot's kernel — a path from one boot's compromise or fault into the next boot's decisions **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** (reset classification, boot-loop breaker,
+safe mode). Defence: records are validated data, never code, never pointers trusted without bounds (R.020305-6); the boot-loop breaker counts only what
+passes validation. PMU-SRAM also keeps data across warm resets, so secrets (if any) left there survive a reboot into other code (C11.01.08 Covert channels between apps; data after power-off (remanence)).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | CR4 / F1 second row: what survives the 0xFDB9 global reset (PMU-SRAM row) | T.02.153-W ([A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md)) | PMU-SRAM kept | lost → 0xFDB9 class "record lost" | F.020305-4 |
@@ -107,11 +113,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
-- Up: [A2.03.01 The five RAMs and their ports](01-five-rams-and-ports.md) (the five RAMs), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains), [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset-survival matrix), A1.02.05 SRAM power-up state and data remanence (power-up state).
+## 10. Cross-links
+- Up: [A2.03.01 The five RAMs and their ports](01-five-rams-and-ports.md) (the five RAMs), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains), [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) (reset-survival matrix), [A1.02.05 SRAM power-up state and data remanence](../../physics/02-memory-physics/05-sram-power-up-state-and-remanence.md) (power-up state).
 - Down: C2.01.04 PMU-SRAM: one allocation (PMU-SRAM allocation), [B6.00.01 No reset-cause register: the cause is inferred, and "unknown" is accepted](../../startup/08-boot-choice/01-no-cause-register.md) (no cause register), C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM (breadcrumb record), [B6.00.03 The boot-loop breaker](../../startup/08-boot-choice/03-boot-loop-breaker.md) (boot-loop breaker), C2.00.05 Lifetimes against survival (BM-16) (lifetimes vs survival).
-- Sideways: [A2.03.04 Boot ROM and the remap bit](04-boot-rom-and-remap.md) (remap), [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md) (SYS_REG markers), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md) (DSB before reset).
+- Sideways: [A2.03.04 Boot ROM and the remap bit](04-boot-rom-and-remap.md) (remap), [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../05-pmu/04-sys-reg-boot-markers.md) (SYS_REG markers), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md) (DSB before reset), C11.01.08 Covert channels between apps; data after power-off (remanence) (remanence).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, stock-V1.7.8, munix@8e4d7b4, REC:M2, REC:T40, EXT-echo-mini-newfw-ETUDE, REC:M5b, REC:M13a, REC:T35, REC:T22, REC:M3.

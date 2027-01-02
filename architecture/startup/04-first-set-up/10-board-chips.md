@@ -104,7 +104,11 @@ only an own loader could prevent it (B2.00.08, U60) [D].
 |---|---|---|---|---|---|
 | C.B30210-1 | the panel's state | ESD; no read line to check (F.B30210-14) | none | a blind re-init through DOOR-8 | — |
 
-## 8. Open questions
+## 8. Protection and security
+No output to UART1 from MUNIX: the Bluetooth module's parser is another chip. The loader's banner still reaches its receive line on every
+boot (Claim 6).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Device timeline, panel critical | T.12.013-B | ≈ 0.79 s reset → lit menu today; ≈ 34 ms less with O.B30210-1 | a card identification > 0.25 s | O.B30210-1/2 |
@@ -112,7 +116,7 @@ only an own loader could prevent it (B2.00.08, U60) [D].
 | Shortened panel sequence shows a clean first picture | T.09.103-W | clean | white or striped | O.B30210-2 |
 | GPIO2_1 as a second silencer on the wired path | the continuity check of C-2 | yes | no | C-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](../../board/07-jd9853-panel/04-reset.md) — the controller's reset rules.
 - [A3.01.04 CS43198: power-up and power-down sequences](../../board/01-cs43198-dac/04-power-sequences.md) — the DAC's supply and start order.
 - [B5.01.08 Chip sequences as data: the sequence runner (door operation 8)](../07-door-operations/08-chip-sequences-runner.md) — runs panel, DAC and Bluetooth sequences as data.
@@ -121,7 +125,7 @@ only an own loader could prevent it (B2.00.08, U60) [D].
 - D4.00.02 The boot screen: the first picture as a firmware hook, charged to namix — the first picture is a firmware hook, not start-up work.
 - [B3.02.04 First set-up of pins and board lines: POWERHOLD, silence, force_jtag, Bluetooth off, the pin table](04-pins-and-board-lines.md) — the safe-level stores and force_jtag.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (GRF_INTER_CON0); DS-RKNANOD-V1.8 [V prelim]; JD9853-V1.01-prelim (§ 8.7, § 9.2.2, § 10.3.6); CS43198-DS1156F2;
 SPEC:I2C-UM10204 ([S]); AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS (REC:M7b, REC:T27); AP30-STOCK-FW; AP30-EMU-TIMELINE-2026-12;

@@ -73,6 +73,7 @@ not measured with a meter; such a fact is marked as derived or unknown. Serial n
 | [Bluetooth module: timeouts, and the analog audio input (level, noise, clip point)](04-ac6956c-bluetooth/05-timeouts-and-audio-input.md) | How long does the module wait for things, and how should the player feed its analog input so the Bluetooth stream sounds as good as the chip allows? |
 | [Bluetooth module: the measured lag and why play/pause inverts](04-ac6956c-bluetooth/06-lag-and-inverted-play-pause.md) | Why did the speaker play while the player said "rests" and stay silent while it said "runs", and is the module late? |
 | [Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](04-ac6956c-bluetooth/07-power-and-back-powering.md) | How is the module powered, what happens when our UART lines are high while it is off, and what does it do on power-up? |
+| [Bluetooth module as a closed radio computer: no update path, BrakTooth-class risk](04-ac6956c-bluetooth/08-closed-radio-computer.md) | What can an attacker in radio range do through the module, and what can the player do about it? |
 | [Bluetooth module: energy by state](04-ac6956c-bluetooth/09-energy.md) | What does Bluetooth cost the battery, and what can software change? |
 
 ## TM3F04GUAI: the internal storage

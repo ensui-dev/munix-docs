@@ -81,22 +81,30 @@ write safe without repairing anything; the mark stays so a computer still offers
 | C.030603-2 | Bitmap / FAT of other files | torn shared sector | an intent log (C6.02.03) | pre-image | fresh sectors; intent log |
 | C.030603-3 | The owner's files on the same word line | a cut during a firmware write (TLC / QLC) | none | the owner's backup | R.030603-5; rare, large writes |
 
-## 8. Open questions
+## 8. Protection and security
+A foreign card is hostile input: forged file-system structures, looped folders, a forged index that fits together (bounded by the walk's own
+count). The firmware reads it liberally but writes conservatively; files from it (apps, fonts, themes) pass the checkers
+(C11.02.04 Cards and files from elsewhere: cards from other devices as input; fake-capacity cards). The player
+must also not become an attacker of the other player's data: R.030603-1 is that guarantee. Cost: none beyond the rules. Persistence: damage
+to a foreign card persists on that card wherever it goes.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | The measured card comes back unharmed | T.03.218-W | hash list of every file and directory outside the hidden folder identical before and after a week of use (library build, favourites, playback) | any difference outside the hidden folder | R.030603-1/2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.06.01 microSD cards: variety and limits](01-variety-and-limits.md) — what any card may do.
 - C6.02.02 exFAT: the update order, checksums and the bitmap — the write order that leaks but never cross-links.
 - C6.02.06 Host litter and cards from other players — the mechanics of the foreign-card rule.
 - C6.03.04 What MUNIX keeps on a card — the firmware's files on a card.
 - C6.02.05 Hints and dirty bits: FSInfo, VolumeDirty, the clean bit and write sessions — dirty marks and free-space hints.
+- C11.02.04 Cards and files from elsewhere: cards from other devices as input; fake-capacity cards — files from a foreign card as hostile input.
 - D2.00.01 The library index: a namix cache on the kernel's record mechanism — the library index, a firmware store.
 - [A3.06.02 microSD cards: fake capacity](02-fake-capacity.md) — the probe bounded by this rule.
 - [A3.06.04 microSD slot and card detect](04-slot-and-detect.md) — insertion and removal.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

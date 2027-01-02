@@ -8,7 +8,7 @@ Synopsys DW_ahb_dmac at 0x6000_0000 in PD_LOGIC with **six channels**, **two AHB
 DMS, LMS), a FIFO per channel, hardware or software handshake, DMAC or peripheral flow control (TT_FC), multi-block transfers by linked
 lists, auto-reload or contiguous addresses ([A2.08.03 Linked lists, auto-reload and block size](03-lli-and-reload.md)), five interrupt types per channel ORed onto **line 6** (level, reaches core B too), and 15
 request numbers ([A2.00.07 DMA request lines](../00-overview/07-dma-request-lines.md)). It is the AP30's one working DMA engine for display, audio and (in MUNIX) card reads and memory copies. A wrong
-register write can corrupt any memory, so DMAC1 belongs to the **core-A kernel's DMA service only** and every arm passes
+register write is a potential arbitrary memory write (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**), so DMAC1 belongs to the **core-A kernel's DMA service only** and every arm passes
 invariant I (C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked). Init pulses `sysdma_srst`, masks everything and wipes every channel; abort is CH_SUSP → FIFO_EMPTY → CH_EN off, each
 wait bounded. Status: register map **SETTLED** [V TRM ch8]; software-handshake / ID / encoded-parameter registers **[S]** (absent from
 the TRM); whether peripheral flow control exists, the FIFO depth and the illegal-access response **[U]** (T.02.252-D, T.02.253-W,
@@ -28,7 +28,7 @@ T.02.254-W); usage rules **WORKING**.
 | F.020801-9 | Handshake: a peripheral side waits for its request line (hardware, CFG.HS_SEL = 0, number in CFG_H.SRC_PER / DEST_PER) or for software requests (HS_SEL = 1; the request registers are not documented in this TRM); a memory side ignores HS_SEL | [V] | TRM-RKNanoD-1.0 p. 130 |
 | F.020801-10 | Flow control, table 8-3: TT_FC 000 M→M DMAC; 001 M→P DMAC; 010 P→M DMAC; 011 P→P DMAC; 100 P→M peripheral; 101 P→P source peripheral; 110 M→P peripheral; 111 P→P destination peripheral. With DMAC flow control the block length is BLOCK_TS, known in advance; with a peripheral as flow controller the peripheral ends the block | [V] | TRM-RKNanoD-1.0 table 8-3 |
 | F.020801-11 | A FIFO per channel between the two sides; CFG.CH_SUSP stops the source side so the FIFO can drain (CFG.FIFO_EMPTY); depth = synthesis parameter `DMAH_CHx_FIFO_DEPTH`, not given | [V] [U] | TRM-RKNanoD-1.0 p. 131 · depth |
-| F.020801-12 | **Physics of the danger:** a DMA master's writes are AHB writes like a CPU's; slaves cannot tell them apart; no MPU, no bus firewall on this chip; the core's privilege and DWT watchpoints see only the core's own accesses ("DWT comparators compare the *processor's* accesses") | [V] | TRM-RKNanoD-1.0 (no firewall chapter) · v7M-ARM |
+| F.020801-12 | **Physics of the danger:** a DMA master's writes are AHB writes like a CPU's; slaves cannot tell them apart; no MPU, no bus firewall on this chip (no block refused an unprivileged read on the device [M REC:T34]) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; the core's privilege and DWT watchpoints see only the core's own accesses ("DWT comparators compare the *processor's* accesses") | [V] [M] | TRM-RKNanoD-1.0 (no firewall chapter) · REC:T34 · v7M-ARM |
 | F.020801-13 | Interrupt types per channel: Tfr (whole transfer done), Block (one block done), SrcTran / DstTran (one source / destination burst done), Err (error response). Per type k = 0 Tfr, 1 Block, 2 SrcTran, 3 DstTran, 4 Err: Raw 0x2C0 + 8k (RO), Status = Raw & Mask 0x2E8 + 8k (RO; writes illegal), Mask 0x310 + 8k (bits 7+n:8 write enable, n−1:0 1 = unmasked; reset 0 = all masked), Clear 0x338 + 8k (write 1; reads illegal); StatusInt 0x360 (4 ERR, 3 DSTT, 2 SRCT, 1 BLOCK, 0 TFR); CTL.INT_EN = 1 enables the channel's sources at all | [V] | TRM-RKNanoD-1.0 p. 125, 134-139 |
 | F.020801-14 | Output = OR of all unmasked status bits → **line 6**, level, active high, stays asserted until software clears the status; **line 6 reaches core B's NVIC** as well as core A's | [V] [D] [M] | TRM-RKNanoD-1.0 table 2-1 · level semantics · REC:M3b |
 | F.020801-15 | Requests: level, high, one line per peripheral (list: [A2.00.07 DMA request lines](../00-overview/07-dma-request-lines.md)); CFG.SRC/DST_HS_POL invert them (reset 0 = active high); "only one peripheral (source or destination) should be assigned to the same handshaking interface" | [V] | TRM-RKNanoD-1.0 p. 130, 132 · TRM-RKNanoD-1.0 table 2-2 |
@@ -49,15 +49,17 @@ T.02.254-W); usage rules **WORKING**.
 | F.020801-30 | Stock completion: Tfr only; its DMAC1 handler (IRQ 6, NVIC priority 0) clears each pending Tfr and runs one-shot callbacks until no channel has Tfr pending; Block / Src / Dst / Err never unmasked | [V] | — |
 | F.020801-31 | Stock clock changes: CH_SUSP on ch 0-4 with up to 800 polls of FIFO_EMPTY (gives up silently), resume after; ch 5 runs on (its clock is the ACODEC PLL) | [V] | stock-V1.7.8 |
 | F.020801-32 | MUNIX `rk_dmac1_init` (`soc/rknanod/dmac/dmac.c`): SFC, EBC, DMA2 held in reset; hclk on; sysdma reset pulse (~100-iteration loop); DmaCfgReg 0; ChEnReg 0xFF00; all five Mask = 0xFF00; all Clear = 0xFF; DMA_EN = 1; DSB. Templates: memory side on **AHB master 2**, peripheral side on **master 1**, LLIs fetched by master 1 (LMS 0), as stock; priority = channel number; FCMODE, FIFO_MODE, PROTCTL 1; memory side software handshake; 4,080-item blocks; DSB before CH_EN; `ChEnReg = 0x101 << ch` (no RMW) | [V] | munix@8e4d7b4 (code) |
-| F.020801-33 | MUNIX's driver: `dma_start` refuses MSIZE codes above 3 (16 items) and blocks above the block maximum (the header documents 0-3; earlier snapshots accepted 0-7); interrupt path: Tfr + Err per channel, Block per ring, IRQ 6 at NVIC priority 0xA0 (kernel-aware band), status bits cleared before callbacks, Err recovery = abort | [V] | munix@8e4d7b4 (code) |
+| F.020801-33 | MUNIX's driver has no address validation (callers pass `uintptr_t`) **MUNIX, not fixed**; `dma_start` refuses MSIZE codes above 3 (16 items) and blocks above the block maximum (the header documents 0-3; earlier snapshots accepted 0-7); `rk_dma_m2m_start` takes any address pair and any masters (kernel-internal only); interrupt path: Tfr + Err per channel, Block per ring, IRQ 6 at NVIC priority 0xA0 (kernel-aware band), status bits cleared before callbacks, Err recovery = abort | [V] | munix@8e4d7b4 (code) |
 | F.020801-34 | MUNIX `rk_dma_abort` (dmac.c:243-257): CH_SUSP → FIFO_EMPTY (≤ 1 ms) → CH_EN off → wait (≤ 1 ms); a channel that does not stop stays suspended and "busy" (M-122 note) | [V] | munix@8e4d7b4 (code) |
 | F.020801-35 | The loader's MaskROM branch zeroes DMAC1 ch 0's +0x04, LLP0 and CTL0_H only, never ChEnReg; its normal boot path does not touch the DMACs | [V] | NOTES:loader |
 
 
 
 ## 3. Derivation
-**D1. Why DMAC1 has one owner.** A DMA master's writes are not checked by any block on this chip (F.020801-12), and the masters reach all
-RAMs and peripherals ([A2.08.05 What each DMA controller reaches](05-reachability.md)), so a wrong descriptor can reach any memory; every descriptor is therefore built and range-checked by the
+**D1. Why DMAC1 has one owner.** Whoever can write one DMAC1 channel register can make the chip write any value to any address the masters
+reach, unseen by core A's debug watch: a DMA master's writes are not checked by any block on this chip (F.020801-12: no firewall, slaves do not distinguish
+masters [V/M]), DWT sees only processor accesses [V], and the masters reach all RAMs and peripherals ([A2.08.05 What each DMA controller reaches](05-reachability.md) [M/D]) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. So a channel programmed
+with any data as its source writes anywhere the masters reach, and a wrong descriptor can reach any memory; every descriptor is therefore built and range-checked by the
 kernel (C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked).
 
 **D2. Why writes to a running channel must never be needed.** The TRM makes them illegal (F.020801-22) with an unknown response: either
@@ -90,7 +92,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.020801-1 | Every DMAC1 channel reaches every slave (A2.08.05) and the block has no privilege check: a wrong descriptor is executed like any other, so descriptors are checked before the arm | D1; F.020801-12 | validation ≈ 130 cycles per request (range + alignment + owner checks) · code ≈ 300-500 B (service) [D] | memory corruption anywhere the masters reach | SETTLED (forced by F.020801-6..-24, D1-D5) | C1.01.06 DMAC1 service (validated-DMA invariant) |
+| R.020801-1 | Every DMAC1 channel reaches every slave (A2.08.05) and the block has no privilege check: whoever can store to DMAC1 registers can copy any memory anywhere (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**), and a wrong descriptor is executed like any other, so descriptors are checked before the arm | D1; F.020801-12 | validation ≈ 130 cycles per request (range + alignment + owner checks) · code ≈ 300-500 B (service) [D] | arbitrary memory writes, memory corruption anywhere the masters reach | SETTLED (forced by F.020801-6..-24, D1-D5) | C1.01.06 DMAC1 service (validated-DMA invariant) |
 | R.020801-2 | After reset the channel registers hold undefined-looking state and DMA_EN may be set by a previous image: a known state needs hclk on, a sysdma reset pulse, all channels disabled and masked and all status cleared before the first arm | F.020801-6; [A2.08.07 DMA after a CPU reset: stop the masters first](07-dma-after-cpu-reset.md) | ≈ 60 APB/AHB writes at init (once) [D] | stale foreign descriptors re-armed by one stray CH_EN | SETTLED (forced by F.020801-6..-24, D1-D5) | B3.02.05 first set-up: bus masters and DMA |
 | R.020801-3 | Writing SAR, DAR, LLP, CTL, SSTAT, DSTAT, SSTATAR, DSTATAR, SGR or DSR of an enabled channel is an illegal access (TRM 8.4.1); descriptors must be complete in memory (DSB) before the enable | D4; F.020801-22 | ≈ 10 AHB stores + 2 DSB per arm (≈ 20-40 cycles) [D] | DMAC fetches stale LLIs; illegal writes | SETTLED (forced by F.020801-6..-24, D1-D5) | C1.01.06 |
 | R.020801-4 | A channel stopped without CH_SUSP and a FIFO drain loses the data in its FIFO; CH_EN may stay set if the peripheral never requests: the stop must be bounded and the memory kept until the channel really stopped | D5; F.020801-11 | two bounded polls per abort (≤ one burst drain, ≈ µs) [D] | lost FIFO data; memory released under a live channel | SETTLED (forced by F.020801-6..-24, D1-D5) | C1.01.06; C3.06.08 kill |
@@ -137,14 +139,25 @@ Forced by the facts above; no design choices. Each row names the document that a
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.020801-1 | storage read buffers / audio | a running channel disabled without suspending it first: FIFO contents lost (partial writes, torn read buffer, underrun) | CRC / file checks; underrun counter | retry | R.020801-4 |
-| C.020801-2 | waiter state / buffers | a stray interrupt mask or clear write: lost completion (a waiter sleeps forever) or spurious completion (a buffer released while still written) | timeouts | timeouts | kernel-only registers; completion checked against the channel being disabled (R.020801-6) |
-| C.020801-3 | every stream at once | the controller's global enable cleared at run time: audio, display, storage stop together (reads back set until activity ends [S]) | everything times out | re-init | R.020801-8 |
-| C.020801-4 | DMAC behaviour | a write to the test register (IP slave-interface test mode, undefined for the system) | — | power-on reset | never written; excluded from targets (R.020801-8) |
-| C.020801-5 | a slave's bus state | its bus clock gated or its soft reset asserted in the CRU while a channel runs: DMAC stops mid-burst, a slave may see an unterminated burst, register accesses stall (gate) | — | DMAC reset | CRU owner gates/resets DMAC1 only at init/shutdown with all channels idle ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)) |
-| C.020801-6 | buffer ownership | a channel's suspend left set: channel frozen and still enabled, the owner's buffer "in DMA use" forever | busy flag never clears | abort path clears the suspend only once the channel is disabled | R.020801-4 |
+| C.020801-1 | storage read buffers / audio | ChEnReg CH_EN = 0 on a running channel without CH_SUSP: FIFO contents lost (partial writes, torn read buffer, underrun) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | CRC / file checks; underrun counter | retry | R.020801-4 |
+| C.020801-2 | waiter state / buffers | stray Mask*/Clear* write: lost completion (a waiter sleeps forever) or spurious completion (a buffer released while still written) **app from storage: not reachable · native app built into the image: MUNIX, not fixed** | timeouts | timeouts | kernel-only registers; completion checked against CH_EN = 0 (R.020801-6) |
+| C.020801-3 | every stream at once | DmaCfgReg.DMA_EN = 0 at run time: audio, display, storage stop together (reads back 1 until activity ends [S]) **app from storage: not reachable · native app built into the image: MUNIX, not fixed** | everything times out | re-init | R.020801-8 |
+| C.020801-4 | DMAC behaviour | a DmaTestReg write (IP slave-interface test mode, undefined for the system) **app from storage: not reachable · native app built into the image: MUNIX, not fixed** | — | power-on reset | never written; excluded from targets (R.020801-8) |
+| C.020801-5 | a slave's bus state | CRU: `hclk_dma` gated or `sysdma_srst` asserted while a channel runs: DMAC stops mid-burst, a slave may see an unterminated burst, register accesses stall (gate) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | — | DMAC reset | CRU owner gates/resets DMAC1 only at init/shutdown with all channels idle ([A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)) |
+| C.020801-6 | buffer ownership | CFG.CH_SUSP left set: channel frozen, CH_EN stays 1, the owner's buffer "in DMA use" forever (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | busy flag never clears | abort path clears CH_SUSP only when CH_EN fell | R.020801-4 |
 
-## 8. Open questions
+## 8. Protection and security
+Any code that can form an address in 0x6000_0000-0x6000_FFFF can program DMAC1 and so write anywhere the masters reach (D1), invisibly to
+core A's DWT; core B can too, across the bridge [D; E, emulator run] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**). The DMAC1-specific defences: registers kernel-only
+(R.020801-1), enforced by confinement of all native app code (stores masked out of the DMAC windows, C5.00.01 What the silicon enforces) and by keeping
+untrusted code off core B or confined there too; every arm validated (C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked, ≈ 20 cycles per block); line 6 on core A only; the idle
+audit compares ChEnReg with the kernel's shadow (a stray writer shows up as an enabled channel the kernel did not arm,
+~1 µs per pass); the build lists every DMAC store in the image (only the DMA service may contain them). Residual: a kernel bug in the
+service (TCB); hardware behaviour outside the TRM (test mode, undocumented registers: R.020801-8). The full dangerous-register list
+is split by family: addresses and stale state → C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked; reload → [A2.08.03 Linked lists, auto-reload and block size](03-lli-and-reload.md); LOCK, priority, burst limit → [A2.08.04 Channel priority, bus hold and the worst wait of the I2S channel](04-priority-and-hold.md); reach of the PMU bus
+and PD_HIGH → [A2.08.05 What each DMA controller reaches](05-reachability.md); the rows above (§ 7) → here.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Encoded parameters (FC options, MAX_BLK_SIZE, FIFO depth, masters, CTL_WB_EN): read DMAC1 0x3A8-0x3FC once | T.02.252-D | non-zero COMP_PARAMS words, decoded per the DW layout | all zero: `DMAH_ADD_ENCODED_PARAMS` false → run T.02.253-W | TT_FC template set, abort bound (D5), LLI stride ([A2.08.03 Linked lists, auto-reload and block size](03-lli-and-reload.md)) |
@@ -158,14 +171,14 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.07 DMA request lines](../00-overview/07-dma-request-lines.md) (request lines), [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) (line 6), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (PD_LOGIC), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) (gate 0x7D, reset 0x10), [A2.02.02 Masters and slaves: who can reach what](../02-bus-matrix-and-bridges/02-masters-and-slaves.md) (masters and
   slaves), [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) (memory model, barriers).
 - Down: C7.02.02 DMAC1 priority, hold times and master choice for the audio channel (audio channel priority and hold rules), C7.02.03 The free-running LLP ring (audio LLP ring), C8.01.07 Display DMA, bandwidth and audio: a small share of DMAC1's time; display burst × t_B ≤ t_m / 4 (display DMA vs audio), C2.05.01 DMA straight into the consumer's ring (DMA into consumer rings),
   C3.07.16 DMA coherence without a cache (DMA coherence), C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked (DMAC1 service, kernel owner).
 - Sideways: [A2.08.02 DMAC2: two channels on the core-B side, HIFIACC use](02-dmac2.md) (DMAC2), [A2.08.03 Linked lists, auto-reload and block size](03-lli-and-reload.md) (LLIs, reload), [A2.08.04 Channel priority, bus hold and the worst wait of the I2S channel](04-priority-and-hold.md) (priority, hold), [A2.08.05 What each DMA controller reaches](05-reachability.md) (reach), C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked (invariant I), [A2.08.07 DMA after a CPU reset: stop the masters first](07-dma-after-cpu-reset.md)
-  (after CPU reset), A2.08.08 DMAC quirks, TRM errors and stock bugs (quirks), A2.00.10 Registers with whole-chip effects (class M), [A2.00.11 Init and teardown orders the hardware forces](../00-overview/11-init-and-teardown-orders.md) (orders).
+  (after CPU reset), [A2.08.08 DMAC quirks, TRM errors, stock bugs and MUNIX findings](08-quirks-and-stock-bugs.md) (quirks), [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md) (class M), [A2.00.11 Init and teardown orders the hardware forces](../00-overview/11-init-and-teardown-orders.md) (orders).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M3b, munix@8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T34, REC:M3b, munix@8e4d7b4.

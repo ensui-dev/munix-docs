@@ -71,13 +71,17 @@ only the question whether the filter works on rev A1 does (T.03.112-W) [D].
 |---|---|---|---|---|---|
 | C.030107-1 | output signal | unstable coefficients (stray write, bad quantisation) or coefficients written with PDN_HP = 0 | DAC_OVFL_INT; read-back | mute, PDN_HP, disable sections | R.030107-1, R.030107-2 |
 
-## 8. Open questions
+## 8. Protection and security
+K3 can write unstable coefficients (full-scale oscillation at the current volume and gain) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Detection: overflow interrupt counts and
+read-back. Prevention only against honest bugs (R.030107-1). Volume still bounds the level. Nothing persists across a DAC power cycle.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Does the filter work on rev A1? | T.03.112-W | at 48 kHz one SOS +6 dB at 1 kHz, programmed under PDN_HP = 1: a +6 dB step visible | no effect (not available on this revision) → core-B EQ only | O.030107-1 |
 | Volume/IIR multiplier width (F.030107-6) | T.03.116-B | floor unchanged in µV | floor rises | limit-cycle risk of the DAC's own filter |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.03 CS43198: registers used, and the safety registers](03-registers-used-and-safety-registers.md) — the IIR registers among the safety registers, and the PDN_HP rule.
 - [A3.01.04 CS43198: power-up and power-down sequences](04-power-sequences.md) — the sequence every IIR change must run inside.
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — the MCLK_INT requirement at 192 kHz.
@@ -87,7 +91,7 @@ only the question whether the filter works on rev A1 does (T.03.112-W) [D].
 - C7.09.05 Levels and headroom: full scale, gain settings, the low gain 0x20 — gain bounds on the chain.
 - [A3.01.08 CS43198: native DSD and DoP with unrelated clocks](08-dsd-and-dop.md) — DoP, where the IIR stays off.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

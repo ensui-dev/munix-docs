@@ -31,6 +31,7 @@ selected. At power-on the module reconnected to a known speaker by itself (2 of 
 | F.A30407-1 | The module's 3.3 V IO inputs are rated −0.3 V to VDDIO + 0.3 V absolute; VDDIO is 2.2-3.6 V and comes from the module's own LDO (3.3 V from VBAT); inputs: VIL ≤ 0.3 · VDDIO; outputs VOH ≥ 2.7 V, VOL ≤ 0.33 V at VDDIO = 3.3 V; internal pulls 10 kΩ (PB1 pulled up by default) | [V DS:AC6956C-V1.1 Features (p. 2), Tables 2-1, 2-2 (p. 6), 2-4, 2-5 (p. 7)] | `DS:AC6956C-V1.1` |
 | F.A30407-2 | GPIO2_7's alternate function is PMU_IDLE (ball C3 "PMU_IDLE/GPIO2_A7"): with that mux the pin follows the PMU's idle signal, so the module's power would follow the SoC's idle state. Today `board_early_init` writes GPIO2_7's mux field to GPIO | [V prelim DS:RKNANOD-1.8 table 2-2 ball C3; V munix@8e4d7b4:boards/ap30/base/board.c:36] | `DS:RKNANOD-1.8` · `CODE:munix@8e4d7b4` |
 | F.A30407-3 | At power-on the module connected to a known speaker by itself in 2 of 2 starts: the tone played while the page still said SEARCHING and RESTS, no device was chosen, Play on the player did nothing, no word came while searching; the link stood about 29 s before the page knew. In a third start (another run) it did not (the speaker was perhaps not in pairing mode) | [M REC:T37 2027-01-01 items 1, 3; M REC:T37B 2027-01-01 run 1] | `REC:T37` · `REC:T37B` |
+| F.A30407-4 | Today's driver does not poll while the module searches ("it is busy, and what it finds says that it lives"), so a link the module made by itself stays unknown until the search ends (its own ~25.7 s, or SCAN_MS = 30 s) (**MUNIX, not fixed**) | [V munix@8e4d7b4:services/bt/bt.c:8, 376-378; D] | `CODE:munix@8e4d7b4` |
 | F.A30407-5 | The AC6956C's pin 14 (PB1) carries a "Long Press Reset" function and also UART1RXA; whether the module's firmware uses route A for its UART, and whether the long-press function is on, is unknown | [D from F.A30401-1 (A3.04.01); U] | `DS:AC6956C-V1.1` |
 | F.A30407-6 | Today's power sequence (the Bluetooth test images): off = GPIO2_7 low, then TX and RX set low as GPIO outputs while still muxed to the UART, then the mux returned to GPIO (the lines fall then); on = after 100 ms with the pins low, both UART pins muxed to UART1 together (TX idles high at once), then GPIO2_7 high | [V munix@8e4d7b4:tests/images/t36/main.c:233-243, soc/rknanod/uart/uart.c:67-84 and 102-112, services/bt/bt.c:87-93, 365-369] | `CODE:munix@8e4d7b4` |
 
@@ -55,8 +56,9 @@ showed the module failing when TX arrives after power, a short wait would be add
 every boot, and every unit survives [M: units work]; that bounds the harm of short exposure, not of continuous exposure [D].
 
 **D5. The module's own connection.** It powers up, finds the known speaker and opens the stream (a new connection opens the stream gate,
-A3.04.02) by itself (F.A30407-3): software must learn of the link at once and close the output gate if nothing should play. The speaker
-plays what reaches the module's input only with the analog feed on (GPIO1_4 high, the DAC playing; with GPIO1_4 low it still leaks at
+A3.04.02), all while a driver that does not poll during the search knows nothing (F.A30407-3, F.A30407-4). So for the length of the search
+the speaker plays whatever reaches the module's input, on a speaker nobody chose, and the player's Play cannot stop it [D] (**MUNIX, not fixed**). It needs the
+analog feed on (GPIO1_4 high, the DAC playing; with GPIO1_4 low it still leaks at
 −52 to −60 dB, A3.04.05).
 
 **D6. The PMU_IDLE mux.** With GPIO2_7 muxed to PMU_IDLE the module's power would follow the SoC's idle state: power cycles the driver did
@@ -71,11 +73,11 @@ one GPIO write before power falls, far shorter than any long press.
 | --- | --- | --- | --- | --- | --- |
 | R.030407-1 | Whenever the module is off, GPIO2_16 and GPIO2_17 must be GPIO, driven low (or GPIO2_17 an input without pull-up), pulls off, from right after POWERHOLD at every boot | D1, D2, F.A30407-1 | 0 · ≈ 16 B code [E] · 3 GPIO writes at boot · avoids ≈ 50-100 µA [S] of injection | a half-powered module that may not start; a standing drain; a pin beyond its rating | SETTLED (forced by F.A30407-1) |
 | R.030407-2 | Power-up: pins low ≥ 100 ms → RX as UART → GPIO2_7 high → TX as UART at once (the next write) → wait for `CV1x`; TX is not held low while the module starts (≈ 1.3 s to `CV13`: R.A30407-3; a low held that long is also a UART break); power-down: TX low → GPIO2_7 low → RX low (the sequence's home: C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off) | D2, D3 | 0 · ≈ 8 B code [E] (one more mux write) · 0 · 0 | a power-on reset failure; µs of injection per start | WORKING C-29 |
-| R.030407-3 | A console on GPIO2_16 with the module off drives its RX beyond its rating continuously: no UART1 console while the module is off in product images (a development exception is a choice; its current, measured once: T.03.003-B) | D4, F.A30407-1 | 0 · 0 · 0 · 0 | continuous injection | WORKING |
-| R.030407-4 | Every second the module is powered is radio exposure and current (A3.04.09): it must be unpowered whenever Bluetooth is not in use (off by default after boot; the idle timeout is a product choice: D6.00.03 Auto power-off and timers: from a forgotten pause to off, the sleep timer, the Bluetooth idle timeout) | F.030407-1 | 0 · 0 · 0 · the module's idle current [U] (T.03.162-B) | radio exposure and drain | WORKING |
+| R.030407-3 | A console on GPIO2_16 with the module off drives its RX beyond its rating continuously: no UART1 console while the module is off in product images (a development exception and its current are a choice: C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module; measured once: T.03.003-B) | D4, F.A30407-1 | 0 · 0 · 0 · 0 | continuous injection | WORKING |
+| R.030407-4 | Every second the module is powered is radio exposure and current (A3.04.08, A3.04.09): it must be unpowered whenever Bluetooth is not in use (off by default after boot; the idle timeout is a product choice: D6.00.03 Auto power-off and timers: from a forgotten pause to off, the sleep timer, the Bluetooth idle timeout) | F.030407-1 | 0 · 0 · 0 · the module's idle current [U] (T.03.162-B) | radio attack surface and drain | WORKING |
 | R.030407-5 | At the player's power-off, and on any crash of the Bluetooth part, the module goes off first with its pins low, before the rails fall (when the wired output may sound again is the product's: C9.05.03 The player's state is the source of truth; the stream is counted, module key words are presses with hold-off windows) | F.030407-12 | 0 · ≈ 12 B code [E] · 4 GPIO writes · 0 | injection while the rails fall; a module left powered | WORKING |
 | R.A30407-1 | GPIO2_7 stays a GPIO: never muxed to PMU_IDLE (the board pin table's never-list: [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md)) | D6, F.A30407-2 | 0 · 0 · 0 · 0 | the module switched by the PMU idle signal | SETTLED (forced by F.A30407-2) |
-| R.A30407-2 | The module may connect to a known speaker by itself at power-on and open the stream: software that powers it must learn of a link at once (poll during the search, or treat the first `CQO` as a new connection) and close the output gate if nothing should play (the how: C9.05.04) | D5, F.A30407-3 | 0 · ≈ 40 B code [E] · 1 poll per 3 s while searching · 0 | sound on a speaker the listener did not pick | WORKING |
+| R.A30407-2 | A module that gets power may connect to a known speaker by itself and open the stream: software that powers it must learn of a link at once (poll during the search, or treat the first `CQO` as a new connection) and close the output gate if nothing should play (the how: C9.05.04) | D5, F.A30407-3 | 0 · ≈ 40 B code [E] · 1 poll per 3 s while searching · 0 | sound on a speaker nobody chose for up to ~30 s; Play cannot stop it (**MUNIX, not fixed**) | WORKING |
 | R.A30407-3 | While the module is powered, GPIO2_16 must not be held low for longer than a transition until T.A3.405-W shows whether its RX pin is the long-press reset pin | D7, F.A30407-5 | 0 · 0 · 0 · 0 | an unexplained module reset | WORKING |
 
 ## 5. Edge cases
@@ -98,7 +100,14 @@ one GPIO write before power falls, far shorter than any long press.
 | C.030407-1 | the module's state (a half reset; latch-up at worst) | back-powering through TX | the module silent or sending garbage after power-up | all pins low ≥ 100 ms, power cycle | R.030407-1, R.030407-2 |
 | C.A30407-1 | the module's power state | GPIO2_7 muxed to PMU_IDLE | the module restarting by itself (`CV13`) with the SoC's idle | rewrite the mux, power cycle | R.A30407-1 |
 
-## 8. Open questions
+## 8. Protection and security
+The power pin is our last control: Bluetooth off = module unpowered = no radio attack surface. The loader's banner is not parsed by the
+module because it is unpowered at boot — unless GPIO2_7 stays high through a warm reset (E.030407-1, T.03.163-W). Attacker class K3 can
+power the module and drive its pins: harm is drain, radio exposure or a back-powered module, not lasting damage (injection into a powered
+module is not an issue) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). A module that connects by itself can send the room's analog signal (whatever the DAC plays) to a known speaker
+without the owner choosing it (D5). No persistence on our side.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Is back-powering real? | T.03.158-W | module off: module VDD hundreds of mV to > 1 V with TX idle-high, ≈ 0 V with TX low | ≈ 0 V both ways → R.030407-1 is hygiene only | R.030407-1's priority, F.030407-10 |
@@ -109,7 +118,7 @@ one GPIO write before power falls, far shorter than any long press.
 | Is the module's RX the long-press reset pin? | T.A3.405-W (new: module powered and idle, GPIO2_16 held low for 10 s, watch for `CV13`) | no reset | `CV13` after the hold → RX = PB1 with the function on | R.A30407-3, F.A30407-5 |
 | The module's own connection at power-on | T.A3.406-W (new: known speaker in range, player resting, driver polling during the search) | the link is seen at the first poll (`CQO` or a connect word) and the gate closed within ~3 s | the link stays unseen until the search ends | R.A30407-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.04.09 Back-powering: current through ESD diodes into an unpowered chip](../../physics/04-buses-and-signals/09-back-powering.md) — the physics of injection through ESD diodes.
 - [A1.04.05 UART electrical: oversampling tolerance, idle level, and framing by silence](../../physics/04-buses-and-signals/05-uart-electrical.md) — why TX idles high.
 - [A2.14.02 UART1 route A: the link to the Bluetooth module](../../chip/14-uart/02-uart1-for-bluetooth.md) — the SoC's UART block and its mux.
@@ -119,12 +128,14 @@ one GPIO write before power falls, far shorter than any long press.
 - [A3.00.06 Resets and safe states](../00-board/06-resets-and-safe-states.md) — what each reset leaves on the pins.
 - [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](01-identity.md) — the pin list without an enable pin.
 - [A3.04.02 Bluetooth module: the UART command set (ours, stock's use, the Echo Mini's)](02-command-set.md) — why a new connection opens the stream.
+- [A3.04.08 Bluetooth module as a closed radio computer: no update path, BrakTooth-class risk](08-closed-radio-computer.md) — the power pin as the last control.
 - [A3.04.09 Bluetooth module: energy by state](09-energy.md) — what the module costs when powered.
 - C9.05.04 Bluetooth module power and pin order: never feed an unpowered module, off first at every reset and power-off — the kernel's power sequence for the module.
 - C9.05.05 UART1 carries only protocol frames while the module is powered; no UART1 console in production — UART1 belongs to the Bluetooth link alone.
+- C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module — consoles and their exceptions.
 - [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) — where the pins are made safe at every start.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

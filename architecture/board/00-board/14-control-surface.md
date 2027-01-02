@@ -21,8 +21,8 @@ facts whose home is the document named; its mark says so.
 |---|---|---|---|---|---|---|---|---|
 | F.030014-1 | POWERHOLD GPIO2_6 | pull-down on; output high from the loader on | high while running; low only to power off | low only after audio off and writes done | power loss on battery (mux error, floating) | power | [A3.00.05 Power tree](05-power-tree.md), [A3.00.06 Resets and safe states](06-resets-and-safe-states.md) | [D from the homes] |
 | F.030014-2 | PLAYON GPIO2_5 | input; pull per T.03.028-W | input only | — | stuck key, power cannot drop, debug-port TDO | input | [A3.11.01 Power key and the power latch](../11-power-key-and-latch/01-latch-circuit.md) | [D from the home] |
-| F.030014-3 | force_jtag GRF_INTER_CON0[0] | 1 at reset | 0 in products | first instructions | the debug pins stay active and can disturb PLAYON | boot | [A3.00.06 Resets and safe states](06-resets-and-safe-states.md) | [D from the home] |
-| F.030014-4 | noc_remap GRF_INTER_CON0[8] | 0 | 0 | — | address 0 aliases PMU-SRAM: null stores corrupt it; surviving a reset, core A boots from PMU-SRAM bytes; never set in a product | boot | [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) | [D from the home] |
+| F.030014-3 | force_jtag GRF_INTER_CON0[0] | 1 at reset | 0 in products | first instructions | a TAP walk drives PLAYON (rare); the debug port stays open (**hardware** (no software can fix it)) ⚠ **Can make the player unusable until reset:** a TAP walk on the open debug port can hold PLAYON, the Power key's line. Holding Power for about 8 s normally cuts the power and restarts the player; whether the 8 s reset still works then is not known. | boot | [A3.00.06 Resets and safe states](06-resets-and-safe-states.md) | [D from the home] |
+| F.030014-4 | noc_remap GRF_INTER_CON0[8] | 0 | 0 (1 only for a PMU-SRAM boot design) | — | address 0 aliases PMU-SRAM: null stores corrupt it; surviving a reset, core A boots from PMU-SRAM bytes; never set in a product | boot | [A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../../chip/06-grf/04-inter-con0.md) | [D from the home] |
 | F.030014-5 | Backlight PWM0 / GPIO2_4 | GPIO low | PWM, GPIO low | after the panel picture is ready | glare, flicker, audio-band hum | display | [A3.08.01 Backlight driver: identity and limits](../08-backlight-driver/01-identity-and-limits.md) | [D from the home] |
 | F.030014-6 | Panel reset GPIO2_15 | pull-up (out of reset) | pulse low ≥ 10 µs at init | 120 ms before SLPOUT after a warm reset | a blank or garbled screen; a TCK edge with force_jtag on | display | [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](../07-jd9853-panel/04-reset.md) | [D from the home] |
 | F.030014-7 | VOP strobe timing C-48 | the reset value | within the data sheet (≥ 66 ns a byte) by default; stock's 1/2/1 only per board after a soak | rewrite after every clock change | wrong pixels | display | [A3.00.09 Signal integrity](09-signal-integrity.md) | [D from the home] |
@@ -123,7 +123,17 @@ by gain per cost.
 |---|---|---|---|---|---|
 | C.030014-1 | any lever's state | a stray write, ESD, a second owner | compare of the board table (pins) and read-back of the DAC at its event points | rewrite, count | R.030014-16; A3.00.11 |
 
-## 8. Open questions
+## 8. Protection and security
+Every lever is reachable by any native code without an MPU (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); the defences are: only checked code runs natively
+(C5.00.01 What the silicon enforces — why only
+checked code may run natively), one owner module per lever group (R.030014-16, builder-checked), safety registers read back. Lever
+states do not persist across a power cycle, but their effects can: the levers with lasting-harm potential (charger contention on
+GPIO2_3, DAC overstress, hearing through the DAC level) are in
+C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit (harm to the listener) and
+C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good
+(harm to the chips).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Output-stage quiescent current and each pause step | T.03.022-B | a clear drop at the amplifier step (≈ 8.4 mA per chip expected, C-25) | < 1 mA everywhere | the long-pause row of D1 |
@@ -132,8 +142,8 @@ by gain per cost.
 | Mute position | T.03.032-C | found | — | F.030014-10 |
 | GPIO2_14's net | T.03.264-C | a part's enable or nothing | — | F.030014-15 |
 
-## 9. Cross-links
-- A2.00.10 Registers with whole-chip effects — the register-level danger of these fields.
+## 10. Cross-links
+- [A2.00.10 Dangerous registers: the whole-chip catalogue](../../chip/00-overview/10-dangerous-registers.md) — the register-level danger of these fields.
 - [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../../chip/06-grf/07-mux-hazards.md) — the forbidden mux values.
 - C4.05.01 State machine — the power states that choose the mode matrix's free entries.
 - C1.01.04 Pins: functions, pulls and routes (GRF) — the pin driver contract.
@@ -146,7 +156,7 @@ by gain per cost.
 - [A3.00.04 Pin table (board view)](04-pin-table.md) — every pin with its pull and domain.
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](15-analog-audio-chain.md) — the audio levers in signal order.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

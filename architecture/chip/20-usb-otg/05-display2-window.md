@@ -62,17 +62,22 @@ None: the window has no use on this chip.
 | C.022005-1 | EP3 periodic FIFO contents / pointers | pushes to window 15 if the decoder aliases it to FIFO 3 [U] | GNPTXSTS / DIEPTXF1 state changes (the T.A2.636-W probe) | TX flush of FIFO 3, core reset | R.022005-1 |
 | C.022005-2 | bus liveness / nothing | access with the block gated: a stall or a completed access [U] (F.A22005-1) | watchdog if it stalls | watchdog reset | R.022005-1 |
 
-## 8. Open questions
+## 8. Protection and security
+A bug or app that forms 0x6009xxxx can at worst stall the bus (watchdog reset, audio dropout) or corrupt a USB transfer; it gains nothing
+else (the window reads nothing useful) and nothing persists. Defence: the whole USB window is kernel-only (C5.03.01 The checker in the kernel: passes, tables, where it runs); R.022005-1
+makes even kernel code that touches it a build error. Residual and weakest path: core-B code (trusted, no MPU).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022005-1 | T.A2.636-W: with the block running and idle, store one word to 0x60090004 and read `GNPTXSTS` / `DIEPTXF1` state before and after | nothing changes (window 15 ignored) | a FIFO's free space drops (aliasing): treat the whole window as dangerous (R.022005-1 already does) | D1; [A2.00.08 Holes, aliases and false "accesses" in the map](../00-overview/08-holes-and-aliases.md) aliasing table |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.20.01 DWC2 configuration (the USB OTG controller as built)](01-dwc2-configuration.md) — the FIFO window map; [A2.00.02 Address map, core A](../00-overview/02-address-map-core-a.md).
 - Down: [A2.00.08 Holes, aliases and false "accesses" in the map](../00-overview/08-holes-and-aliases.md); C13.09.04 Generated artefacts: vectors, priorities, pins, gates, clock and door tables, regions — builder-generated address checks.
 - Sideways: [A2.21.03 VOP write queue, drain and DMA target](../21-vop/03-queue-and-dma.md) — the real display DMA path; [A2.22.01 EBC: the e-paper controller as a hidden bus master](../22-ebc/01-hidden-master.md); [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) — CTL/CFG fields; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md).
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch24.4 (EBC registers), fig. 2-1.

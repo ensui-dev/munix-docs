@@ -201,7 +201,16 @@ Rules that apply this law (home elsewhere; each page states its own rule):
 Switching energy itself damages nothing; the corruption modes of clock and voltage changes are in A1.01.06 timing limits of
 synchronous logic, A1.01.08 pvt corners and C4.06.01 corruption.
 
-## 8. Open questions
+## 8. Protection and security
+
+- **Drain as denial of service (attacker class K2, apps).** Switching energy is proportional to work, so any code allowed to spin
+  consumes battery at the busy rate (5.0-8.6 mW per core at 144 MHz, plus any peripheral it keeps clocking). Defence: per-task
+  accounting and throttling of drains with the screen off (C4.03.07 per task energy); apps cannot reach clock gates or pin muxes
+  (C4.06.02 security). Weakest path: an app within its CPU share still costs its share; nothing persists after the app stops.
+- **Power side channel (attacker class K7, physical access).** α is data-dependent, so supply current carries information about the
+  data being processed [D from § 3.2]. With no secret worth the effort on a music player this is noted, not defended (C11.01.07 side channels; **hardware** (no software can fix it)). Detection is not possible from software.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -209,7 +218,7 @@ synchronous logic, A1.01.08 pvt corners and C4.06.01 corruption.
 | What is e_active on this chip? | **T.01.102-B**: USB meter, screen off, analog path off; one core in a register-only busy loop at 24 / 36 / 72 / 144 MHz, then a load/store loop in own RAM | current slope 35-60 pJ/cycle × f (≈ 0.1-0.2 mA per 10 MHz at the battery on a buck, ≈ 0.3-0.5 mA on an LDO) | slope outside 20-100 pJ/cycle | validates § 3.4-3.5; feeds A4.01.01 energy per operation |
 | At which level do the SoC's I2S/MCLK lines swing? | T.01.410-C (is there a level translator between SoC and DAC: continuity) and T.01.413-B (IO domain voltages); home A3.00.08 | 1.8 V domain or a translator | 3.3 V lines straight into VL pins | pin-power figures of F.010101-20, O.010101-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up (facts this rests on):** [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](03-fixed-vdd-no-dvfs.md) — the SoC cannot set its core voltage, so
   energy per cycle is fixed by the board; [A1.02.01 SRAM cell and array](../02-memory-physics/01-sram-cell-and-array.md) — derives
@@ -232,7 +241,7 @@ synchronous logic, A1.01.08 pvt corners and C4.06.01 corruption.
   — home of the pin-power table and its reconciliation; A1.00.01 Physics-to-rules map: each law in A1 and the start-up, kernel and firmware documents that apply it —
   where each law of A1 lands in the kernel.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 § 12.2 (SRAM instance name), ch. 3-5 (no regulator interface), § 4.2 (GRF_SOC_STATUS).
 - RKNanoD datasheet V1.8 t3-1, t3-2 (notes ① ②, preliminary), t3-3 (thresholds, pulls); RKNanoD datasheet V0.1 (absence of

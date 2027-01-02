@@ -76,7 +76,11 @@ of the ~15 mA into static and dynamic parts is unknown; IPS at 42 Hz may flicker
 | C.030706-1 | One displayed pass (torn) | the write front crosses the scan front | none (visual) | next frame | R.030706-1/2 |
 | C.030706-2 | Frame rate / line count | C4 written wrongly (vendor page) | visual flicker | full re-init | R.030706-3; C4 only from the table |
 
-## 8. Open questions
+## 8. Protection and security
+None known beyond the display service's ownership of the VOP: the scan is internal to the panel and unreachable; a wrong C4 is a vendor
+command, closed by [A3.07.02 JD9853 panel: commands used and commands forbidden](02-commands-used-and-forbidden.md). No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Is TE routed to a SoC pin (F.030706-7) | T.03.222-B | scope the FPC TE pin; no free GPIO input sees 59.95 Hz with TE on (35 00) | a GPIO toggling at 59.95 Hz: closed-loop sync | E.030706-3 |
@@ -84,7 +88,7 @@ of the ~15 mA into static and dynamic parts is unknown; IPS at 42 Hz may flicker
 | T_r uniformity; T_f against temperature (F.030706-9) | T.03.229-W | constant slope; T_f drift ≤ 3 % cold | a curved scan; > 5 % | C8.01.09 calibration |
 | LC response time (F.030706-10) | T.03.226-W | rise + fall 20-40 ms, longer cold | < 10 ms (higher animation rates pay) | O.030706-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.03.05 RC and ring oscillators: the panel's RC oscillator, the PVTM ring oscillator (temperature, entropy)](../../physics/03-clocks-and-oscillators/05-rc-and-ring-oscillators.md) — why an RC oscillator drifts.
 - [A1.07.04 LCD physics: a command-mode IPS panel, LC response, DC balance, and the tear theorem](../../physics/07-electromechanics-and-perception/04-lcd-physics.md) — LC response and inversion.
 - [A3.07.01 JD9853 panel: identity and glass](01-identity-and-glass.md) — native rows against screen columns.
@@ -94,7 +98,7 @@ of the ~15 mA into static and dynamic parts is unknown; IPS at 42 Hz may flicker
 - [A3.07.05 JD9853 panel: bus timing limits](05-bus-timing.md) — the bus speed that can match the scan.
 - [A3.07.08 JD9853 panel: energy](08-energy.md) — what the refresh costs.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

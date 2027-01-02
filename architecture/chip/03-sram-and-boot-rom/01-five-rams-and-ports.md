@@ -32,7 +32,7 @@ M T10, M3]; whether the AHB2SRAM converter implements sub-word writes without a 
 | F.020301-15 | The IDB loader occupies 0x0304_A000-0x0304_FFFF (its code copy, VTOR 0x0304_A000) and 0x0308_8000-0x0308_FFFF (variables from 0x0308_8000, stack top 0x0309_0000) while it loads the image; loaded sections must avoid them (NOLOAD use after entry is allowed) | [V] | stock-V1.7.8 · NOTES:loader |
 | F.020301-16 | Total core-A RAM 640 KiB (SYSRAM0 + SYSRAM1 + PMU-SRAM); HIGHRAM adds 384 KiB only while PD_HIGH is on, shared with core B's work | [V] | TRM-RKNanoD-1.0 ch12.1 |
 | F.020301-17 | Stock layout: code in SYSRAM1, data/stack in SYSRAM0 (main stack 0x0300_0000-0x0300_3FFF); overlay code windows run past the end of SYSRAM1 into PMU-SRAM; core-B code at 0x0100_0000, data at 0x0102_0000 | [V] | stock-V1.7.8 |
-| F.020301-18 | Power-on contents undefined (random from cell mismatch); never relied on (physics A1.02.05 SRAM power-up state and data remanence) | [S] | — |
+| F.020301-18 | Power-on contents undefined (random from cell mismatch); never relied on (physics [A1.02.05 SRAM power-up state and data remanence](../../physics/02-memory-physics/05-sram-power-up-state-and-remanence.md)) | [S] | — |
 
 
 
@@ -105,7 +105,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020301-1 | any RAM word | over-clock without response cycle ([A2.03.02 SRAM response-cycle control](02-response-cycle-control.md)), soft errors ([A2.03.06 No ECC, no parity: silent corruption and what detects it](06-no-ecc-no-parity.md)), DMA or wild stores (no MPU), remap misuse ([A2.03.04 Boot ROM and the remap bit](04-boot-rom-and-remap.md)) | only software checksums | reload code from storage (images on flash), discard volatile state | bank roles + guards + checksums on long-lived state |
 | C.020301-2 | a byte written by the other master | sub-word write implemented as RMW in the converter (if T.02.134-W refutes) | none | — | one writer per whole word (R.020301-2) |
 
-## 8. Open questions
+## 8. Protection and security
+Every RAM is reachable by both cores and by every bus master (DMAC1/2, SFC, EBC; the USB core is slave-only): there is no SRAM firewall
+[V TRM absence; S MUNIX's app-security study] **missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. The RAMs' only hardware "protection" is what the map around them gives: reserved gaps below SYSRAM0 (and, for core
+B, below 0x0100_0000) fault, and stores to the boot ROM vanish. Confidentiality of RAM against code on either core is impossible ([A2.02.02 Masters and slaves: who can reach what](../02-bus-matrix-and-bridges/02-masters-and-slaves.md) § 8).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Both cores 10^6 × store their own byte of one SYSRAM0 word (A byte 0, B byte 1), check own byte after each | T.02.134-W (also T.01.209-D) | 0 lost | any loss → sub-word writes are RMW in the converter: R.020301-2 mandatory everywhere (it already is) | D5 |
@@ -114,11 +119,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.02.01 SRAM cell and array](../../physics/02-memory-physics/01-sram-cell-and-array.md) (SRAM cell and array), [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../../physics/02-memory-physics/03-single-port-arbitration.md) (single-port arbitration), [A2.00.02 Address map, core A](../00-overview/02-address-map-core-a.md), [A2.00.03 Address map, core B](../00-overview/03-address-map-core-b.md) (address maps), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains).
 - Down: C2.00.01 Memory facts, applied (memory facts), C2.00.02 Bank roles (BM-1) (bank roles), C2.00.03 Code and data separation on core A (C-4) (code and data separation), C2.01.01 The placement table: every region's bank, role and owner (placement table), C2.04.01 The main stack (MSP) on core A (main stack), C2.04.03 Core B's stacks (core-B stack).
 - Sideways: [A2.03.02 SRAM response-cycle control](02-response-cycle-control.md) (response cycle), [A2.03.03 Sub-block (32 KiB) clock gating](03-sub-block-gating.md) (gating), [A2.03.05 PMU-SRAM: the RAM that survives resets](05-pmu-sram.md) (PMU-SRAM), [A2.03.06 No ECC, no parity: silent corruption and what detects it](06-no-ecc-no-parity.md) (no ECC), [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md) (crossing), R1.01.04 C-4 Code and data in the same RAM (C-4), R1.01.06 C-6 Core B's main stack: HIGHRAM0 bottom or HIGHRAM1 (C-6).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, ARM-DDI0337H, stock-V1.7.8, REC:T31, REC:T32, munix@8e4d7b4, ledger-8e4d7b4.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, ARM-DDI0337H, stock-V1.7.8, REC:T31, REC:T32, munix@8e4d7b4, MUNIX's app-security study.

@@ -55,15 +55,16 @@ A2.25.01 uses) ≈ 140-210 cycles, plus `order` recomputed warm-up samples per e
 **D5. Burst granularity.** With burst 8 and n mod 8 ≠ 0 a pass ends on single requests, which HIFIACC may not raise [U]; not seen failing in
 the emulator → T.A2.551-W.
 
-**D6. Address validation.** The alias conversion passes any address ≥ 0x01000000 unchanged, so the buffer [s, s + 4n) is range-checked
-against the calling module's memory before DMAC2 is programmed (C-47) [F.022502-9]; n ≤ 8191 per FUNC run is the other bound.
+**D6. Address validation.** The alias conversion passes any address ≥ 0x01000000 unchanged; without a range check DMAC2 writes up to 4n
+bytes (256 KiB for n = 65,535) wherever it reaches — HIGHRAM certainly, SYSRAM likely [D]. Today the service checks [s, s + 4n) against the
+calling module's memory before programming DMAC2 (C-47) [F.022502-9] (**MUNIX, fixed in main (at 8e4d7b4)**); n ≤ 8191 per FUNC run is the other bound.
 
 ## 4. Hardware constraints
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
 | R.022502-1 | A block takes ≈ n·order core-B cycles per channel and the block may never finish (wrong count, lost request); every wait needs a limit computed from n, order and the current core-B clock, with a fixed outer guard only until the rate is measured | D1 | 8 B · ~40 B · one multiply per pass | an unbounded handler (stock hangs core B) or a 30 ms handler step | WORKING (C-1; T.A2.550-W) | C3.06 dispatcher (decode handler WCET); C7.04 core-B decode |
 | R.022502-2 | FUNC's length and the DMA item count must be equal, n ≤ 8191 per run and ≤ 0xFF8 per DMAC2 block; a mismatch leaves the filter or the input channel waiting forever | F.022502-12 | 0 (one variable) | the filter waits for input forever / the input channel stalls | SETTLED (forced by F.022502-12) | C3.06 |
-| R.022502-3 | DMAC2 writes wherever the address points: [s, s + 4n) must lie inside the calling module's memory, in the 0x0100xxxx form | D6, F.022502-4 | 0 B · ~40 B · 4 compares per call | silent corruption anywhere DMAC2 reaches | SETTLED (C-47) | C1.01.07 dmac2 and hifiacc contract; C1.01.06 validated-DMA invariant |
+| R.022502-3 | DMAC2 writes wherever the address points (no MPU on its side); [s, s + 4n) must lie inside the calling module's memory, in the 0x0100xxxx form | D6, F.022502-4 | 0 B · ~40 B · 4 compares per call | silent corruption anywhere DMAC2 reaches (**MUNIX, fixed in main (at 8e4d7b4)**) | SETTLED (C-47) | C1.01.07 dmac2 and hifiacc contract; C1.01.06 validated-DMA invariant |
 | R.022502-4 | DMAC2 → SYSRAM is untested and a clock-gated HIGHRAM bank may stall the access (an earlier hang) [U]; buffers stay in clocked, powered HIGHRAM | E.022502-4/-5 | 0 | a DMAC2 or bus stall | WORKING (T.A2.553-W) | C2 memory (core-B buffer placement); C4.02.12 RAM bank gating |
 | R.022502-5 | A pass whose length is not a multiple of the burst (8) ends on single requests that HIFIACC may not raise | D5 | 0 · ~8 B (round the pass) | a stall on the last words | WORKING (T.A2.551-W) | C3.06 |
 | R.022502-6 | The output channel can finish before the filter flags done, and the flag can come while the last words are in flight: completion needs both (output channel idle AND INTSR[15]), or a DMAC2 error, or the limit | F.022502-9 | 2 loads per poll | reading a half-written buffer | SETTLED (forced by F.022502-5/-9) | C3.06 |
@@ -93,9 +94,17 @@ against the calling module's memory before DMAC2 is programmed (C-47) [F.022502-
 | C.022502-1 | HIGHRAM (or beyond) memory | a wrong count or linked list makes DMAC2 write past the buffer | none at run time | core restart, reclaim | R.022502-2/-3; the validated-DMA invariant (C1.01.06) |
 | C.022502-2 | in-place buffer | a CPU or stray store to TXFIFO while streaming: every later output one sample late; counts mismatch at the end | timeout | CPU re-decode of the frame (A2.25.03) | confinement |
 | C.022502-3 | in-place buffer | a CPU read of RXFIFO while streaming: the output channel one word short, hangs on the last word; a gap | timeout | the same | confinement |
-| C.022502-4 | stream | the DMA control wrong: requests never asserted or watermarks inconsistent with burst 8 → FIFO over/underflow, a misaligned in-place stream | timeout / verify | reset | written once, read back |
+| C.022502-4 | stream | `DMACR` wrong: requests never asserted or watermarks inconsistent with burst 8 → FIFO over/underflow, a misaligned in-place stream (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | timeout / verify | reset | written once, read back |
 
-## 8. Open questions
+## 8. Protection and security
+DMAC2 is the reason HIFIACC matters for memory safety: code that could program DMAC2 reaches every byte DMAC2 reaches (HIGHRAM certainly,
+SYSRAM probably) (A2.08.05). Containment: only the dispatcher programs DMAC2 (the validated-DMA invariant, C1.01.06), the buffer check
+R.022502-3 and the module import check; cost: four compares per call. Core B runs only checked image code, so this guards against bugs, not
+attackers on core B; but decoder modules are the cheapest path for hostile data (a decoder bug reaches every byte), so the weakest path
+sits in the decoders, not in this block (C11) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Hostile **files** reach only parameters
+(n, order, shift), which R.022502-2 and the order checks bound. Persistence: none.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022502-1 | T.A2.550-W (device): time 100 passes of n = 4088 at orders 4/16/32, core B at 100 and 200 MHz (and 144 with the T-144 table) | ≈ n·order cycles (± 20 %) | far slower (memory-bound) or faster (parallel MACs) | R.022502-1, the C-1 bound |
@@ -103,12 +112,12 @@ against the calling module's memory before DMAC2 is programmed (C-47) [F.022502-
 | Q.022502-3 | T.A2.553-W (device): one pass with the buffer in SYSRAM0 | exact, slower | error/stall | R.022502-4 |
 | Q.022502-4 | T.A2.552-W (device): one pass with the buffer given as 0x0000xxxx | exact (alias decoded) or an error | — | E.022502-6 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.25.01 HIFIACC: the block and its modes](01-block-and-modes.md) — registers and semantics; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md) and [A2.08.05 What each DMA controller reaches](../08-dmac/05-reachability.md) — what DMAC2 reaches; [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md) — one port per bank.
 - Down: C1.01.07 DMAC2 and the HIFI accelerator — the contract; C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked — the validated-DMA invariant; C3.06.01 One kernel, two cores: work reaches a core as a job with a contract — the owner and the handler WCET; C7.12.01 Accelerator choice policy (HIFIACC, SYNTH, IMDCT36) — when it is used.
 - Sideways: [A2.25.03 HIFIACC failure, reset and residue](03-failure-and-reset.md) — what a failed pass leaves; R1.01.01 C-1 A job on the second core: one stack, or two contexts (decode as a handler) — decode never waits.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 table 2-2, ch8.3, ch12.

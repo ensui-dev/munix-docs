@@ -31,7 +31,7 @@ replaces the earlier, unsized "hardware record". Status: WORKING; not built (tod
 | F.B40001-3 | Today the system-record block is 0x03090000-0x030900FF (256 B) and uses 16 B (magic "MSYS", boots, code, phase); the kernel reads it at entry and increments `boots` | [V MUNIX@8e4d7b4 soc/rknanod/system/system.c, soc/rknanod/system/component.toml] | MUNIX@8e4d7b4 |
 | F.B40001-4 | The ROM's words at 0x03050000/04/08 (CPU MHz, boot device code, IDB sector) are overwritten when the kernel's code is loaded at 0x03050000 | [V AP30-LOADER-STUDY § boot ROM; D] | AP30-LOADER-STUDY |
 | F.B40001-5 | With noc_remap = 0 (always, B1.00.01) address 0 is the ROM, so a null store never reaches PMU-SRAM | [V TRM-RKNANOD-V1.0 ch2 memory map, GRF_INTER_CON0] | TRM-RKNANOD-V1.0 |
-| F.B40001-6 | On the normal boot path the stock loader's stack ends at 0x03090000, so the loader never writes PMU-SRAM on that path; its USB-mode request buffer can overflow into PMU-SRAM ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command. | [V AP30-LOADER-STUDY § RAM footprint] | AP30-LOADER-STUDY |
+| F.B40001-6 | On the normal boot path the stock loader's stack ends at 0x03090000, so the loader never writes PMU-SRAM on that path; its USB-mode request buffer can overflow into PMU-SRAM (**original Hidizs firmware**) ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command. | [V AP30-LOADER-STUDY § RAM footprint] | AP30-LOADER-STUDY |
 | F.B40001-7 | CRC-32 by table costs about 11 cycles per byte on this core: 124 B ≈ 1.4 k cycles ≈ 9.5 µs at 144 MHz | [D from the measured table CRC loop] | AP30-INTEGRITY-NOTES |
 | F.B40001-8 | The watchdog reset enters the chip's reset tree at the CRU/IP stage, after the chip-reset stage; the GRF, GPIO2's levels and PMU_SYS_REG0-2 are measured kept across it (and across the global soft reset and SYSRESETREQ); GPIO0/1 and the CRU are not measured | [V TRM-RKNANOD-V1.0 fig 3-5; M REC:T40; U] | TRM-RKNANOD-V1.0; REC:T40 |
 | F.B40001-9 | SYSRAM cells keep their contents over the watchdog reset, the global soft reset and SYSRESETREQ and lose them at power-off, so a record at any fixed SYSRAM place could also outlive its boot | [M REC:M2, REC:M5b; D for SYSRAM cells (B3.02.03)] | AP30-RECOVERY-RECORDS |
@@ -196,6 +196,7 @@ by the door CRC (B4.00.02) [D].
 | E.120203-3 | a soft reset leaves the previous record in RAM (SYSRAM keeps its cells, F.B40001-9) | never found: the producer's buffer is zeroed at entry and the kernel looks only at this boot's r0; a producer bug pointing at an old copy → generation ≠ attempt-pair generation → refused | T.S1-05 |
 | E.B40001-1 | power-on: SYSRAM and PMU-SRAM random, a valid-looking magic by chance | the producer's buffer is zeroed before it is filled; a random breadcrumb or attempt pair is handled by the cold-boot rule (B4.00.03 Claim 4); CRC + generation + build id refuse anything else (false accept ≈ 2⁻³² × P(generation and build id match)) | T.S1-05 |
 | E.B40001-2 | test image without a start stage | links the same start code; `producer` = 3 | T.B4.001-E |
+| E.B40001-3 | the loader's USB-mode overflow wrote PMU-SRAM before a reboot (**original Hidizs firmware**) | the record is not there (it is written later, in the producer's RAM); the breadcrumb and attempt pair fail their CRCs → treated as damaged, not fresh (B4.00.03 Claim 4) | T.B4.002-E |
 | E.B40001-4 | r0 outside every producer window, misaligned, starting inside a window but running past its end, near 4 GiB (wrap), or in the kernel's own ranges (a producer bug, or a producer of another build) | counts as "no record" (END_NO_RECORD, counted by B4.00.03), not as an error; no load from r0 | T.B4.009-E |
 | E.B40001-5 | an own loader (producer 2) places the record in its own RAM | accepted only if that RAM is a declared producer window of this build | T.S1-10 |
 | E.B40001-6 | the kernel's bss (or data, or initial stack) grows into the start stage's data area after a change | the builder refuses the link (R.B40001-7); no image with the overlap exists | T.B4.010-H |
@@ -211,16 +212,24 @@ by the door CRC (B4.00.02) [D].
 |---|---|---|---|---|---|
 | C.120203-1 | the record | wild store or a master between the write and the copy, soft error, a producer pointing at an old copy, foreign producer | window check, CRC, generation, build id, closed sets, read-back (B4.00.02) | counted reset (B4.00.03) | R.120203-1/2, R.B40001-1, R.B40001-4; masters stopped before the write (B3.02.05) |
 
-## 8. Open questions
+## 8. Protection and security
+Produced and consumed inside trusted code. The CRC detects accidents, not a party: any native code can rewrite the producer's RAM before
+the jump and recompute a CRC (no MPU). A checked app cannot form the address (the app checker refuses it); an unchecked native app never runs. So a
+forged record is in scope only for a trusted-image bug, and the read-back of every readable field bounds what a forgery can claim to
+the non-readable fields (end reason, attempts, t₀), none of which can lift a safety limit: the start limit on volume is applied at every
+start regardless of the record (C7.09.02).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Moving the start code and adding the record keep the picture, the song and the start time | T.12.021-E | same or shorter | longer | the migration step |
 | Record refused in every bad case in the emulator (stale, foreign, bad clock, random PMU-SRAM) | T.S1-05 | counted reset, bounded | loop or acceptance | R.120203-2 |
 | Test image start code writes a valid record | T.B4.001-E | producer 3 accepted | refused | R.B40001-2 |
+| Loader USB-mode overflow into PMU-SRAM (**original Hidizs firmware**) then a normal boot | T.B4.002-E | record accepted; breadcrumb and attempt pair treated as damaged (counted as K) | a damaged pair read as fresh | E.B40001-3 |
 | r0 outside the windows, misaligned, past a window's end, near 4 GiB, or inside the kernel's bss (emulator) | T.B4.009-E | "no record" (END_NO_RECORD) with no load from r0 and no fault | a load, a fault or an acceptance | R.B40001-4 |
 | A link whose kernel bss, data or initial stack overlaps a producer window (builder test with a forced overlap) | T.B4.010-H | build refused, naming both ranges | the image links | R.B40001-7 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B4.00.02 How the kernel checks the hand-over record: order, read-back, cost](02-checks-and-read-back.md) — the order in which the kernel checks each field, and the cost.
 - [B4.00.03 A missing or wrong hand-over: counted reset, and the named end state that cannot loop](03-failure-policy-and-end-state.md) — a hard mismatch is a counted reset ending in a named stop state.
 - [B4.00.04 Who writes the hand-over record, when, and how two producers choose a version](04-producers-and-versions.md) — who writes it, when, and how versions are chosen.
@@ -237,7 +246,7 @@ by the door CRC (B4.00.02) [D].
 - C12.01.01 Build-time invariants: the catalogue (B1-B17), what the builder checks today, and its gaps — where the window-overlap check R.B40001-7 is registered among the builder's checks.
 - R1.04.15 ADR: a checked hand-over record instead of re-doing start-up — the decision to check a record instead of re-doing start-up.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch2 memory map, ch3.7 CRU, GRF_INTER_CON0, ch5 PMU); ARMV7M-ARM-DDI0403E; MUNIX@8e4d7b4; AP30-LOADER-STUDY; AP30-RECOVERY-RECORDS
 (REC:M2, REC:M5b, REC:M6a, REC:T40); AP30-EMU-TIMELINE-2026-12; AP30-INTEGRITY-NOTES (CRC cost).

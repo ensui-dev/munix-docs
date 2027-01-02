@@ -25,7 +25,7 @@ software cannot keep the USB power contract (≤ 100 mA before configuration, �
 | F.010803-4 | θ_JA 118 °C/W is the DFN2×2 package figure; a leaded package on a ground pour may be 60-80 °C/W. | [V SC70562x DS] (DFN figure) / [S] / [U] (ours) | SC70562x DS thermal table |
 | F.010803-5 | During charge the reading is lifted: ~100 mV near 4.15 V (4234-4262 mV with the cable, 4140-4158 mV just after); ~125-140 mV at lower charge; the lift goes to 0 when the current stops. A rule that shows 100 % once the reading reaches 4290 mV (the value of a full cell at rest) shows it with the cell at 4150-4190 mV = **85-88 %**. From ~4.32 V the reading stands still while the last ~10 % go in. munix@8e4d7b4 instead waits for the charger to stop with the cell ≥ 4200 mV (or 90 min at ≥ 4310 mV) and subtracts a measured lift (60-200 mV, default 140 mV). | [M REC:M5b, REC:M5 R1] / [D] / [V code] | REC:M5b 2026-11-29; REC:M5; munix@8e4d7b4:services/power/include/munix/battery.h:45-52 |
 | F.010803-6 | Charging works without the SoC driving anything: the firmware never drives GPIO1_0 and charging works, in loader mode too. At munix@8e4d7b4 GPIO1_0 is on the board's never-touch list ("charge control") and the I2S driver deliberately leaves it unmuxed (its alternate function is I2S1's master clock, which the DAC does not need: it runs on its own crystal). | [M] / [V code] | munix@8e4d7b4:boards/ap30/board.toml:30-32, soc/rknanod/i2s/i2s.c:34-36 |
-| F.010803-7 | USB rules: a device draws ≤ 1 unit load (100 mA) before configuration, ≤ bMaxPower (≤ 500 mA) after SET_CONFIGURATION, ≤ 2.5 mA averaged over 1 s while suspended (2007 ECN); a bus-powered hub port supplies 100 mA. Type-C Rp may advertise 1.5 A or 3.0 A (the AP30 cannot read CC). BC1.2 DCP detection needs VDP_SRC on D+ and a comparator on D−: not documented on the RKNanoD (only D± pull-down enables in GRF_UOC_CON2 bits 1-2, VBUS charge/discharge bits 5-6, and PHY "battery_charging_related" fields the TRM asks to keep at default). (home: C9.01.03 The USB current contract: the kernel cannot keep it; what to declare (bMaxPower)) | [V] (USB 2.0, TRM) / [S] (Type-C, BC 1.2: not held) | USB 2.0 §§ 7.2.1, 7.2.3, 9.6.3 and the suspend ECN; USB Type-C § 4.6.2; BC 1.2 §§ 3.2, 4; RKNanoD TRM V1.0 GRF_USBPHY_CON, GRF_UOC_CON2 |
+| F.010803-7 | USB rules: a device draws ≤ 1 unit load (100 mA) before configuration, ≤ bMaxPower (≤ 500 mA) after SET_CONFIGURATION, ≤ 2.5 mA averaged over 1 s while suspended (2007 ECN); a bus-powered hub port supplies 100 mA. Type-C Rp may advertise 1.5 A or 3.0 A (the AP30 cannot read CC). BC1.2 DCP detection needs VDP_SRC on D+ and a comparator on D−: not documented on the RKNanoD (only D± pull-down enables in GRF_UOC_CON2 bits 1-2, VBUS charge/discharge bits 5-6, and PHY "battery_charging_related" fields the TRM asks to keep at default). (home: C9.01.03 The USB current contract: the kernel cannot keep it; what to declare (bMaxPower)) | [V] (USB 2.0, TRM) / [S] (Type-C, BC 1.2: not read first-hand) | USB 2.0 §§ 7.2.1, 7.2.3, 9.6.3 and the suspend ECN; USB Type-C § 4.6.2; BC 1.2 §§ 3.2, 4; RKNanoD TRM V1.0 GRF_USBPHY_CON, GRF_UOC_CON2 |
 | F.010803-8 | What the AP30 draws from VBUS: the charger up to 800 mA (cut back at 120 °C, input loop ≈ 4.45 V) + the system ≈ 115 mA playing, more with screen and backlight (29-39 mA at the default brightness, [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../07-electromechanics-and-perception/05-led-backlight-and-flicker.md)) → peak ≈ **1.0 A**, regardless of configuration, BC1.2 or CC (if the load-sharing topology is right, the system current comes from VBUS too). | [D] | § 3.5 |
 | F.010803-9 | Published "full in about 1 h" does not fit 0.55-0.8 A into 1200 mAh. | [S] / [D] | published reviews; § 3.3 |
 | F.010803-10 | The cell has three wires (white = NTC); whether the NTC net reaches the charger is not traced; no firmware reads the NTC (only ADC0 and ADC1 are ever used). | [M photo] / [U] / [V code] | board photographs; T.01.807-C |
@@ -129,7 +129,15 @@ NTC is not wired to the charger (then a hot cell charges at full current: a hard
 | C.010803-1 | the displayed level and the owner's decisions | STAT misread as "full" on a hot or cold cell; 100 % from a lifted reading | — | — | R.010803-2/3 |
 | C.010803-2 | a flash write on a weak VBUS with a dead cell | board running on VBUS alone; load steps brown out | boot without the clean-shutdown mark | discard invalid records | minimal load on a VBUS-caused boot (C4.05.01 State machine) |
 
-## 8. Open questions
+## 8. Protection and security
+
+- **Hostile or broken charger (VBUS above spec):** protection is the charger's input limit / over-voltage protection [U for the candidate]
+  and whatever sits in front of the SoC's VBUS ball (5 V absolute maximum, DS V1.8 t3-1, preliminary); software cannot react faster than
+  hardware (C9.01.02 VBUS: power, not a host; thresholds, decay, bounce and the asymmetric debounce).
+- **Overcharge by software:** impossible by § 3.6 (no write path); R.010803-1 keeps it so.
+- A hostile USB host can power the player on (VBUS is in the regulator enable OR) but not off (C4.05.03 Power-off is a request).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -139,7 +147,7 @@ NTC is not wired to the charger (then a hot cell charges at full current: a hard
 | GPIO1_0's role | **T.10.005-W** (needs an exception and a meter): cell ≈ 3.7 V, charger attached, GPIO1_0 driven 1 then 0 for 30 s each | no current change (not a charge line) | a clean change (its role) | Theorem § 3.5 |
 | NTC wired to the charger? | **T.01.807-C**: continuity NTC pad ↔ charger pins | connected | open: no hardware temperature guard | § 3.6 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A3.12.01 Charger: identity and behaviour](../../board/12-charger/01-identity-and-behaviour.md) — the charger's identity and the candidate's behaviour; [A3.12.02 Charger: the STAT pin (GPIO2_3)](../../board/12-charger/02-stat-pin.md) — the STAT line and how it reads;
   [A3.12.03 Charger: charge safety lives outside software](../../board/12-charger/03-safety-outside-software.md) — why charge safety stays outside software; [A1.08.01 Li-ion cells: open-circuit curve, internal resistance, temperature, ageing](01-li-ion-cells.md) — the cell, its lift under charge and R_path.
@@ -149,7 +157,7 @@ NTC is not wired to the charger (then a hot cell charges at full current: a hard
 - **Sideways:** [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](05-heat.md) — heat paths and the case temperature that sets the charge current; [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](04-regulators.md) — the power path and the
   regulators.
 
-## 10. Sources
+## 11. Sources
 
 - SC70562x datasheet (Southchip, © 2022, no revision printed; for the candidate part); USB 2.0 Specification §§ 7.2.1, 7.2.3, 9.6.3 and
   the suspend-current ECN; USB Type-C Specification § 4.6.2 and Battery Charging 1.2 §§ 3.2, 4 (not held: [S]); RKNanoD TRM V1.0

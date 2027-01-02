@@ -93,12 +93,17 @@ configured, at most a few times a minute" marks the door's side (B5.00.01 Claim 
 |---|---|---|---|---|---|
 | C.B50002-1 | the handler's idea of the current state | a door call that failed halfway, or a stray writer | the door's read-back result; the idle audit (B5.00.03) | the handler re-reads the state from DOOR-16 or the registers | R.B50002-3/4 |
 
-## 8. Open questions
+## 8. Protection and security
+The split keeps policy (which an app could try to influence by stating needs) in one kernel service with owner quotas, and keeps the
+register sequences constant and CRC-checked. A hostile need can at most raise power use within its owner's quota; it cannot name a
+register value.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Handler + performer on today's table in the emulator: out-of-table request and concurrent needs | T.B5.003-E | refusal with best offer; serialised switches | silent substitution or overlap | R.B50002-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - C4.00.02 Decision in C, mechanics in B: which handler decides what, and how it checks the door's result — the same pattern from the handler's side: needs, admission, dwell.
 - C4.01.01 Clock handler: stated shares summed, floors checked, one operating point for both cores — sums needs and calls DOOR-1/2.
 - C4.01.07 Switch costs and dwell: what each clock switch costs, when it pays, how long to stay — the invariants I1-I11 and tests SC-1..13.
@@ -108,6 +113,6 @@ configured, at most a few times a minute" marks the door's side (B5.00.01 Claim 
 - F0.00.11 Layers and the boundary: start-up, kernel, firmware and the shared line — start-up before the kernel, MUNIX decides and offers, namix states needs.
 - R1.04.17 ADR: the kernel decides, the door performs the writes — the decision record.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (fig 3-2, ch3.7, ch5.4); MUNIX@8e4d7b4; AP30-CLOCK-STUDY-2027-01 (operating points and switch costs).

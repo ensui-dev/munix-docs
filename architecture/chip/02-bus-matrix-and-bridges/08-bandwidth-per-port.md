@@ -120,7 +120,12 @@ cost onto core B, [A2.02.04 Crossing cost: the asynchronous bridge between PD_LO
 ## 7. Corruption modes
 None known at this level: bandwidth shares do not corrupt data; a deadline missed through hold time is C.020203-1 in [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](03-arbitration-and-contention.md).
 
-## 8. Open questions
+## 8. Protection and security
+A hostile master cannot exhaust a port's bandwidth with one DMA channel (store-and-forward leaves ≥ 13-35 % to the core, [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](03-arbitration-and-contention.md) D1); two
+bulk channels into one RAM could (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Only the kernel programs DMA (R.020202-2), so this is a bug class, not an attack surface. Port occupancy is
+observable by timing (the channel of [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md) D8).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | At 200 MHz time `LDM` of 8 words vs 8 `LDR` from SYSRAM0; also `LDRD` | T.02.068-W ([A2.01.03 Measured cycle table (T10) and the per-instruction constants](../01-cortex-m3-cores/03-measured-cycle-table.md)) (also T.01.201-D, T.11.024-W) | LDM ≈ 10 cycles, 8 LDR ≈ 18, LDRD ≈ 4 | LDM ≈ 17 → every read pays; O.020208-1 shrinks; H9's 21 needs another explanation | R.020208-2 |
@@ -128,11 +133,11 @@ None known at this level: bandwidth shares do not corrupt data; a deadline misse
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](03-arbitration-and-contention.md) (slot model, capacities), [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](04-crossing-cost.md) (bridge ceiling), [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md) (NONSEQ rule), [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../../physics/02-memory-physics/03-single-port-arbitration.md) (single-port law).
 - Down: C8.01.07 Display DMA, bandwidth and audio: a small share of DMAC1's time; display burst × t_B ≤ t_m / 4 (display DMA bandwidth vs audio), C2.00.02 Bank roles (BM-1) (bank roles), C2.05.02 DMA interference on code, data and stack ports (DMA interference), C4.02.01 Ranked levers (energy levers).
 - Sideways: [A2.02.01 Bus topology: matrices, bridges and the cores' I/D/S buses](01-topology.md) (topology), [A2.08.04 Channel priority, bus hold and the worst wait of the I2S channel](../08-dmac/04-priority-and-hold.md) (DMAC priority and hold), R1.01.04 C-4 Code and data in the same RAM (C-4).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:M4D, REC:M6b, ARM-DDI0337H, REC:M3b, munix@8e4d7b4, REC:T10.

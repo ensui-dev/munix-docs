@@ -173,23 +173,31 @@ for the worst legal value (MP3: Q26 with range ±32, F.010901-8) [D].
 | C.010901-2 | decoder control flow | signed overflow (undefined) on hostile input lets the compiler delete a check | fuzzing; sanitizers in host tests | — | R.010901-3, -5 |
 | C.010901-3 | a DC offset in the output | floor rounding inside a recursion | measurement (T.01.904-B) | — | R.010901-1 |
 
-## 8. Open questions
+## 8. Protection and security
+
+Hostile files control every input value of a decoder (attacker class K1). Defined wrap (R.010901-3), clamping to the format's legal range before
+transforms (E.010901-7) and masked table indices (C7.13.03 Compute corruption and security) make arithmetic unable to index outside tables or to trigger undefined behaviour; this is
+a parser-totality property (C11.03.01 Audio files). Early-terminating multiplies leak operand magnitude through timing: irrelevant for audio, relevant for key
+material ([A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core](05-cryptographic-primitives.md)).
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Which operand governs `SMULL`/`SMLAL` early termination, and the exact cycle counts | T.02.079-W: operand pairs (7, 7), (0x12345, 7), (7, 0x12345), (large, large) timed at 48 MHz and at 144 MHz | `SMULL` 3-5, `SMLAL` 4-7; (7, 7) fastest; one of the mixed pairs at the minimum → that operand governs | all pairs cost the same, or counts outside 3-7 | O.010901-4/-5; every c_tap in the cost model |
 | Share of real 16-bit FLAC subframes on the 64-bit path, and how many the Σ\|c\| bound moves | T.01.902-H: instrument the module, decode a real library sample (≥ 100 albums, several encoders), count per path with both bounds | 10-40 % on the 64-bit path at `-8` [U]; Σ\|c\| moves most | < 5 % → O.010901-1 not worth its code | O.010901-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.06.01 Sampling and quantisation: SNR = 6.02 N + 1.76, noise shaping, dither](../06-analog-and-audio-physics/01-sampling-and-quantisation.md) — sampling and quantisation: SNR = 6.02 N + 1.76 dB for a full-scale sine; [A1.06.02 Delta-sigma DACs: architecture, the real noise floor, idle noise, and the automatic behaviours](../06-analog-and-audio-physics/02-delta-sigma-dacs.md) — the DAC's real noise floor (130 dB
   typ) that sets the precision budget; [A2.01.04 Multiply, divide and the arithmetic the core has](../../chip/01-cortex-m3-cores/04-multiply-divide.md) — the multiply and divide timings of this core.
 - **Down:** C7.10.01 Word lengths and the precision budget — word lengths and the −140 dBFS budget per stage; C7.11.13 Exact integer decoding: defined arithmetic on hostile input — exact integer decoding in uint32; C7.10.03 EQ structure: direct form I, Q3.28 coefficients, rounding — the EQ's
-  structure and rounding; C7.10.04 EQ overflow: the accumulator proof — the EQ's overflow proof; C7.11.05 FLAC — the FLAC module and its predictor paths.
-- **Sideways:** [A1.09.02 Digital filters: IIR and FIR in fixed point](02-filters.md) — the noise gain of recursions and the shelving L1 norm; [A1.09.03 Transforms: MDCT, FFT and polyphase synthesis in fixed point](03-transforms.md) — the free ½ per FFT stage; A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core —
+  structure and rounding; C7.10.04 EQ overflow: the accumulator proof — the EQ's overflow proof; C7.11.05 FLAC — the FLAC module and its predictor paths; C7.13.03 Compute corruption and security — compute
+  corruption and masked indices; C11.03.01 Audio files — hostile audio files.
+- **Sideways:** [A1.09.02 Digital filters: IIR and FIR in fixed point](02-filters.md) — the noise gain of recursions and the shelving L1 norm; [A1.09.03 Transforms: MDCT, FFT and polyphase synthesis in fixed point](03-transforms.md) — the free ½ per FFT stage; [A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core](05-cryptographic-primitives.md) —
   constant-time code bans long multiplies on secrets; [A1.09.10 Worst-case execution time on a cacheless in-order core](10-wcet.md) — data-dependent latency in WCET bounds.
 
-## 10. Sources
+## 11. Sources
 
 - Arm DDI 0337H (Cortex-M3 r2p0 TRM) t3-1 and notes; Arm DDI 0337G t18-1 and note c; ISO/IEC 9899 § 6.5.7 (shifts); GCC manual (integer
   implementation); CS43198 DS1156F2 t3-4; munix@8e4d7b4 coreb/ (peq.c, peq.h, coreb_module.h, mp3.c, flac.c, dsd_coef.h, celt_fixed.h, celt_mdct.c),

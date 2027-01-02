@@ -76,20 +76,24 @@ the GPIO before the channel stops, so no inactive level ever reaches the backlig
 |---|---|---|---|---|---|
 | C.B50112-1 | brightness or a flash | stray CTRL/PERIOD write | visible; the audit of CTRL | restart the channel | one owner of CTRL (op 12) |
 
-## 8. Open questions
+## 8. Protection and security
+A stray store can flash the backlight (photosensitive harm is the display service's concern and limit). The teardown order keeps the
+dark state independent of the channel. No persistence.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Start/stop order in the emulator: the pad never shows a lit level while the channel is disabled or reconfigured | T.B5.161-E | no lit sample | a lit sample | R.B50112-1, -2 |
 | Disabled but muxed channel on the device: write CTRL 0 with the pad on `pwm0_out` | T.B5.162-W | backlight dark | lit | Claim 1 on this board |
 | Duty/period latch at the period end | T.A2.501-W | change at the next period start | mid-period | R.B50112-3's glitch-free claim |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A2.12.02 PWM0 channel 0: the backlight channel](../../chip/12-pwm/02-backlight-channel.md) — the control-word decode and the drive direction.
 - [A3.08.02 Backlight driver: from PWM setting to LED current and light](../../board/08-backlight-driver/02-pwm-to-current.md) — what the pad drives.
 - C8.02.04 Kernel-owned backlight policy: programs cannot override it — the limiter and the duty, which stay kernel operations.
 - C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second — backlight only after the first complete frame.
 - [B5.01.10 Pin function changes with an owner check (door operation 10)](10-pin-function.md) — the pad mux.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 · MUNIX@8e4d7b4 · REC:M4 · AP30-STOCK-FW · REC:T22 · REC:T35

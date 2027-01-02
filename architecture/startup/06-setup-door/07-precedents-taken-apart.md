@@ -32,7 +32,7 @@ WORKING.
 | Precedent | Problem | Constraint exploited | Structure | Invariant | Cost source | Gave up | Transfer test: does it hold here? |
 |---|---|---|---|---|---|---|---|
 | **PSCI** (firmware at EL3) | several OSes must share one power policy; the power controller is secure-only | EL3 + TrustZone memory isolate firmware from the OS | SMCCC function ids, version + features, async CPU_ON, negative errors | the OS never programs core power or clocks | a world switch per call (hundreds to thousands of cycles) | speed of each call | **shape yes** (ids, discovery, async start, errors, "OS requests, firmware decides" at the register level); **isolation no** (F.B50007-6) |
-| **SCMI / SCP** | isolation without TrustZone | a separate CPU with private memory | message protocol, per-domain clock/power/reset protocols | only the SCP touches clocks and power | message latency (µs-ms) | a second processor | **no**: core B shares all memory and runs the file decoders, so it cannot be the trusted processor |
+| **SCMI / SCP** | isolation without TrustZone | a separate CPU with private memory | message protocol, per-domain clock/power/reset protocols | only the SCP touches clocks and power | message latency (µs-ms) | a second processor | **no**: core B shares all memory and runs hostile-file decoders, so it cannot be the trusted processor |
 | **RISC-V SBI** | supervisor OS must not touch machine-level state | M-mode + PMP lock firmware memory | ecall(ext, fid) → (error, value); probe; HSM start/stop/status | extensions probed before use | a trap per call (tens to hundreds of cycles) | — | **probe and HSM yes** (HSM is DOOR-4's model: async start, status by the caller); **PMP isolation no** |
 | **UEFI runtime services** | the OS owns the machine but needs a few firmware services | none: same privilege; a convention | table header with signature, revision, size, CRC32; reserved runtime regions; a supported-services table | the OS preserves the regions and calls only through the table | a plain call; weakness: firmware bugs run with OS privilege, OS bugs corrupt firmware regions | protection | **closest fit**: same privilege, header + CRC, builder-reserved region, supported bitmap; the lesson to keep the set small and fence it |
 | **MCU ROM API tables** | save flash, guarantee correct routines in every chip | ROM immutability | magic + version at fixed words, a function table, lookup by code; declared RAM reservations | addresses fixed per ROM version | one indirect call; lookup once | — | **discovery by table + ids and declared reservations yes**; **immutability no** (F.B50007-6); and this ROM's routines are *not* such an API (F.B50007-7) |
@@ -78,17 +78,20 @@ None: see B5.00.08 for the door's cost.
 ## 7. Corruption modes
 None: see B5.00.04 (block) and B5.00.03 (registers).
 
-## 8. Open questions
+## 8. Protection and security
+The comparison's result is the security statement: no precedent's protection transfers; the door is detection and structure.
+
+## 9. Open questions
 None: the transfer tests of § 3.1 are settled by facts; the refuting tests of § 3.2 are listed in B5.00.03 and B5.00.06.
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.00.01 The set-up door: one checked interface for every hardware set-up, first and again](01-door-overview.md) — the design these precedents shaped.
 - [B5.00.06 Versioning and discovery of the door: header, major/minor, probe, refusal](06-versioning-and-discovery.md) — the header and probe taken from PSCI, SBI and UEFI.
 - [B5.01.04 Core-B start, stop and hold (door operation 4)](../07-door-operations/04-coreb-start-stop-hold.md) — the SBI HSM / PSCI CPU_ON model.
 - [B1.00.02 The mask ROM as a start-up place: what it can do, what depending on it costs](../01-mask-rom/02-rom-as-a-place.md) — why this ROM's routines are not a usable API.
 - F0.00.04 How facts become rules: the chain, the cost to follow, taking designs apart — the take-apart method used here.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 SPEC:PSCI-DEN0022; SPEC:SMCCC-DEN0028; SPEC:SCMI-DEN0056; SPEC:RISCV-SBI (Base, HSM); SPEC:UEFI-2.8; SPEC:RP2040-DS (bootrom);
 SPEC:NXP-LPC-UM (IAP, ROM API); ARMV7M-ARM-DDI0403E; AP30-LOADER-STUDY. Names and structures from the published documents; none

@@ -128,20 +128,27 @@ interrupt that late by one FIFO time is an underrun. The DMA path costs core A n
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022303-1 | stream continuity | the TX DMA enable cleared by a stray store: underrun after ≤ 32 words, continuous underrun output | TXUI; DMA progress ([A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](04-start-stop-order.md) R.022304-6) | rewrite + restart | readback (R.022301-8) |
-| C.022303-2 | FIFO margin / word parity | the TX DMA level set too low or too high: an underrun per burst, or overflow → dropped words → permanent L/R swap + clicks | TXUI; by ear | rewrite TDL; restart heals the swap | readback; TDL fixed (R.022303-2) |
+| C.022303-1 | stream continuity | `DMACR.TDE` = 0 by a stray store: underrun after ≤ 32 words, continuous underrun output (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | TXUI; DMA progress ([A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](04-start-stop-order.md) R.022304-6) | rewrite + restart | readback (R.022301-8) |
+| C.022303-2 | FIFO margin / word parity | `DMACR.TDL` = 0 or ≥ 25: an underrun per burst, or overflow → dropped words → permanent L/R swap + clicks (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | TXUI; by ear | rewrite TDL; restart heals the swap | readback; TDL fixed (R.022303-2) |
 | C.022303-3 | word parity | overflow word dropped for any reason (D4) | not visible in registers | next underrun or restart [M REC:T10] | R.022303-1, R.022303-3 |
 
 Nothing here is persistent.
 
-## 8. Open questions
+## 8. Protection and security
+Reach: a stray store to DMACR (kernel bug, core-B code, or any code if confinement fails; no MPU; [A2.23.01 I2S block (I2S0 / I2S1)](01-block.md) § 8). Worst effect: DoS
+(continuous underrun) or a permanent channel swap with clicks; not loud beyond a click; nothing persists. A hostile DMAC1 user that locks the
+master or starves channel 5 produces underruns (clicks) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**): the defence is the DMAC1 service's priority and hold rules
+(C7.02.02 DMAC1 priority, hold times and master choice for the audio channel, C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked), not this block. Detection (not prevention): the TXUI counter and the
+DMA-progress check.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022303-1 | T.A2.656-W (trial image): XFER = 0, write 40 words to TXDR, read TFL; then start TX and count words out by a known pattern | TFL 32, extra words dropped | TFL wraps / the bus stalls | F.022303-5, D4, R.022303-1 margin |
 | Q.022303-2 | T.A2.657-W: play a +0.5 FS 100 Hz square wave, starve the DMA for 5 ms in a positive half-cycle, record the jack on a PC line-in | flat 0 during the gap (zeros) | a held non-zero level or repeated FIFO words | F.022303-14; click size of E.022303-2 |
 | Q.022303-3 | T.A2.658-W: TDL 24 with burst 8 at 192 kHz for 30 min with a DMAC1 memory copy running at low priority; count TXUI, check bit-exact L/R | 0 underruns, no overrun, no swap | any overrun/swap (the FIFO or DMAC behaves unlike D1) | R.022303-2, O.022303-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.23.01 I2S block (I2S0 / I2S1)](01-block.md) — FIFO, DMACR/INTCR fields, request lines; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md); [A2.08.04 Channel priority, bus hold and the worst wait of the I2S channel](../08-dmac/04-priority-and-hold.md);
   [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](../02-bus-matrix-and-bridges/03-arbitration-and-contention.md); [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md); [A2.02.08 Bandwidth per port: what each stream takes, and copies by core vs DMA](../02-bus-matrix-and-bridges/08-bandwidth-per-port.md).
 - Down: C7.02.01 The FIFO deadline: the only hard deadline in the system — the deadline in the pipeline; C7.02.02 DMAC1 priority, hold times and master choice for the audio channel; C7.02.03 The free-running LLP ring; C7.02.04 Zero-behind: every failure becomes silence;
@@ -149,7 +156,7 @@ Nothing here is persistent.
 - Sideways: C7.03.03 The PCM ring: size, place and word format; C7.03.02 Sizing the input ring (the home of C-5); C4.02.08 PD_HIGH policy; C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked;
   [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](04-start-stop-order.md) — pre-fill at start.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch13.1-13.2, DMACR/INTCR (pp. 273-274), ch8 LLP and CFGx, table 2-2.

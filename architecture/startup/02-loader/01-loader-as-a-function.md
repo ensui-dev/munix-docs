@@ -80,7 +80,7 @@ F.120102-8/9 and F.B20001-1..3, at start-stage entry [D]:
 | watchdog | not running | arm early with a start-up period (B3.02.08) |
 | DMAC1/2, SFC, EBC, USB, VOP, I2S, core B | untouched: reset values after power-on, **the previous image's state after SYSRESETREQ** | stop or hold every master (B3.01.02) |
 | PMU power domains, LDOs | untouched | PD_HIGH defined off (B3.02.02) |
-| boot marker | 0x18DF or 0x18CF (0x18EF after a failed FW2 try) | read, record, clear 0x18EF (B6.00.04) ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). |
+| boot marker | 0x18DF or 0x18CF (0x18EF after a failed FW2 try) | read, record, clear 0x18EF (B6.00.04) |
 The row that matters most is the last-but-three: after a software reset nothing between the reset and our first instruction stops the
 previous image's bus masters, for ≈ 0.42 s (F.B20001-4). That is why protections are given before the reset by the resetting code
 (B3.02.11) and again at entry (B3.01.02).
@@ -116,14 +116,22 @@ kept small (B0.00.05); removing them needs an own loader (B2.00.07, B2.00.08).
 | C.120102-2 | the header copy | torn write | loader: header ≠ copy → slot invalid | FW2 path if found (B2.00.02) | invalidate header **and** copy first (B7.00.03) |
 | C.B20001-1 | RAM the loader is copying the start stage into | a bus master of the previous image still running after SYSRESETREQ | start-stage self-check (B3.01.04) | other slot or reboot | teardown before every MUNIX reset (B3.02.11) |
 
-## 8. Open questions
+## 8. Protection and security
+The loader authenticates nothing: anyone who can write a slot (native code on the player, or a computer through loader USB mode)
+decides what boots (security side: C11.01.03 Loader mode and MaskROM: unauthenticated full flash access with physical presence). Its USB service mode writes every sector including the IDB through a 32-bit offset wrap (B2.00.04) (**original Hidizs firmware**). Its banner and
+per-command text go into the Bluetooth module's RX line on every boot (B2.00.08). The IDB is hidden from the file layer only, not from
+native code, so the loader's presence adds no run-time protection.
+
+> ⚠ **Can make the player unusable:** a write or erase that reaches the loader area (the IDB copies in the first 0x2000 sectors of the internal flash) can destroy loader USB mode and with it the D-pad Right recovery. Nothing tested brings it back: only MaskROM USB with a matching loader, untested on the AP30.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Does the forward FW2 probe test only the magic? | T.12.002-H (a desk reading of the loader notes) | magic only | a header-copy check too: the stale header would be skipped (B2.00.02 moot) | need to clear the stale factory header (open decision) |
 | Clock and pin state at start-stage entry equals Claim 3's table | T.S1-06 (clock registers), T.S1-01 (ROM words) | CLKSEL0[3:0] = 0, APLL 48 MHz normal; ROM words 24 or 48 / 2 / 64 | other values | R.B20001-1 |
 | Emulated loader model reproduces the model of Claim 1, incl. both-invalid hang and the stuck-storage hang | T.B2.001-E | each marker/slot case ends as in Claim 1 | any other path | the emulator's loader model used by T.12.006-E |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](../01-mask-rom/01-rom-paths.md) — what the ROM does before the loader and which IDB copy it starts.
 - [B0.00.02 The state the reset, the ROM and the stock loader leave: the start stage's input](../00-front/02-state-left-by-rom-and-loader.md) — the start stage's input for every resource, of which Claim 3 is the loader's share.
 - [B2.00.02 The FW2 search, derived, and the stale factory header at loader LBA 0xE000](02-fw2-search-and-stale-header.md) — how "FW2 found" is computed.
@@ -134,8 +142,9 @@ kept small (B0.00.05); removing them needs an own loader (B2.00.07, B2.00.08).
 - [B7.00.03 Slot write order](../09-images-slots-recovery/03-slot-write-order.md) — the write order that keeps the header pair meaningful.
 - [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../../chip/05-pmu/04-sys-reg-boot-markers.md) — the register that carries m.
 - [A3.10.03 Key ladder: D-pad Right as the loader key](../../board/10-key-ladder/03-right-key-loader-role.md) — why D-pad Right is the button.
+- C11.04.04 No boot-time authenticity: the theorem and its consequence — why nothing here can be signed.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY (main loader flow, hardware bring-up, boot markers, RAM footprint, storage, handed to the image); AP30-RECOVERY-RECORDS
 (REC:M6a); REC:M13a; AP30-EMU-TIMELINE-2026-12; MUNIX@8e4d7b4 (soc/rknanod/soc.toml, soc/rknanod/first/first.c, services/res/res.c,

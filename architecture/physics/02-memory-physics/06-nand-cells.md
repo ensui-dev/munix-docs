@@ -91,7 +91,7 @@ writes to the card carry a risk to data they did not address, and are kept as la
 | R.010206-2 | ISPP and the controller's work happen inside the busy time, so a write is finished only when the card reports programming done (busy released, CMD13 `tran`, no error bit) | § 3.2 | RAM 0 · code: one CMD13 per write · cycles: one status round trip per write · battery 0 | a "written" record still being programmed when power goes | SETTLED (forced by F.010206-3 [S] + the SD state machine [S SD301]) · the choice: C6.01.01 write counts when finished |
 | R.010206-3 | Erased flash reads 0xFF and trimmed or unmapped sectors may read 0x00: every structure we own must reject both at its magic | F.010206-11; § 3.4 | RAM 0 · code: one compare per record · cycles ≈ 2 per record · battery 0 | an erased sector taken as data | SETTLED (forced by F.010206-11 [M]) · the choice: C6.04.04 self-identifying records |
 | R.A10206-1 | Code cannot execute from this flash (SD protocol, no XIP): every loaded section is read and verified, and reloading hot code costs reads, time and read disturb | § 3.2 | RAM: resident hot code · code 0 · cycles: a read + CRC per load (≈ 15 cycles/byte CRC) · battery: read energy per reload | slower, more reads | SETTLED (forced by F.010206-5 and the SD host) · the choice: C6.00.05 no XIP |
-| R.A10206-2 | Old pages persist until garbage collection and the host cannot force their erasure: no secure deletion can be promised | § 3.3 | RAM 0 · code 0 · cycles 0 · battery 0 | a false promise | SETTLED (forced by F.010206-4) · the choice: C6.09.04 no secure deletion |
+| R.A10206-2 | Old pages persist until garbage collection and the host cannot force their erasure: no secure deletion can be promised | § 3.3 | RAM 0 · code 0 · cycles 0 · battery 0 | a false promise | SETTLED (forced by F.010206-4) · the choice: C11.01.08; C6.09.04 no secure deletion |
 
 ## 5. Edge cases
 
@@ -118,7 +118,15 @@ writes to the card carry a risk to data they did not address, and are kept as la
 | C.010206-2 | an older lower page (MLC/TLC cards) | interrupted upper-page program on the same word line | our CRC if the page is ours; none for other files | redundancy for ours | few, large card writes |
 | C.010206-3 | any stored bit over time | charge leakage (retention), read disturb, wear | card ECC, then our CRC | scrub / other copy | A1.02.07 |
 
-## 8. Open questions
+## 8. Protection and security
+
+Out-of-place writing means deleted or overwritten data persists in old pages until garbage collection, and the host cannot force their
+erasure (erase commands are implemented by the card's controller as it likes): **no secure deletion from the host side** (Wei, Grupp, Spada,
+Swanson, FAST 2011, same controller structure as SSDs). A hostile writer can wear the chip out (A1.02.07). Cell physics gives no access control:
+whoever can issue commands to the card controls every sector, so the weakest path is any code that can drive the SD host (C6.01.03 command
+allow-list). **Persistence:** deleted data persists on the medium for an unbounded time.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -126,7 +134,7 @@ writes to the card carry a risk to data they did not address, and are kept as la
 | Power-loss behaviour of the internal chip during writes | T.01.224-W (described in A1.02.10) | target old/new/unreadable, nothing else changed | any foreign change | C.010206-1/-2 on the internal chip |
 | Program-time variability as entropy | T.01.305-W part (iii) (described in A1.02.05) | ≥ 1 bit per write | below → lower the credit | A1.09.06 credit |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** the physics of tunnelling and charge storage is textbook (Cai et al. 2017), not a document of this tree.
 - **Down:**
@@ -135,14 +143,15 @@ writes to the card carry a risk to data they did not address, and are kept as la
   - C6.01.01 A write counts only when the card says it is finished — a write counts only after busy release and CMD13 `tran`.
   - C6.01.02 The torn-write model and the damage radius — the old/new/unreadable/garbage model the block layer designs for.
   - C6.04.04 Records that say what, where, when and for whom they are — magics that reject erased and zeroed sectors.
+  - C11.01.08 Covert channels between apps; data after power-off (remanence) — no secure deletion.
 - **Sideways:**
-  - A1.02.07 NAND wear, retention and read disturb — how charge loss and trapped charge age the cells.
+  - [A1.02.07 NAND wear, retention and read disturb](07-nand-wear-retention-disturb.md) — how charge loss and trapped charge age the cells.
   - [A1.02.08 NAND pages, erase blocks, erase groups and allocation units](08-nand-pages-blocks.md) — pages, erase groups and allocation units.
   - [A1.02.09 Flash translation layers: mapping, merges, write amplification](09-ftl-theory.md) — mapping, merges and write amplification.
   - [A1.02.10 Torn-write physics: what a power cut or reset does to a write in flight](10-torn-write-physics.md) — what a cut or reset leaves in flight.
-  - A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests — program-time jitter as an entropy source.
+  - [A1.09.06 Entropy: min-entropy, physical sources on the RKNanoD, conditioning and health tests](../09-mathematics/06-entropy.md) — program-time jitter as an entropy source.
 
-## 10. Sources
+## 11. Sources
 
 - Titan Micro TM3FxxxUXX SD NAND datasheet V1.5: § 2 p. 1, § 8 p. 9 (§§ 8.1, 8.3), § 12 p. 16.
 - Cai et al., Proc. IEEE 105(9) 2017; Zheng et al., FAST '13; patent EP2920698B1; MK SD NAND selection guide 2025-04; Wei et al., FAST 2011.

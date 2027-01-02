@@ -15,7 +15,9 @@ TRM's: the ID pull-up stays on); (6) CRU to reset values (slow mode, dividers, a
 a DSB and a short wait GRF response and remap bits off, read back; (7) SysTick off, NVIC disabled and un-pended, VTOR 0; for a loader
 request the watchdog stopped by a pulse on its own soft reset (it keeps running over the reset request and cut the loader off after
 ≈ 1.9 s); (8) the end reason and a "teardown complete" flag, then the REG3 marker (closed set), DSB, and SYSRESETREQ alone with PRIGROUP
-kept. POWERHOLD stays driven through the reset. Status: WORKING.
+kept. POWERHOLD stays driven through the reset. Today's reboot path does steps 6-8 and holds core B's reset; at munix@8e4d7b4 it stopped
+no DMA channel, no I2S, no DMAC2 or accelerator (since e578cf4 it stops core B and both DMA controllers: **MUNIX, fixed in main (e578cf4; M-215)**) and did not
+stop the watchdog (**MUNIX, fixed in main (f475d31; M-205, M-209)**), and it waits for no storage (**MUNIX, not fixed**). Status: WORKING.
 
 > ⚠ **Can make the player unusable until reset:** the marker decides what the next reset starts (loader USB mode, FW2 again, or MaskROM USB). Holding Power for about 8 s clears it and starts FW1; with D-pad Right held it lands in loader USB mode.
 
@@ -23,20 +25,20 @@ kept. POWERHOLD stays driven through the reset. Status: WORKING.
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
 | F.B30211-1 | SYSRESETREQ resets neither the CRU nor the peripherals; the loader then runs ≈ 0.3-0.4 s with the old state, touching no pin but POWERHOLD and its UART pin | [D from REC:M13a; V AP30-LOADER-STUDY § main flow] | AP30-LOADER-STUDY |
-| F.B30211-2 | Today's reboot: NVIC off, CRU to slow mode and reset values (all gates on, every soft reset released except core B's, which is asserted), GRF response and remap bits off (mask 0xF140), the USB PHY controls restored, VTOR 0, marker, SYSRESETREQ | [V MUNIX@8e4d7b4 soc/rknanod/include/rknanod/pmu.h:52-87] | MUNIX@8e4d7b4 |
-| F.B30211-3 | Today's fault path switches the amp off, notes the cause and requests the reset directly | [V MUNIX@8e4d7b4 soc/rknanod/system/system.c:24-32] | MUNIX@8e4d7b4 |
+| F.B30211-2 | Today's reboot: NVIC off, CRU to slow mode and reset values (all gates on, every soft reset released except core B's, which is asserted), GRF response and remap bits off (mask 0xF140), USB PHY controls to the TRM's reset values (UOC_CON2 = 0 clears the ID pull-up, which is 1 after a power-on, and the loader then stays invisible, REC:T40; **MUNIX, fixed in main (f475d31; M-205, M-209)**) (⚠ **Can make the player unusable until reset:** with this set, USB, loader USB mode included, stays dead until the 8 s Power hold cuts power), these GRF stores right after the clock switch with no barrier of their own, VTOR 0, marker, SYSRESETREQ; no DMAC1 channel disabled, no I2S stopped, DMAC2 and the accelerator not reset (their resets are released, so a running transfer continues), storage not waited for. Only `cal_core` (SOFTRST3 bit 2) is asserted, every other reset released, and no DMA channel or I2S is stopped before it (since e578cf4 the restart stops core B and both DMA controllers: **MUNIX, fixed in main (e578cf4; M-215)**; the storage wait: **MUNIX, not fixed**) | [V MUNIX@8e4d7b4 soc/rknanod/include/rknanod/pmu.h:52-87] | MUNIX@8e4d7b4 |
+| F.B30211-3 | Today's fault path switches the amp off, notes the cause and requests the reset directly; it does not touch core B (since e578cf4 it stops core B and both DMA controllers before the reset: **MUNIX, fixed in main (e578cf4; M-215)**) | [V MUNIX@8e4d7b4 soc/rknanod/system/system.c:24-32] | MUNIX@8e4d7b4 |
 | F.B30211-4 | ARMv7-M: a single AIRCR write that sets both SYSRESETREQ and VECTRESET can be UNPREDICTABLE; the clean form is SYSRESETREQ alone (key 0x05FA, PRIGROUP kept); MUNIX writes that; stock writes VECTRESET + VECTCLRACTIVE + SYSRESETREQ | [V ARMV7M-ARM-DDI0403E B1.5.16, B3.2.6; V MUNIX@8e4d7b4 arch/armv7m/include/armv7m.h:121; V AP30-STOCK-FW] | ARMV7M-ARM-DDI0403E |
 | F.B30211-5 | The loader's markers in PMU_SYS_REG3 low 16 bits: 0x18AF → loader USB mode; 0x18CF → FW2 first; 0 → normal; 0x18BF (MaskROM) must never be written; MUNIX writes only a closed set of values before a reset (R.B30211-4) | [V AP30-LOADER-STUDY § boot markers] | AP30-LOADER-STUDY |
 | F.B30211-6 | A CMD0 to a card still programming may destroy its data; the loader sends CMD0 to the internal card at every boot | [S SD-PLS-3.01 § 4.3; V AP30-LOADER-STUDY § storage] | SD-PLS-3.01 |
 | F.B30211-7 | noc_remap = 1 would carry across a reset and make the core fetch SP and PC from PMU-SRAM; it must be 0 before every reset | [V TRM-RKNANOD-V1.0 GRF_INTER_CON0; V ARMV7M-ARM-DDI0403E B1.5.5] | TRM-RKNANOD-V1.0 |
 | F.B30211-10 | The loader's USB needs the USB PHY's GRF controls at their power-on values (USBPHY_CON0 0x8518, CON1 0xE007, CON2 0x02A7, CON3 0x0200, CON6 0x0005, UOC_CON1 0, UOC_CON2 0x0008; four differ from the TRM): so restored, USB answered after each of five restarts and the loader came up without buttons 3/3; a software loader entry also needs the watchdog stopped by its own soft reset before the reset request (a running watchdog keeps counting over it and cut the loader off after ≈ 1.9 s: [A2.10.03 Watchdog: what its reset resets and keeps](../../chip/10-watchdog/03-reset-scope.md) F.021003-14). After the switch from 200 MHz to the crystal, the next three GRF stores were lost; a DSB and a short wait before them fixed it ⚠ **Can make the player unusable until reset** (hold Power for about 8 s). | [M] | REC:T40 · REC:M13a |
 | F.B30211-8 | Stock's reboot sets every GPIO2 line to input before the reset, leaving POWERHOLD to its pull (a pull-down) | [V AP30-STOCK-FW] | AP30-STOCK-FW |
-| F.B30211-9 | Whether a DMAC1 channel and core B keep running across SYSRESETREQ is not measured | [U] | T.S1-02, T.S1-07 |
+| F.B30211-9 | A DMAC1 channel and core B keep running across SYSRESETREQ (measured until the next start, 417 ms later) | [M REC:T39] | REC:T39; T.S1-02, T.S1-07 |
 
 ## 3. Derivation
 **Claim 1: only the resetting code can protect the loader's window.** After SYSRESETREQ nothing of ours runs for ≈ 0.3-0.4 s (F.B30211-1);
 a running I2S ring keeps clocking RAM the loader overwrites into the DAC, a card DMA writes into RAM the loader copies the first stage into,
-the amp stays on, core B may run (F.B30211-9). The start-up's entry hygiene comes too late for that window. So every reset MUNIX causes
+the amp stays on, core B runs on (F.B30211-9). The start-up's entry hygiene comes too late for that window. So every reset MUNIX causes
 is preceded by the teardown [D].
 
 **Claim 2: the order is the start-up's in reverse, and each step has a reason.**
@@ -95,7 +97,11 @@ None: the teardown runs only before a reset; its cost is ≈ 10 µs plus the sto
 | C.B30211-1 | the new image in RAM | DMA or core B left running through the loader | the start-up's blob CRCs | reboot / other slot | R.B30211-1/3 |
 | C.B30211-2 | a card block | the loader's CMD0 during programming | store CRCs | store recovery | step 4 |
 
-## 8. Open questions
+## 8. Protection and security
+The reset path writes REG3 only from a closed set; 0x18AF needs the owner's presence (the vendor reboot command over USB is open decision's
+question). A native bug that writes 0x18AF makes the next soft reset enter loader mode with no screen; the 8 s hold clears it.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Noise and DMA across SYSRESETREQ without teardown | T.S1-02 | noise for ≈ the loader time; DMA still running | silence, DMA stopped | urgency of R.B30211-1 |
@@ -104,7 +110,7 @@ None: the teardown runs only before a reset; its cost is ≈ 10 µs plus the sto
 | Stalled teardown classified right (emulator) | T.B3.016-E | watchdog class, counted | "planned" | R.B30211-2 |
 | Loader request with the full teardown (emulator) | T.B3.017-E | masters stopped, module off, marker last | any step missing | R.B30211-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.01.15 Reset prepare: teardown before a planned reboot or a loader request (door operation 15)](../07-door-operations/15-reset-prepare.md) — the door operation that performs this teardown.
 - [A2.00.11 Init and teardown orders the hardware forces](../../chip/00-overview/11-init-and-teardown-orders.md) — the hardware orders between blocks.
 - C10.00.02 Silence first — the kernel's inline panic path.
@@ -112,6 +118,6 @@ None: the teardown runs only before a reset; its cost is ≈ 10 µs plus the sto
 - [B6.00.02 Reading the evidence and classifying the last reset](../08-boot-choice/02-classification.md) — how the next boot reads them.
 - [B3.02.06 First set-up of storage: the internal SD NAND identified once and handed over live; microSD left to the kernel](06-storage.md) — T_wb.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-ARMV7M-ARM-DDI0403E (B1.5.5, B1.5.16, B3.2.6); TRM-RKNANOD-V1.0 (GRF_INTER_CON0); SD-PLS-3.01 § 4.3 ([S]); AP30-LOADER-STUDY; AP30-STOCK-FW; AP30-RECOVERY-RECORDS (REC:T40; REC:M13a); MUNIX@8e4d7b4.
+ARMV7M-ARM-DDI0403E (B1.5.5, B1.5.16, B3.2.6); TRM-RKNANOD-V1.0 (GRF_INTER_CON0); SD-PLS-3.01 § 4.3 ([S]); AP30-LOADER-STUDY; AP30-STOCK-FW; AP30-RECOVERY-RECORDS (REC:T40; REC:T39; REC:M13a); MUNIX@8e4d7b4.

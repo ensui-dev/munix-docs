@@ -87,7 +87,9 @@ not faults (D2a). (d) The PMU sequencer clamps, resets and clocks by itself (F.0
 power-up: resets held, PWRDN = 0, poll status = 0, clocks on **including `hclk_cal_core`** (the M3 run-2 stall case), 1 µs, release
 resets, core B last. The order itself: power-off = park core B → stop DMA (DMAC2, then any DMAC1 channel core B could have armed, wait for
 ChEnReg) → reset core B → mask mailbox use on core A → set the off flag, `DSB` → resets of HIFIACC, DMAC2, mailbox, HIGHRAMs, matrix,
-bridge → gate clocks → PWRDN = 1, poll (home C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag; the order was model-checked); a kill never waits on core B (home C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help).
+bridge → gate clocks → PWRDN = 1, poll (home C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag; the order was model-checked); a kill never waits on core B (home C3.06.08 Liveness and kill: the CPU handler watches a core and stops it without its help). munix@8e4d7b4's `rk_coreb_power_off` holds core B in reset,
+resets HIFIACC, DMAC2 and the PD_HIGH infrastructure, gates the RAM and infrastructure clocks, sets PWRDN and polls (`soc/rknanod/coreb/coreb.c:150-165`);
+it has no park, no DMAC1 stop and no off flag for callers.
 
 ## 4. Hardware constraints
 Forced by the facts above; no design choices. Each row names the document that applies it (column "applied in").
@@ -132,7 +134,16 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020207-2 | every access behind the gate (lost / zeros) or the whole system (if the fabric stalls [U]) | gating a bus-fabric clock or resetting a fabric block | read-back checks; watchdog (if pclk lives) | re-set-up; watchdog reset | CRU deny-list (one mask test per write) |
 | C.020207-3 | a storage write in flight | watchdog reset after a hang tears it | next boot's consistency checks | crash-consistent formats (C6.01.02 The torn-write model and the damage radius) | "reset at any instruction" treated as normal |
 
-## 8. Open questions
+## 8. Protection and security
+Any code that can form an address in HIGHRAM, the mailbox or a gateable block while the domain is off, or that can write a CRU gate, can
+make accesses vanish silently (REC:T35, REC:T22) or, in the possible stall case (PD_HIGH on, clock gated; open), freeze the chip until the watchdog: a denial of
+service and a silent-corruption path available to any native code, core B included (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**). The defence is the same as for every
+peripheral: only kernel code forms these addresses (R.020202-3 in [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md)) and the CRU owner refuses fabric ids. A hostile gating of
+core A's clock or the PLL escapes the watchdog entirely (clock death, [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md), C10.02.02 Clock death): only the external 8 s cut recovers.
+
+> ⚠ **Can make the player unusable until reset:** a stall on a gated domain freezes the chip until the watchdog, and core A's clock or the PLL gated stops the watchdog's rescue too. Holding Power for about 8 s cuts the power and restarts the player.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | PD_HIGH off through the full order, step in PMU-SRAM, WDT running and seen counting, one load from HIGHRAM0; then HIGHRAM1, HIFIACC, DMAC2, mailbox, one per start (may need the 8 s hold). Partly answered by REC:T35 2027-01-01 (core-A HIGHRAM0/1 stores and mailbox reads, PD_HIGH off ± clock: 7/7 returned, reads 0, stores lost, no fault, no reset); left: HIGHRAM loads, HIFIACC, DMAC2 | T.02.186-W ([A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md)) | (after T35) zeros / no fault for the rest too | a stall or a bus fault on HIFIACC/DMAC2 | E.020207-1, D4 |
@@ -144,11 +155,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../../physics/04-buses-and-signals/01-ahb-lite.md) (AHB-Lite: why a gated target hangs for ever), [A2.02.01 Bus topology: matrices, bridges and the cores' I/D/S buses](01-topology.md) (fabric gates), [A2.05.02 Switching PD_HIGH: order, polling, contents lost, the store that never completes](../05-pmu/02-pd-high-switching.md) (PD_HIGH switching), [A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) (clock death).
 - Down: C10.03.01 Stuck bus: the access that never completes (stuck bus), [B6.00.02 Reading the evidence and classifying the last reset](../../startup/08-boot-choice/02-classification.md) (hang classification), C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag (core B power and PD_HIGH), C10.04.03 Watchdog blind spots (watchdog blind spots).
 - Sideways: [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](03-arbitration-and-contention.md) (latency bound), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](06-write-buffer.md) (DSB before gating), [A2.03.03 Sub-block (32 KiB) clock gating](../03-sram-and-boot-rom/03-sub-block-gating.md) (bank gating), [A2.09.03 Mailbox: interrupt routing, clocks and power dependence](../09-mailbox/03-routing-and-power.md) (mailbox routing and power), [A2.10.01 Watchdog: registers and modes](../10-watchdog/01-registers-and-modes.md) (watchdog).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): REC:M3, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T31, REC:T32, REC:T35 2027-01-01, REC:T22 2027-01-01, munix@8e4d7b4.

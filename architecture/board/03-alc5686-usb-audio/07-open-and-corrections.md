@@ -47,7 +47,12 @@ None: a register of open items prices nothing; the emulator checks in F.030307-9
 ## 7. Corruption modes
 None: no stored state is involved.
 
-## 8. Open questions
+## 8. Protection and security
+Open security items: the switch and microphone rule (A3.03.05, C11.03.14); U6 — the Bluetooth module listens behind the amplifier enable
+(REC:T36) and stock sets GPIO1_4 = 1 when entering DAC mode (A3.03.05 F.030305-13), so a module left on would stream the computer's audio
+to whatever speaker it is linked to [D]. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Declared rates, HID usages, feature unit | T.03.131-D | 48 kHz / 24 bit highest | higher → a host limit | product text |
@@ -59,7 +64,7 @@ None: no stored state is involved.
 | Stock's GPIO2_2 on DAC-mode entry | T.03.137-E | low | high | E.030301-1 |
 | Recovery from DAC mode by the 8 s reset | T.03.133-D | loader mode appears | the computer still shows `0bda:4a35` | R.030307-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](01-identity-and-role.md) — the chip and its inferred route.
 - [A3.03.02 ALC5686: pins, reset and power (no reset, no enable; VBUS-fed)](02-pins-reset-power.md) — the supply, the missing reset pin and the 4.5 s silence.
 - [A3.03.04 ALC5686: host suspend and unplugging in USB DAC mode](04-suspend-and-unplug.md) — the mode's edge cases at unplug and suspend.
@@ -68,8 +73,9 @@ None: no stored state is involved.
 - R1.05.01 Fact-level corrections — where the corrections of § 2 are recorded.
 - C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the entry and exit steps of the mode.
 - C9.04.03 Bluetooth off on USB DAC mode entry; the amplifier on and the CS43198 path down while the mode runs — Bluetooth when entering DAC mode.
+- C11.03.14 The USB switch and the microphone — the microphone privacy rule.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -62,19 +62,24 @@ or B, against ~80 % of core B at 100 MHz for the PCM conversion [E F.030108-5] [
 |---|---|---|---|---|---|
 | C.030108-1 | output (noise burst) | DoP words altered on the way | none on the SoC side | stop, fall back to PCM | R.030108-2 |
 
-## 8. Open questions
+## 8. Protection and security
+A hostile file can imitate DoP markers inside PCM; the DAC would then switch to DSD decoding of that PCM. The level stays bounded by the DAC
+volume and nothing persists. Mitigation if it matters: the player sends DoP markers only when it chose the DoP path (PCM paths never produce
+exact 0x05/0xFA runs except by content). Residual: content-borne marker runs in PCM (cost of masking: one AND per sample; not proposed).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | DoP with unrelated clocks (F.030108-3) | T.03.110-W | after the exact 176.4 kHz row: DoP DSD64 tone at the right frequency, no noise, with MCLK_INT 24.576 then 22.5792 | noise, mute or ASP errors | R.030108-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — the clock split and the 176.4 kHz question.
 - [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](../../chip/23-i2s/02-framing-and-formats.md) — what the SoC's I2S can carry.
 - C7.11.09 DSD: DSF, DSDIFF and DoP — the DSD decoder on core B.
 - C7.10.10 DSD to PCM: the byte-table method, its proofs and its cost — PCM conversion or DoP.
 - [A3.01.07 CS43198: the internal IIR filter (a hardware EQ)](07-internal-iir-filter.md) — off on the DoP path.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

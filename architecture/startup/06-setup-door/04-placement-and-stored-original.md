@@ -11,17 +11,18 @@ every boot by the start-up from the slot's store (the **stored original**) and c
 and stateless, so its CRC-32 is meaningful at any time: the kernel checks it at entry (via the hand-over record), in its idle audit
 (every 10 s: ≈ 0.39 ms at 144 MHz, ≈ 0.004 % of core A), and per operation before the rare heavy ones. A mismatch refuses the call
 (CORRUPT), the kernel reports and plans a reboot, and the next start-up reloads the stored original. PMU-SRAM is rejected (1,264 B free and
-surviving buys nothing), HIGHRAM is rejected (core B runs the file decoders next to it), reload-on-demand fits only DOOR-4's start, DOOR-6 and DOOR-8, and
+surviving buys nothing), HIGHRAM is rejected (core B runs hostile-file decoders next to it), reload-on-demand fits only DOOR-4's start, DOOR-6 and DOOR-8, and
 never the storage, clock or reset operations. Status: WORKING; not built.
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
 | F.B50004-1 | PMU-SRAM free: 0x0309FB00-0x0309FFEF = 1,264 B; 0x0309FFF0-0x030A0000 must not be used (the stock reboot flag area) (build map of munix@8e4d7b4) | [V MUNIX@8e4d7b4 component.toml buffer lists, soc/rknanod/soc.toml] | MUNIX@8e4d7b4 |
-| F.B50004-2 | HIGHRAM holds its contents only while PD_HIGH is powered and is where jobs parse file data today (the decoder modules, placed on core B) | [M REC:M3; D] | AP30-RECOVERY-RECORDS |
+| F.B50004-2 | HIGHRAM holds its contents only while PD_HIGH is powered and is where jobs read untrusted data today (the decoder modules, placed on core B) | [M REC:M3; D] | AP30-RECOVERY-RECORDS |
 | F.B50004-3 | The loader's RAM (stage C at 0x0304A000-0x0304E493, variables from 0x03088000, stack to 0x03090000) must hold no loaded image byte; the builder refuses such a layout | [V AP30-LOADER-STUDY § RAM footprint; V MUNIX@8e4d7b4 soc/rknanod/soc.toml loader_owned] | AP30-LOADER-STUDY |
 | F.B50004-4 | CRC-32 by table ≈ 11 cycles per byte: 5 KB ≈ 56 k cycles ≈ 0.39 ms at 144 MHz; one operation's code (≈ 300 B) ≈ 3.3 k cycles ≈ 23 µs | [D] | AP30-INTEGRITY-NOTES |
 | F.B50004-5 | The first stage today verifies each loaded blob with a CRC-32 and the slot's build id | [V MUNIX@8e4d7b4 soc/rknanod/first/first.c] | MUNIX@8e4d7b4 |
+| F.B50004-6 | The loader's USB-mode request buffer can overflow through its stack into PMU-SRAM (**original Hidizs firmware**) | [V AP30-LOADER-STUDY § USB mode] | AP30-LOADER-STUDY |
 | F.B50004-7 | Loading a service from storage into RAM takes 641-706 µs (19 of 19 and 11 of 11 runs); a door operation of similar size reloads in about that time plus its CRC | [M REC:M10a, REC:T26; D for the door] | AP30-RECOVERY-RECORDS |
 
 ## 3. Derivation
@@ -29,10 +30,10 @@ never the storage, clock or reset operations. Status: WORKING; not built.
 | Place | Survives | Room | Reachable by | If damaged | Verdict |
 |---|---|---|---|---|---|
 | ROM | fixed | 0 (nothing can be added) | — | — | impossible |
-| PMU-SRAM | watchdog, SYSRESETREQ; not power-off | 1,264 B free (F.B50004-1) | same as the kernel | reload at boot anyway | **no**: surviving buys nothing because the start-up reloads every boot, and the room is too small |
+| PMU-SRAM | watchdog, SYSRESETREQ; not power-off | 1,264 B free (F.B50004-1) | same as the kernel; also the loader's USB-mode overflow (F.B50004-6; **original Hidizs firmware**) | reload at boot anyway | **no**: surviving buys nothing because the start-up reloads every boot, the room is too small, and it sits in the loader's overflow path |
 | **Fixed SYSRAM block** (builder-placed) | loaded every boot | as needed (≈ 5-6 KB) | same as the kernel | refuse + planned reboot → reload | **recommended** |
 | Reload on demand into a shared window | — | the window at the time of use | same | reload again | only DOOR-4's start, DOOR-6 and DOOR-8 (≈ 2.2 KB with all of DOOR-4; ≈ 0.65-0.7 ms per load, F.B50004-7); never DOOR-1, 2, 5, 9, 15, nor DOOR-4's stop and hold |
-| HIGHRAM | while PD_HIGH on | — | same + core B (file decoders) | — | **no** |
+| HIGHRAM | while PD_HIGH on | — | same + core B (hostile-file decoders) | — | **no** |
 
 **Claim 1: the storage, clock and reset operations must be resident.** An operation that resets the storage host cannot be fetched from
 that storage: the fetch would need the controller it is about to reset, with the card perhaps in an uncertain state. A clock operation may
@@ -100,14 +101,18 @@ loader-owned range (F.B50004-3); never in the bank the memory manager may gate (
 | C.B50004-1 | the running door block | wild store, DMA, a trusted-image bug | header CRC, per-op CRC, audit | refuse + reboot → reload | checker for apps; builder caller scan (B5.00.05) |
 | C.B50004-2 | the stored original | a bad slot write | the start-up's CRC + build id | the other slot | slot write order (B7.00.03) |
 
-## 8. Open questions
+## 8. Protection and security
+Detection and repair, not prevention (B5.00.01). The CRC and build id detect accidents; a party that can write the slot can rewrite both
+(no boot-time authenticity, C11.04.04).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Audit cost on the device | T.S1-09 | ≈ 0.39 ms per 5 KB at 144 MHz | > 1 ms | audit period |
 | Damaged stored original in one slot (emulator) | T.B5.004-E | other slot boots | loop | E.B50004-2 |
 | Reload-on-demand of DOOR-6 under a storage write (emulator) | T.B5.005-E | USB start ≤ 2 ms late | enumeration failure | O.B50004-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.00.01 The set-up door: one checked interface for every hardware set-up, first and again](01-door-overview.md) — why structure, not isolation.
 - [B5.00.06 Versioning and discovery of the door: header, major/minor, probe, refusal](06-versioning-and-discovery.md) — the header fields and their rules.
 - [B4.00.01 The hand-over record: layout, and why each field crosses](../05-handover-record/01-record-layout.md) — `door_addr` and `door_crc`.
@@ -116,6 +121,6 @@ loader-owned range (F.B50004-3); never in the bank the memory manager may gate (
 - C2.01.01 The placement table: every region's bank, role and owner — where the builder places the block among the banks.
 - [B2.00.07 An own loader: the plan](../02-loader/07-own-loader-plan.md) — another possible place for the stored original.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 MUNIX@8e4d7b4; AP30-LOADER-STUDY (RAM footprint); AP30-RECOVERY-RECORDS (REC:M3); AP30-INTEGRITY-NOTES.

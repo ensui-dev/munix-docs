@@ -23,7 +23,7 @@ P → A (mute first) → S → D → X → I. Pin roles are **[M]/[V]** except w
 | F.020603-4 | Stock's board pin set-up (start routine) first parks the Bluetooth module (GPIO2_7 low, its UART pins low while it is off), then drives **POWERHOLD** high, sets PLAYON, the jack and card detects and the RTC bus as inputs, muxes the storage, LCD and card pins, keeps the backlight off, releases the LCD reset, **clears force_jtag**, muxes the I2S1A pins with the amplifier off and the DAC supply low, and ends with GPIO2_14 low and the source select on the RKNanoD path (pin levels per pin in § 2.1); pull words per the TRM reading (0 = on), contested in [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](02-pin-mux-and-pulls.md) | [V] | stock-V1.7.8 |
 | F.020603-5 | Loader stage C: GPIO2A_IOMUX = 0x3000_0000 (GPIO2_6 → GPIO), then POWERHOLD out 1 (GPIO2 direction and data bit 6 set early in stage C), so at image entry GPIO2_6 is a GPIO output driven high; UART1A TX on GPIO2_16 (banner at 115200, idles high); nothing else on GPIO2 is set | [V] | NOTES:loader |
 | F.020603-6 | Stock pin users after boot: the stock music start (GPIO1_4, GPIO0_12, GPIO2_1, GPIO2_2, GPIO2_14), the stock USB-mode entry (GPIO1_4, GPIO0_14, GPIO2_1, GPIO1_0, GPIO0_12), the stock charge start (GPIO1_0), BT overlay (GPIO2_7, 2_16, 2_17), the stock wheel poll (GPIO2_0, 2_9 by polling), the stock jack poll (GPIO2_8, 0_13), the stock card-detect check (GPIO0_11), the stock charge-full check (GPIO2_3), LCD reset (GPIO2_15), the stock power-key read = a level read of GPIO2_5 (high = pressed) | [V] | NOTES:hardware |
-| F.020603-7 | MUNIX's `board_early_init` (`boards/ap30/base/board.c:14-32`): GPIO0-2 gates/resets off; POWERHOLD output high **before** touching its IOMUX (relies on the loader's mux); IOMUX2A mask 0xCF00 (A4, A5, A7 → GPIO); BT power low; backlight low; `INTER_CON0 = RK_MASKED(1, 0)`; IOMUX2B B6/B7 → GPIO; A0, A5, B1 → GPIO; pulls off on 2_0, 2_5, 2_9 | [V] | munix@8e4d7b4 (code) |
+| F.020603-7 | MUNIX's `board_early_init` (`boards/ap30/base/board.c:14-32`): GPIO0-2 gates/resets off; POWERHOLD output high **before** touching its IOMUX (relies on the loader's mux); IOMUX2A mask 0xCF00 (A4, A5, A7 → GPIO); BT power low; backlight low; `INTER_CON0 = RK_MASKED(1, 0)`; IOMUX2B B6/B7 → GPIO; A0, A5, B1 → GPIO; pulls off on 2_0, 2_5, 2_9. Gaps: does not re-assert GPIO2_6's IOMUX (00) explicitly (after a warm reset by a foreign image it could be 01/10/11); does not write the remaining safe states of § 2.1 (left to each driver) **MUNIX, partly fixed** | [V] | munix@8e4d7b4 (code) |
 | F.020603-8 | MUNIX's `board_power_drop` (`board.c:47`) writes DR bit 6 = 0 via `gpio_write`: the only power-off writer; MUNIX's `rk_reboot` leaves pins untouched (POWERHOLD stays high through the reset: better than stock) | [V] | munix@8e4d7b4 (code) |
 | F.020603-9 | Board safe states from pad pulls with software absent (every GPIO an input with its pull after reset): GPIO2_6 POWERHOLD down → low = "do not hold power" (power follows key/VBUS); GPIO2_5 PLAYON down → not pressed; GPIO2_4 backlight down → dark; GPIO2_1 mute **up** → high = muted; GPIO2_2 DAC supply/reset down → DAC off; GPIO1_4 amp enable down → off; GPIO0_12 source select **up** → high = source away from the RKNanoD/CS43198 (the ALC5686 side); GPIO0_14 USB switch **up** → high = USB lines on the RKNanoD (recovery depends on it); GPIO2_7 BT power down → off; GPIO2_15 panel reset up → out of reset (neutral); GPIO2_14 up → high (neutral); GPIO1_0 down → low (charging works without driving it [M]); GPIO2_3 up → pull-up for the open-drain STAT | [V] [M] | DS-RKNanoD-1.8 pulls · REC:M4 · REC:M5 · REC:M7a · REC:M7b · fw |
 | F.020603-10 | GPIO0_12 high at reset selects the ALC5686's output path; the ALC5686 is powered from VBUS, so with USB present and the player rebooting the Realtek path is selected while the amp is off (GPIO1_4 low): still silent | [M] [V] [D] | REC:M7b · ALC5686 DS |
@@ -151,11 +151,20 @@ mute, DAC power, amp enable, source select, USB switch and BT power of this tabl
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.020603-1 | power state | the POWERHOLD pin's function, level or direction changed | after the fact only (boot without a clean-shutdown record) | restart by key | R.020603-3; [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md); [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../07-gpio/02-rmw-and-ownership.md) |
+| C.020603-1 | power state | the POWERHOLD pin's (GPIO2_6) function, level or direction changed (mux / DR / DDR) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | after the fact only (boot without a clean-shutdown record) | restart by key | R.020603-3; [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md); [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../07-gpio/02-rmw-and-ownership.md) |
 | C.020603-2 | audio enables | out-of-order or stray writes on GPIO1_4 / GPIO2_1 / GPIO2_2 / GPIO0_12 | heard; periodic compare against shadows | rewrite from shadows | R.020603-5 |
 | C.020603-3 | external chip state (BT, DAC) | back-powering through X-class or I2S pins | the chip does not answer or answers wrongly | full power-off of that chip with all its inputs low  | R.020603-4 |
 
-## 8. Open questions
+## 8. Protection and security
+Who can reach the pins: only through the GRF and GPIO registers ([A2.06.01 GRF: register map and write masks](01-registers.md) § 8, [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md) § 8). What a hostile pin write achieves per
+class: **P** power-off ([E]) or loader-recovery loss; **A** unmuted output at the DAC's level (hearing, C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit); **S** a torn
+NAND command; **D** a frozen or reset panel; **X** a back-powered BT chip; **I** a driven input fighting its source ([A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md)) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defence:
+the pin service is the only writer, with the builder-generated owner and input-only marks (R.020603-1, [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../07-gpio/02-rmw-and-ownership.md)); the safe states
+themselves make every reset silent (D2). Residual: a hung core with driven outputs (E-RST-2 in C7.09.04 Electrical quiet: no periodic I2C while music plays); a physical attacker with access to the board (**hardware**: no software can fix it).
+
+> ⚠ **Can make the player unusable until reset:** with this set, USB (loader USB mode included) stays dead until the 8 s Power hold cuts power.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Is GPIO1_11 (and EMMC D4-D7) connected?: pull off, read EXT_PORT bit 11 every 1 ms for 10 s | T.02.203-W | constant (driven externally) | random toggling: floating; keep pull on | R.020603-9 |
@@ -166,7 +175,7 @@ mute, DAC power, amp enable, source select, USB switch and BT power of this tabl
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](02-pin-mux-and-pulls.md) (mux options, pull mechanics), [A2.06.06 IO power domains of the pads (PMU, IO0, IO1, IO2) and their electrical facts](06-io-domains.md) (domains per pin), [A2.07.01 GPIO0 / GPIO1 / GPIO2: banks, registers, data and direction](../07-gpio/01-banks.md) (DR/DDR), [A3.00.04 Pin table (board view)](../../board/00-board/04-pin-table.md) (board pin table),
   [A3.00.06 Resets and safe states](../../board/00-board/06-resets-and-safe-states.md) (resets and safe states on the board).
 - Down: C1.01.04 Pins: functions, pulls and routes (GRF) (kernel pin interface), [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md) (entry hygiene: POWERHOLD, silence), C4.05.02 The power-off sequence (power-off sequence),
@@ -175,6 +184,6 @@ mute, DAC power, amp enable, source select, USB switch and BT power of this tabl
 - Sideways: [A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](07-mux-hazards.md) (mux hazards), [A2.10.03 Watchdog: what its reset resets and keeps](../10-watchdog/03-reset-scope.md) (watchdog reset scope, E-RST-1), [A3.02.02 RT6863: the enable line and the disputed mute line](../../board/02-rt6863-amplifier/02-enable-and-mute-lines.md) (amp enable and mute lines),
   [A3.04.07 Bluetooth module: power (GPIO2_7) and back-powering through the UART pins](../../board/04-ac6956c-bluetooth/07-power-and-back-powering.md) (BT back-powering), [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../../board/03-alc5686-usb-audio/05-usb-switch-7227.md) (USB switch 7227), R1.01.02 C-2 GPIO2_1 as the mute line, and GPIO1_4 on the Bluetooth path (C-2).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): DS-RKNanoD-1.8, munix@8e4d7b4, stock-V1.7.8, REC:M4, REC:M5, REC:M7a, REC:M7b, REC:T40.

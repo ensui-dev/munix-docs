@@ -67,14 +67,17 @@ saving in ≈ 2-8 ms [D]. The amplifier's own share is in [A3.02.04 RT6863: idle
 ## 7. Corruption modes
 None: energy states hold no data; a wrong state costs current, not integrity.
 
-## 8. Open questions
+## 8. Protection and security
+K3 can keep the DAC on (drain) or off (silence) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); neither is lasting harm, and nothing persists. No defence beyond one owner.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Real battery cost of each pause power-down step (F.030111-9) | T.03.022-B | a clear drop at the DAC step (7-15 mA) and another at the amplifier step | < 1 mA everywhere | R.030111-1 priority |
 | 1.8 V rail regulator type (LDO or buck) | T.03.035-C | a buck or an LDO found on the rail | — | D1 conversion |
 | Does GPIO2_2 remove VA, VD, VL and VCP (the off row's condition)? | T.03.002-C | the rails go with it | only RESET: the off figure does not apply | F.030111-3 use |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.01.04 CS43198: power-up and power-down sequences](04-power-sequences.md) — the sequences whose cost and timing are priced here.
 - [A1.01.01 Switching energy: αCV²f, short-circuit and glitch power, energy per core cycle](../../physics/01-cmos-and-logic/01-switching-energy.md) — the physics of the current.
 - A4.01.02 Per-chip power: what each part draws in each state — the device's energy figures per chip.
@@ -83,7 +86,7 @@ None: energy states hold no data; a wrong state costs current, not integrity.
 - [A3.02.04 RT6863: idle power, and when the amplifier may be off](../02-rt6863-amplifier/04-idle-power.md) — the amplifier's share.
 - [A3.04.09 Bluetooth module: energy by state](../04-ac6956c-bluetooth/09-energy.md) — the module's share while Bluetooth plays.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

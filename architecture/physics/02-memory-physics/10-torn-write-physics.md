@@ -145,7 +145,15 @@ whatever the battery level, and a battery floor below which no write starts; the
 | C.010210-3 | the internal chip's write after any soft reset | ROM/loader CMD0 without waiting for busy | CRC / sequence at next open | older copy | R.010210-3 |
 | C.010210-4 | user file data | cut while writing it (FAT has no checksum) | none | temporary name + rename: the old file stays | write-then-rename |
 
-## 8. Open questions
+## 8. Protection and security
+
+A power cut is available to anyone holding the player (the 8 s hold, pulling the battery); it is an availability and integrity hazard, not a
+privilege escalation, because every structure is designed for it (R.010210-1). The weakest path is a hostile native program, which can issue
+CMD0 or reset the chip during writes at will (no MPU): the rules here stop bugs, not K3 (C5.00.01; **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). The firmware slots are protected by the slot
+write order and the other slot (B7.00.03). **Persistence:** a torn structure persists until rewritten; a lost older page on a TLC card is
+permanent.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -155,7 +163,7 @@ whatever the battery level, and a battery floor below which no write starts; the
 | Spread of the external hold cut | the cut-timing measurement named in C-8 (C6.01.08) | ≈ 8 s ± small | a wide spread → a per-host fence | R.010210-4 |
 | Durability window | T.01.222-W (described in A1.02.09) | never lost for any τ | lost for small τ | A1.09.09 D |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.06 NAND cells: charge storage, program and erase](06-nand-cells.md) — ISPP and intermediate thresholds after a cut.
@@ -177,7 +185,7 @@ whatever the battery level, and a battery floor below which no write starts; the
   - [A1.09.09 Crash consistency: persistence models and atomicity by copies and logs](../09-mathematics/09-crash-consistency.md) — what the structures guarantee under this model.
   - [A1.08.04 Regulators: LDO vs buck, no DVFS, minimum battery voltage, hold-up time, no brown-out detector, the power latch](../08-energy-storage-and-heat/04-regulators.md) — hold-up, dropout and brown-out margins.
 
-## 10. Sources
+## 11. Sources
 
 - SD Physical Layer Simplified Specification 3.01 §§ 4.3, 4.3.3, 4.3.4, 4.6.2, 6.4.1.2, Table 4-29 (not held: [S SD301]).
 - Titan Micro TM3FxxxUXX SD NAND datasheet V1.5 § 2 p. 1.

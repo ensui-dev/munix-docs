@@ -19,7 +19,7 @@ chosen from the survival table, not by habit. Status: SETTLED (the absence is pr
 |---|---|---|---|
 | F.120301-1 | No reset-cause register, no brown-out detector, no clock-fail detector, no SRAM parity or ECC, no temperature sensor in the CRU, PMU, GRF or SRAM chapters | [V TRM-RKNANOD-V1.0 ch3-5 (absence; text search finds parity only for the UART)] | TRM-RKNANOD-V1.0 |
 | F.120301-2 | Reset sources: NPOR (glitch-filtered), the watchdog's reset (enters the reset tree at the CRU/IP stage, after the chip-reset stage), per-block soft resets, the global soft reset (CRU_GLB_SRST_FST_VALUE = 0xFDB9: all logic except GRF and GPIOs), SYSRESETREQ (core A's request) | [V TRM-RKNANOD-V1.0 ch3.4 fig 3-5] | TRM-RKNANOD-V1.0 |
-| F.120301-3 | Survival: PMU-SRAM kept over the watchdog reset and SYSRESETREQ, lost at power loss and the 8 s hold; REG3 kept over SYSRESETREQ, cleared by power loss, watchdog unknown; REG0-2, the GRF (force_jtag included), pin functions and GPIO2's levels kept over the watchdog reset, the global soft reset and SYSRESETREQ (measured); the CRU kept over SYSRESETREQ (derived from a failed reboot, see A2.00.12); GPIO0/1 and the CRU over the watchdog reset not measured | [M REC:M2, REC:M5b, REC:T40; D REC:M13a; U → T.02.010-W] | AP30-RECOVERY-RECORDS |
+| F.120301-3 | Survival: PMU-SRAM kept over the watchdog reset and SYSRESETREQ, lost at power loss and the 8 s hold; REG3 kept over SYSRESETREQ, cleared by power loss, watchdog unknown; REG0-2, the GRF (force_jtag included), pin functions and GPIO2's levels kept over the watchdog reset, the global soft reset and SYSRESETREQ (measured); the peripheral blocks kept over SYSRESETREQ, with core B and a DMAC1 channel running on (measured); the CRU kept over SYSRESETREQ (derived from a failed reboot, see A2.00.12); the watchdog reset and the global soft reset clear the peripheral blocks and hold core B, keeping the GRF's spare field and GPIO0's interrupt polarity (measured); GPIO0/1 levels and the CRU over the watchdog reset not measured | [M REC:M2, REC:M5b, REC:T40, REC:T39; D REC:M13a; U → T.02.010-W] | AP30-RECOVERY-RECORDS |
 | F.120301-4 | The external ≈ 8 s Power reset is power-on-class (clears REG3) | [M AP30-RECOVERY-RECORDS 2026-11-18] | AP30-RECOVERY-RECORDS |
 | F.120301-5 | A watchdog reset keeps GPIO2's levels (measured), so POWERHOLD stays high and a watchdog reset on battery is expected to reboot, not power off; had GPIO2 been reset, the rails would hold only ≈ 73 µs-0.33 ms, much less than ROM + loader time before the loader sets POWERHOLD again. The board-level result is still T.12.008-W | [M REC:T40; D rail hold-up; U → T.12.008-W (board)] | AP30-RECOVERY-RECORDS |
 | F.120301-6 | The watchdog's pre-warning interrupt cannot run in a lockup, with interrupts masked, or in a bus stall; unpowered targets and gated APB blocks read 0 and drop stores (REC:T22, REC:T35, REC:RESET-1), but a powered core-B target with its bus clock gated may stall (REC:M3 run 2, untested since: C-71) | [D from AMBA3-AHB-LITE transfer extension; ARMV7M-ARM-DDI0403E B1.5.15] | AMBA3-AHB-LITE, ARMV7M-ARM-DDI0403E |
@@ -50,8 +50,8 @@ although SRAM kept its content": a short cut or brown-out (a watchdog reset keep
 Breaks if: a firmware other than MUNIX ran in between and left force_jtag at 1 (stock clears it too, so only a non-clearing image breaks it).
 
 **Claim 3: the reset used for planned and fault reboots should be chosen from the survival table.** SYSRESETREQ (today, F.B60001-4) keeps
-the CRU, DMAs and I2S running, which forces two work-arounds: stop I2S and DMAC1 first, and park or hold core B. The global soft reset resets
-every peripheral, the DMACs and core B while keeping GRF and GPIO (so POWERHOLD and the silencing pins hold) and, because PMU-SRAM cells have no
+the CRU, the DMAs (a DMAC1 channel measured, REC:T39), core B (measured) and I2S running, which forces two work-arounds: stop I2S and DMAC1 first, and park or hold core B. The global soft reset resets
+every peripheral, the DMACs and core B (measured: the blocks cleared, core B held, the DMA off, REC:T39) while keeping GRF and GPIO (the GRF's spare field and GPIO0's interrupt polarity measured kept) (so POWERHOLD and the silencing pins hold) and, because PMU-SRAM cells have no
 reset input, the breadcrumb [D from F.120301-2]. It costs about one store instead of the teardown. SYS_REG0-2, the GRF and GPIO2's levels are measured
 to survive it (F.120301-3); whether SYS_REG3 and PMU-SRAM survive it is not measured, and the update trial depends on REG3 [U → T.13.002-W]. Until that test passes, SYSRESETREQ with the full teardown stays
 (B3.02.11); after it, the global soft reset becomes the preferred planned and fault reboot, and the watchdog's own reset remains the
@@ -83,7 +83,12 @@ backstop for stalls and lockups (C10.04.01) [D].
 ## 7. Corruption modes
 See B6.00.02 (the breadcrumb as read) and C10.08.01 (as written).
 
-## 8. Open questions
+## 8. Protection and security
+PMU-SRAM is writable by any native code: a trusted-image bug can forge a breadcrumb (e.g. fake a clean reset). So no safety limit depends on
+the class: the start limit on volume is applied at every start regardless (C7.09.02), and the class only chooses availability reactions (safe
+mode, slot switch).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | What a watchdog reset keeps: answered for REG0-2 and the GRF incl. force_jtag (kept, REC:T40); left: REG3, the CRU, GPIO0/1 | T.02.010-W (= T.12.005-W; ) | CRU mark gone, REG3 kept | REG3 lost | C-21 (GPIO0/1 part); the REG3 row of Claim 1 |
@@ -91,19 +96,19 @@ See B6.00.02 (the breadcrumb as read) and C10.08.01 (as written).
 | Global soft reset keeps SYS_REG3 and PMU-SRAM | T.13.002-W | both kept | either lost | R.B60001-2 |
 | A partial dip: one breadcrumb copy damaged | T.B6.001-W: bench supply dips of rising depth and length during a breadcrumb write (needs the bench supply, an open decision) | the older copy valid | both damaged or a garbage copy accepted | E.120301-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B6.00.02 Reading the evidence and classifying the last reset](02-classification.md) — the class table built from this evidence.
 - C10.08.01 Breadcrumb record: the reset evidence the kernel writes, two copies in PMU-SRAM — the writer side of the evidence.
 - [B4.00.01 The hand-over record: layout, and why each field crosses](../05-handover-record/01-record-layout.md) — where the entry evidence is handed to the kernel.
 - [A2.00.12 Reset survival matrix](../../chip/00-overview/12-reset-survival-matrix.md) — what each reset kind keeps.
 - [A2.05.04 PMU_SYS_REG0-3 and the boot markers in SYS_REG3](../../chip/05-pmu/04-sys-reg-boot-markers.md) — REG3's meaning.
-- A1.02.05 SRAM power-up state and data remanence — why a short cut keeps SRAM.
+- [A1.02.05 SRAM power-up state and data remanence](../../physics/02-memory-physics/05-sram-power-up-state-and-remanence.md) — why a short cut keeps SRAM.
 - [B3.02.11 Teardown before every planned reboot: silence, masters stopped, core B parked, storage quiet, CRU/GRF restored, marker, reset](../04-first-set-up/11-planned-reboot-teardown.md) — what SYSRESETREQ needs before it.
 - C10.04.01 Watchdog period design — the watchdog as the backstop.
 - C7.09.02 Start limit mechanism: the start clamp and the crash flag — the limit that never depends on the class.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch3.4 fig 3-5, ch3-5, ch4); ARMV7M-ARM-DDI0403E (B1.5.15); AMBA3-AHB-LITE (AMBA 3 AHB-Lite specification, transfer
-extension); AP30-RECOVERY-RECORDS (REC:M2, REC:M5b, REC:M13a, REC:T40); AP30-LOADER-STUDY; MUNIX@8e4d7b4 (soc/rknanod/system/system.c,
+extension); AP30-RECOVERY-RECORDS (REC:M2, REC:M5b, REC:M13a, REC:T40, REC:T39); AP30-LOADER-STUDY; MUNIX@8e4d7b4 (soc/rknanod/system/system.c,
 soc/rknanod/include/rknanod/pmu.h, boards/ap30/base/board.c).

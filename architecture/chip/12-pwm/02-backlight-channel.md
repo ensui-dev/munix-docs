@@ -10,7 +10,7 @@ pclk held constant (25 MHz today; 36 MHz at the PV-36 point). The LED driver lig
 the absolute pulse width, not the duty, the quantity to keep (the limit itself is the LED driver's, A3.08.01). The stock driver's
 control word sets the inactive level **low**, so a disabled channel turns the backlight **off**, not full on.
 Brightness changes write PERIOD/DUTY on the running channel in a safe order; the pad is a GPIO at the off level whenever the block
-is set up or torn down. Flash safety needs one owner and a rate limit. Status: facts SETTLED
+is set up or torn down. The channel can strobe the whole screen, so it is a physical-harm surface (C11.05.05 Photosensitive harm: backlight or screen flashing at 3-30 Hz; flash limits) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**; flash safety needs one owner and a rate limit. Status: facts SETTLED
 (TRM, stock image, today's code); the pulse limits WORKING until the LED-driver bench test.
 
 
@@ -76,11 +76,11 @@ GRF mux word) = 4 APB loads ≈ 8 pclk; once per second that is ~3·10⁻⁵ % o
 ## 4. Hardware constraints
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.021202-1 | PWM0 ch0 and its bit-band alias drive the whole screen at any frequency the block can make, 3-30 Hz included: flash safety (F.021202-19) requires exactly one owner for them | F.021202-19 | 0 at run time (checker range) | unsafe or wrong brightness | SETTLED (forced by F.021202-19 and the absent MPU) | C8.02.04 kernel-owned backlight policy (ownership); C5.03.01 the checker (address ranges) |
+| R.021202-1 | PWM0 ch0 and its bit-band alias drive the whole screen at any frequency the block can make, 3-30 Hz included: whoever can store to them can cause photosensitive harm, drain the battery or blank the screen (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**), so flash safety (F.021202-19) requires exactly one owner for them | F.021202-19, § 8 | 0 at run time (checker range) | photosensitive hazard, battery drain, blanking; unsafe or wrong brightness | SETTLED (forced by F.021202-19 and the absent MPU) | C8.02.04 kernel-owned backlight policy (ownership); C5.03.01 the checker (address ranges) |
 | R.021202-2 | Brightness changes write PERIOD/DUTY on the running channel in the safe order; a disable is never needed for a duty or frequency change | D2, A2.12.01 R.021201-1 | 0 B · ~8 B · ≈ 8 pclk per change · 0 | a 0.3-0.4 µs blip and a period restart per step | WORKING (C-24) | C1.01.11 pwm backlight contract |
 | R.021202-3 | A pclk change rescales every backlight pulse and gap; PERIOD/DUTY must be recomputed from microseconds for the new pclk, or pclk held at the value the backlight was computed for | D1 | 0 B · ~40 B [E] · one recompute + 2 stores per pclk change; 0 while pclk is held (PV-36) | screen dark (pclk up by ≥ 2×; [U] at 1.44×) or below 3 kHz and past the idle shut-off (pclk down) | WORKING | C4.01.01 clock handler (pclk is part of the operating point; a regime switch notifies the backlight driver); B5.01.02 door op 2 divider |
 | R.021202-4 | The pad is muxed to pwm0 only after the channel is enabled, and back to a GPIO at the off level before the channel is disabled or reset | D4 | 0 B · 0 · 1 GRF store per transition · 0 | a floating or wrongly-polarised pad during set-up; a flash if a future driver ever uses inactive_pol 1 | SETTLED (forced by F.021202-2, F.021202-4 and the mux) | C1.01.11 pwm backlight contract; B5.01.12 door op 12 PWM block start/stop |
-| R.021202-5 | Nothing in the block limits the rate of brightness change, so the single writer enforces one | F.021202-19 | one timestamp compare per call ≈ 10 cycles | flash limit not met | SETTLED (forced by F.021202-19 and F.021201-4) | C8.02.03 ordering and flash safety (the rate limit and its values) |
+| R.021202-5 | Nothing in the block limits the rate of brightness change: a caller can step it ≥ 3 times per second and make a flashing tool; a limit must be enforced in software at the single writer | F.021202-19 | one timestamp compare per call ≈ 10 cycles | the brightness interface itself becomes a flashing tool; flash limit not met | SETTLED (forced by F.021202-19 and F.021201-4) | C8.02.03 ordering and flash safety (the rate limit and its values) |
 | R.021202-6 | A stray store to CTRL, PERIOD, DUTY or the GPIO2_A4 mux field persists unnoticed (no parity, no lock); only a periodic read-back against a shadow detects it | C.021202-1..3 | 16 B shadow · ~40 B · 4 APB loads ≈ 8 pclk per check · 0 | a strobe or dark screen persists until the next brightness change | WORKING | C10.05.03 configuration scrubbing |
 | R.021202-7 | The backlight can be lit by a plain GPIO write (GPIO2_4 high, pad muxed as GPIO) without the PWM block or its clock | F.021202-1, F.021202-12 | 0 · ~12 B · 2 stores · backlight current while lit | a broken clock or PWM path leaves a panic screen dark | SETTLED (forced by F.021202-1) | C10 fault path (panic screen lit by GPIO, turned off after a timeout) |
 | R.021202-8 | The channel drives whatever pad the mux names; the wrong pad in a board description makes the PWM toggle an unrelated board signal | E.021202-9 | 0 at run time; one build-time check | a fast toggling board line (A2.12.03) | SETTLED (forced by the mux) | C13 builder board checks |
@@ -112,7 +112,7 @@ GRF mux word) = 4 APB loads ≈ 8 pclk; once per second that is ~3·10⁻⁵ % o
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
 | C.021202-1 | CTRL.pwm_en cleared | stray store | read-back (R.021202-6) | rewrite | single owner (R.021202-1). Effect: dark with both stock's and today's polarity (inactive low) |
-| C.021202-2 | wrong frequency | stray store | read-back compares with the shadow | rewrite | single owner |
+| C.021202-2 | PERIOD/DUTY/prescale/scale → a 3-30 Hz waveform | stray store (or a native app's store) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed** | read-back compares with the shadow | rewrite | single owner, **mandatory**: a safety hazard, not a nuisance |
 | C.021202-3 | frequency 100 Hz-3 kHz | stray store | read-back | rewrite | driver floor 3.75 kHz; visible / stroboscopic flicker otherwise [S IEEE1789] |
 | C.021202-4 | duty 100 % on | stray store / bug | brightness ≠ setting in the check | rewrite | battery drain and heat; at a near-empty cell a deeper sag (a level cap below a cell voltage is C8.02.04's) |
 | C.021202-5 | `pwm_mode` = 10 (capture) | stray store | CTRL check | rewrite | the pad's output enable is released → GPIO2_A4 floats → pull-down → off |
@@ -121,7 +121,20 @@ GRF mux word) = 4 APB loads ≈ 8 pclk; once per second that is ~3·10⁻⁵ % o
 | C.021202-8 | APB divider (CRU_CLKSEL1_CON bits 9:8, not a PWM register) changed | clock bug or stray store | — | recompute | R.021202-3: at a higher pclk the 6.7 µs pulse shrinks (dark at ≥ 2×) |
 | C.021202-9 | LED wear | long hours at high current | none | — | a chip fact (A3.08.01): irrelevant over the product's life |
 
-## 8. Open questions
+## 8. Protection and security
+- Code that reaches PWM0 (0x400F0000-0x400F0044, alias 0x43E00000-0x43E008FF [D]) can make the screen strobe at 3-30 Hz: a
+  **physical-harm** vector (photosensitive seizures), plus battery drain and blanking (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). At 30 cm the 2.0" screen subtends ~9.7°
+  diagonally [D: 2·atan(25.4/300)], close to the 10° field the guideline's area threshold uses, so the whole screen counts as a large
+  flash [D]. Containment: the addresses are kernel-only in the checker and the VM (C5.03.01), no run-time cost.
+- A hostile theme or app asking for "brightness" can only choose a level; the driver owns frequency and minimum pulse, and a rate
+  limit at the single writer (R.021202-5; values in C8.02.03) keeps the interface from becoming a flashing tool (none is built yet: **MUNIX, not fixed**). Timeouts always apply
+  (battery denial of service, C8.02.04).
+- Full-screen content alternation (not the PWM) can flash too; limiting it in the display service for VM apps by comparing mean
+  luminance of successive flushes is possible [D; usefulness U] (C11.05.05).
+- Weakest path: a kernel bug or core-B code (trusted, reaches every byte) still reaches the block; detection, not prevention, is the
+  read-back (R.021202-6). Persistence: none (the block resets with the IP logic).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021202-1 | T.03.021-W (bench): digital silence at a fixed volume; record the jack with an audio interface at 96 kHz while stepping the backlight 3.75 / 7.5 / 15 / 25 kHz and levels 100/60/20/floor | no line above the noise floor at f_pwm or its harmonics (or below −110 dBFS) | a line at f_pwm: ultrasonic PWM where possible becomes mandatory | O.021202-3, C8.02.02 |
@@ -130,13 +143,13 @@ GRF mux word) = 4 APB loads ≈ 8 pclk; once per second that is ~3·10⁻⁵ % o
 | Q.021202-4 | T.09.015-W (bench): scope GPIO2_4 and the LED current with single pulses 2-10 µs and gaps 100-500 µs, at room temperature and below 0 °C | turn-on delay 4-6 µs, shut-off 300-350 µs | other numbers: retune the minimum pulse and the 3.75 kHz floor | D1, D3; A3.08.02 |
 | Q.A21202-1 | T.09.014-W (same run, extra step): at pclk 36 MHz with today's 25 MHz-computed counts, does the 2.5 % level still light? | [U] (4.65 µs pulse) | — | R.021202-3 at the PV-36 switch |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.12.01 PWM block (PWM0 / PWM1)](01-block.md) — block facts, D2 pclk dependence, D3 write order; [A3.08.01 Backlight driver: identity and limits](../../board/08-backlight-driver/01-identity-and-limits.md) and [A3.08.02 Backlight driver: from PWM setting to LED current and light](../../board/08-backlight-driver/02-pwm-to-current.md) — the LED driver's minimum pulse and shut-off; [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) — the GPIO2_A4 mux field; [A2.07.02 GPIO: the read-modify-write hazard and one owner per pin](../07-gpio/02-rmw-and-ownership.md) — the direction-register read-modify-write in stock's start routine; [A2.04.06 Frequency-change procedure](../04-cru/06-frequency-change-procedure.md) — a divider step that moves pclk must re-time the backlight.
 - Up (physics): [A1.07.05 LED backlight and flicker: Talbot-Plateau, the driver's limits, IEEE 1789, PWM in the audio band](../../physics/07-electromechanics-and-perception/05-led-backlight-and-flicker.md) — flicker perception and risk bands.
-- Down: C8.02.01 Perceptual curve: brightness in perceived lightness, effective on-time with the driver's delay — brightness in perceived lightness; C8.02.02 PWM frequency: ≥ 3.75 kHz, pulse ≥ 6.7 µs, outside the audio band while playing — frequency by brightness band; C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second — on last, off first, the rate limit; C8.02.04 Kernel-owned backlight policy: programs cannot override it; C1.01.11 PWM for the backlight — the driver contract; [B5.01.12 PWM block start and stop for the backlight (door operation 12)](../../startup/07-door-operations/12-pwm-block.md) — PWM block start/stop; [A3.08.03 Backlight: energy](../../board/08-backlight-driver/03-energy.md) — current by level.
+- Down: C8.02.01 Perceptual curve: brightness in perceived lightness, effective on-time with the driver's delay — brightness in perceived lightness; C8.02.02 PWM frequency: ≥ 3.75 kHz, pulse ≥ 6.7 µs, outside the audio band while playing — frequency by brightness band; C8.02.03 Backlight ordering and flash safety: on last, off first; ≤ 3 luminance flashes per second — on last, off first, the rate limit; C8.02.04 Kernel-owned backlight policy: programs cannot override it; C11.05.05 Photosensitive harm: backlight or screen flashing at 3-30 Hz; flash limits — flashing as a harm; C1.01.11 PWM for the backlight — the driver contract; [B5.01.12 PWM block start and stop for the backlight (door operation 12)](../../startup/07-door-operations/12-pwm-block.md) — PWM block start/stop; [A3.08.03 Backlight: energy](../../board/08-backlight-driver/03-energy.md) — current by level.
 - Sideways: [A2.12.03 Spare PWM channels (PWM0 ch1-3, PWM1): why they stay off](03-spare-channels.md) — the other outputs; C10.05.03 Configuration scrubbing — periodic read-back.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch21.4.2 (CTRL field table), fig. 3-5 (reset tree); RK-DS-1.8 pin table (ball A3).

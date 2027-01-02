@@ -97,7 +97,13 @@ C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realte
 | C.030009-2 | panel registers (orientation, gamma, sleep) | a corrupted command byte on the write-only bus | none (no RD line) | blind re-assert of the panel's state | the refresh rule of A3.00.11; [A3.07.07 JD9853 panel: consequences of a write-only bus](../07-jd9853-panel/07-write-only-consequences.md) |
 | C.030009-3 | a card block at a wrong address | a corrupted command passing CRC7 (2^−7 per corrupted frame) | none directly; record CRCs later | redundant copies | R.030009-1 keeps error rates low |
 
-## 8. Open questions
+## 8. Protection and security
+I2C has no error detection, so any chip answer is untrusted input
+(C11.03.10 Bytes from the other chips: I2C answers, SD responses, ADC values — every value read
+from a chip is checked before use); a physical attacker on the buses (class K3 or above) can inject bytes without detection, and a
+wrong DAC or panel register persists only until the next re-assert. No software defence beyond read-back and plausibility checks.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | I2C rise time on both buses | T.03.007-W | crossing < 300 ns (external pull-ups ≲ 10 kΩ) | ≈ 1 µs (internal pulls only) ⇒ 100 kHz | R.030009-4 |
@@ -105,7 +111,7 @@ C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realte
 | Panel strobe margin | T.03.009-W | no wrong pixel at 1/2/1 | errors ⇒ the in-spec default stays | R.030009-6, C-48 |
 | The panel rail voltage vs its 3.3 V IOVCC maximum | T.03.004-B | VCC_1 ≤ 3.3 V | above 3.3 V | F.030009-11 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.04.03 Signal integrity: when a wire is a transmission line, and which AP30 buses are margin-limited](../../physics/04-buses-and-signals/03-signal-integrity.md) — the laws behind D1, D2, D5.
 - [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](../../physics/04-buses-and-signals/04-open-drain-and-i2c.md) — the law behind D3.
 - [A1.04.07 The i8080 parallel bus: strobe timing in hclk, monotonic safety, latency inflation, energy per byte](../../physics/04-buses-and-signals/07-i8080-parallel-bus.md) — the panel bus physics.
@@ -119,7 +125,7 @@ C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realte
 - [A3.00.11 ESD, connectors and EMC](11-esd-connectors-emc.md) — disturbances from outside.
 - [A3.05.02 TM3F04GUAI: write and read behaviour](../05-tm3f04guai-sd-nand/02-write-behaviour.md) — the internal chip's bus behaviour.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

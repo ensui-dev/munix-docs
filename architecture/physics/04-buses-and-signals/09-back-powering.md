@@ -124,7 +124,14 @@ power cycle with all inputs low. Latch-up is cleared only by removing power (F.0
 | C.010409-1 | a chip's internal state (DAC, Bluetooth module, card) | half-powered through its inputs; POR fails; half-reset | the chip does not answer or answers wrongly | power-off of that chip with all inputs low | R.010409-1, -4, -5, -6 |
 | C.010409-2 | chip silicon | latch-up from a pin beyond its rails | current draw, heat, a dead function; abnormal drain (cell voltage slope beyond the model) | only power removal (impossible with USB present) | R.010409-1 |
 
-## 8. Open questions
+## 8. Protection and security
+
+Self-harm by software is the relevant class: output contention and back-powering are reachable by any code that can write GRF/GPIO (no MPU).
+Containment: the board's pin table with allowed directions and levels, enforced by the pin driver ([A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md)
+R.010408-8); only the kernel writes those registers. No attacker advantage beyond denial of service and wear (C11.05.04 Pins and lasting hardware harm: outputs against external drivers; the panel's OTP; what can be lost for good). Residual: kernel
+bugs. Persistence: latch-up damage can be lasting; a half-powered state ends at the next real power cycle.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -133,7 +140,7 @@ power cycle with all inputs low. Latch-up is cleared only by removing power (F.0
 | Cost / effect of TX high into the unpowered Bluetooth chip | T.03.158-W | ≥ 0.1 mA / hundreds of mV on module VDD | no difference | the size behind R.010409-1 |
 | IO domain voltages | T.01.413-B | 3.3 V on all | a 1.8 V domain | § 3.1, § 3.3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](08-io-pads.md) — the pad's diodes and pulls; [A1.05.02 Latch-up: mechanism, triggers, and recovery only by power-off](../05-esd-latchup-emc/02-latch-up.md) — the latch-up mechanism and why only power removal
   clears it.
@@ -143,7 +150,7 @@ power cycle with all inputs low. Latch-up is cleared only by removing power (F.0
 - **Sideways:** [A1.04.05 UART electrical: oversampling tolerance, idle level, and framing by silence](05-uart-electrical.md) — the idle-high TX case in detail; [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](04-open-drain-and-i2c.md)
   — where the I2C pull-ups go; R1.01.02 C-2 GPIO2_1 as the mute line, and GPIO1_4 on the Bluetooth path — the mute-line conflict.
 
-## 10. Sources
+## 11. Sources
 
 - CS43198 DS1156F2 t1-1, t1-2, t3-2 p. 12, t3-3 p. 13, t3-11, t3-17, t3-20, § 5.2; RKNanoD DS V1.8 t2-2, t3-3 (preliminary); RKNanoD TRM V1.0
   ch. 10; ALC5686-CG Rev 0.10 (preliminary); SGM7227 DS Rev B.2; AC6956C DS V1.1 t2-1.

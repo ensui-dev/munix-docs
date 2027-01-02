@@ -96,8 +96,8 @@ pclk 25, ≈ 0.22 µs at pclk 36** per check [D from F.022301-16]; with the DMA-
 every 10 ms at pclk 25, i.e. 0.005 % of core A.
 
 **D7. Level of a "loud" fault.** What a stray I2S write can do to the ear is bounded by the DAC's digital volume, applied after the I2S
-inside the DAC ([A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](02-framing-and-formats.md) D6 gives the numbers on the AES17 scale): a wrong I2S setting is loud only at high volume settings, and the
-volume cap (C7.09.02 Start limit mechanism: the start clamp and the crash flag) is part of the defence.
+inside the DAC ([A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](02-framing-and-formats.md) D6 gives the numbers on the AES17 scale): the I2S rows are ear-safety issues only at high volume settings, and the
+volume cap (C7.09.02 Start limit mechanism: the start clamp and the crash flag) is part of the defence (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
 
 **D8. A set-up that did not take.** If `pclk_i2s1` were gated or SOFTRST0[4] still held, the configuring stores would vanish and the
 read-back would show the reset value or 0 [F.A22301-1]; nothing traps. The reset values of TXCR (0x0000000F) and CKR (0x00071F1F) are
@@ -115,7 +115,7 @@ non-zero and differ from the written values (0x1F, 0x0003_3F3F etc.), so one TXC
 | R.022301-6 | A W1C clear may still be in the write buffer at exception return: clears (TXUIC/RXOIC) by a word store, read back before returning if ever done from a handler | D2 | 0 · ~4 B · 1 APB load · 0 | one spurious re-entry | WORKING | C1.01.19 Sound port (I2S1) |
 | R.022301-7 | GPIO1_4 (I2S1A_SDI) is the amplifier enable: the I2S set-up never claims it | F.022301-11 | 0 · 0 · 0 · 0 | amp off abruptly (pop, silence) | SETTLED (forced by F.022301-11) | [A3.02.02 RT6863: the enable line and the disputed mute line](../../board/02-rt6863-amplifier/02-enable-and-mute-lines.md) |
 | R.022301-8 | No register reports a stray change: XFER, CKR, TXCR, DMACR must be compared with a shadow periodically (≈ 0.32 µs at pclk 25) together with the DMA-progress check of [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](04-start-stop-order.md) R.022304-6 | D6 | ~16 B · ~60 B · 4 APB loads per 10 ms · 0 | stray format/clock change heard until the next restart | WORKING | C10.05.03 Configuration scrubbing |
-| R.022301-9 | No MPU: the I2S0/I2S1 windows (0x40020000-0x4003FFFF) and their bit-band aliases must be kernel-only addresses for the checker and the VM | F.022301-17 | 0 run time · checker table entries · 0 · 0 | stream stopped or wrong | WORKING | C5.03.01 The checker in the kernel: passes, tables, where it runs |
+| R.022301-9 | No MPU: the I2S0/I2S1 windows (0x40020000-0x4003FFFF) and their bit-band aliases must be kernel-only addresses for the checker and the VM | F.022301-17, § 8 | 0 run time · checker table entries · 0 · 0 | DoS, pitch change, full-scale noise into the DAC (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | WORKING | C5.03.01 The checker in the kernel: passes, tables, where it runs |
 | R.022301-10 | I2S1 = line 32, I2S0 = line 33 (inverted): lines are indexed by table, not by 32 + instance | F.022301-18 | 0 · 0 · 0 · 0 | wrong line enabled | SETTLED (forced by table 2-1) | [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) |
 | R.022301-11 | The summary windows are unverified: only the detail-page data offsets (TXDR 0x24, RXDR 0x28) are used; the summary windows and reserved offsets are never accessed | F.022301-34/35 | 0 · 0 · 0 · 0 | unknown | WORKING | C1.01.19 Sound port (I2S1) |
 | R.022301-12 | With `pclk_i2s1` (CLKGATE8[2]) gated, stores are lost and reads return old values (APB precedent, F.A22301-1): the gate stays open while DMAC1 channel 5 is live or any core may touch the block | § 7 C.022301-5 | 0 · 0 · 0 · 0 | DMA words lost silently, a stalled or garbled stream; configuration silently not applied | WORKING | C4.02.07 Gate masks |
@@ -144,19 +144,33 @@ Block-level optimisations of the frame, the FIFO and the start path are in [A2.2
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.022301-1 | stream register state (XFER, CKR, TXCR, DMACR, INTCR) | a stray store | readback against the shadow (R.022301-8) | stream restart: mute → stop → re-init → start, ~20 ms | kernel-only addresses (R.022301-9) |
-| C.022301-2 | FIFO word alignment (L/R order) | a stray store into the FIFO: one extra word enters; from then on left and right are swapped while the FIFO never runs dry, plus one click [D] | not visible in any register; only audible | heals at the next underrun (an underrun re-aligns to the left slot [M REC:T10 2026-12-21]) or restart | R.022301-5, R.022301-9 |
-| C.022301-3 | interrupt service | the FIFO-empty interrupt enabled with its line on: an uncleared level → storm, lower priorities starved, core-A livelock | IRQ rate counter | watchdog; clear TXEIE | R.022301-4 |
-| C.022301-4 | amplifier enable | the amplifier-enable pad switched to an I2S function: the output becomes an input with its pull-down → amp off abruptly (pop, silence) | GPIO/mux readback | restore the mux | R.022301-7; GRF writes kernel-only ([A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md)) |
-| C.022301-5 | bus progress / stream | the I2S1 APB clock gated: by the APB precedent (F.A22301-1) core stores are lost and loads return old values without a stall; DMA writes to TXDR are lost the same way, so the FIFO is not refilled and the stream underruns or stops; whether the request line or the DMAC channel then hangs is [U] | XFER/TXCR readback shows nothing (old values); DMA progress check; underrun count | ungate + restart | R.022301-12; CRU kernel-only |
-| C.022301-6 | internal storage transfer | I2S1 routed to its other pad set, the SD NAND controller's pins: the storage bus is broken mid-transfer | storage errors ([A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../18-mshc/06-emmc-host.md)) | storage re-init; data maybe not | R.022301-3; GRF kernel-only |
-| C.022301-7 | I2S0 source selection | the I2S0 route select flipped: harmless for I2S1; switches I2S0's source for a capture user | — | rewrite | I2S0 untouched (R.022301-2) |
+| C.022301-1 | stream register state (XFER, CKR, TXCR, DMACR, INTCR) | a stray store (no MPU: any code on either core can form 0x4003xxxx) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | readback against the shadow (R.022301-8) | stream restart: mute → stop → re-init → start, ~20 ms | kernel-only addresses (R.022301-9) |
+| C.022301-2 | FIFO word alignment (L/R order) | a stray store to TXDR or its bit-band alias: one extra word enters; from then on left and right are swapped while the FIFO never runs dry, plus one sample of arbitrary value (a click up to full scale) [D] (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | not visible in any register; only audible | heals at the next underrun (an underrun re-aligns to the left slot [M REC:T10 2026-12-21]) or restart | R.022301-5, R.022301-9 |
+| C.022301-3 | interrupt service | `INTCR.TXEIE` = 1 with line 32 enabled: uncleared level → storm, lower priorities starved, core-A livelock (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | IRQ rate counter | watchdog; clear TXEIE | R.022301-4 |
+| C.022301-4 | amplifier enable | `GRF_GPIO1A_IOMUX` GPIO1_4 → mux 1 (I2S1A_SDI): the output becomes an input with its pull-down → amp off abruptly (pop, silence) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | GPIO/mux readback | restore the mux | R.022301-7; GRF writes kernel-only ([A2.06.07 GRF: mux values that fight external drivers or take a safety pin away](../06-grf/07-mux-hazards.md)) |
+| C.022301-5 | bus progress / stream | `CRU_CLKGATE8[2]` (pclk_i2s1) = 1: by the APB precedent (F.A22301-1) core stores are lost and loads return old values without a stall; DMA writes to TXDR are lost the same way, so the FIFO is not refilled and the stream underruns or stops; whether the request line or the DMAC channel then hangs is [U] (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | XFER/TXCR readback shows nothing (old values); DMA progress check; underrun count | ungate + restart | R.022301-12; CRU kernel-only |
+| C.022301-6 | internal storage transfer | I2S1 routed to its other pad set, the SD NAND controller's pins: the storage bus is broken mid-transfer, possible torn write (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) ⚠ **Can make the player unusable for good:** I2S1's outputs then drive against the SD NAND's lines, which can damage the pads, and a write broken mid-way can leave the internal flash torn. | storage errors ([A2.18.06 EMMC host (0x6003_0000): the internal SD NAND's controller](../18-mshc/06-emmc-host.md)) | storage re-init; data maybe not | R.022301-3; GRF kernel-only |
+| C.022301-7 | I2S0 source selection | `GRF_IOMUX_CON[12]` flip: harmless for I2S1; switches I2S0's source for a capture user (**app from storage: not reachable · native app built into the image: MUNIX, not fixed**) | — | rewrite | I2S0 untouched (R.022301-2) |
 | C.022301-8 | nothing persistent | the block holds no state across a power cycle | — | — | — |
 
 Consequences of wrong framing/clock values are in [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](02-framing-and-formats.md) § 7; threshold faults in [A2.23.03 I2S FIFO thresholds, DMA request and the FIFO deadline](03-fifo-thresholds.md) § 7; start/stop controls
 in [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](04-start-stop-order.md) § 7. PCM ring and descriptor corruption belong to the pipeline: C7.13.01 Audio corruption, C7.02.06 Verifying the DMA's descriptors, the channel and the I2S every block.
 
-## 8. Open questions
+## 8. Protection and security
+**Reach.** Any code on either core that can form 0x4002xxxx/0x4003xxxx or the bit-band aliases [F.022301-17] (no MPU [M REC:T0, REC:M3], no peripheral
+privilege [V absence: RKNanoD TRM V1.0 (no privilege or access check in any block chapter)]; no block refused an unprivileged read on the device [M REC:T34]); core-B code is the weakest path and reaches every byte. **What it can do:** stop audio (a stray XFER = 0 by an
+app stalled the stream for good in the emulator attack study [S emulator study]), retune it, swap channels, or inject full-scale noise into
+the DAC (rows in [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](02-framing-and-formats.md) § 7) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). **What it cannot do:** the I2S is a slave with request lines only [F.022301-43]; it is not a path to
+memory, secrets or code, and nothing persists past a restart. **Ear safety:** the worst I2S-only attack is full-scale noise at the I2S;
+its acoustic level is bounded by the DAC volume on I2C1 (an app raised that too in the same study, +40 dB), so the cap must be enforced
+where I2C1 is owned (C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back, C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit); the I2S readback (R.022301-8) catches
+format changes within one check period. **Defences and cost:** (1) no app access to APB peripherals at all (the software address rules,
+R.022301-9; the only real protection, zero run-time cost; attacker classes C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix); (2) readback + DMA-progress
+check ≈ 0.5 µs per 10 ms at pclk 25 (detection, not prevention); (3) the silencing line owned by the kernel and set in the panic path
+([B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md)); (4) CRU/GRF writes kernel-only. **Residual:** a kernel bug or core-B code (trusted, can write every byte)
+still reaches the block.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.022301-1 | T.A2.649-W (trial image): during a −40 dBFS 1 kHz tone at 48 kHz write CKR with MDIV 1 (separately TXCR with VDW 15) once, read back | readback unchanged, pitch and level unchanged | readback shows the new value, or the pitch doubles / noise appears | whether the TRM write gate protects the framing registers (F.022301-24/27; [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](02-framing-and-formats.md) § 7) |
@@ -165,22 +179,22 @@ in [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim
 | Q.022301-4 | T.A2.652-W: storage idle, tone playing on group A, set `GRF_IOMUX_CON[13]` = 1 with GPIO0A muxes untouched | no audible change (pad routing comes from the per-pin mux) | sound stops (the bit routes the block) | F.022301-38; C.022301-6 severity |
 | Q.022301-5 | T.A2.650-W: XFER = 0, CPU-write 10 words to TXDR, read TFL; pulse SOFTRST0[4]; read TFL; then hold reset, write TXCR = 0x1F, release, read TXCR | TFL 0 after the pulse; TXCR reset value (writes in reset ignored) | TFL 10 (reset keeps the FIFO) or TXCR 0x1F | F.022301-14, E.022301-6 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) — block list; [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) — PD_LOGIC; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — lines 32/33; [A2.00.07 DMA request lines](../00-overview/07-dma-request-lines.md) — requests 0-3;
   [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE8, SOFTRST0; [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md); [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md); [A2.06.02 GRF: pin multiplexer, route selects and pull resistors](../06-grf/02-pin-mux-and-pulls.md) and
   [A2.06.03 GRF: ownership and safe state of every bonded pin (56 pins)](../06-grf/03-pin-ownership-56-pins.md) — pad mux, pin ownership; [A2.00.09 Reach table: which master and core can reach each block](../00-overview/09-reach-table.md).
 - Down: [A2.23.02 I2S framing, formats and the clock chain (MCLK → SCLK → LRCK)](02-framing-and-formats.md) — frame and clock; [A2.23.03 I2S FIFO thresholds, DMA request and the FIFO deadline](03-fifo-thresholds.md) — FIFO and DMA request semantics; [A2.23.04 I2S start and stop order, reset re-entry and the GPIO1_0 MCLK claim](04-start-stop-order.md) — start/stop;
   C7.02.01 The FIFO deadline: the only hard deadline in the system; C1.01.19 Sound port (I2S1) — the I2S1 driver contract; C1.01.21 Unused blocks: the keep-off policy and the reasons — why I2S0 stays off; C4.02.07 Gate masks.
 - Sideways: [A2.24.01 ACODEC block: the internal codec, of which only the PLL is used](../24-acodec/01-block.md) — I2S0's internal partner; [A2.08.01 DMAC1: six channels, two masters, transfer types](../08-dmac/01-dmac1.md); [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](../11-timers/01-block.md) and [A2.12.01 PWM block (PWM0 / PWM1)](../12-pwm/01-block.md) — the same W1C rule;
-  [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md) — the DAC's side of the link; [A3.02.02 RT6863: the enable line and the disputed mute line](../../board/02-rt6863-amplifier/02-enable-and-mute-lines.md) — GPIO1_4; A2.00.10 Registers with whole-chip effects; C10.05.05 Interrupt storms: the breaker;
-  R3.00.12 Register index.
+  [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../../board/01-cs43198-dac/02-interfaces.md) — the DAC's side of the link; [A3.02.02 RT6863: the enable line and the disputed mute line](../../board/02-rt6863-amplifier/02-enable-and-mute-lines.md) — GPIO1_4; [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md); C10.05.05 Interrupt storms: the breaker;
+  C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit; R3.00.12 Register index.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch13 pp. 262-279 (13.1-13.5, fig. 13-1), ch3 CLKGATE8 (pp. 45-46), SOFTRST0 (pp. 48-49), fig. 3-4 (p. 23), § 3.7; ch4 GRF_IOMUX_CON (p. 96); tables 2-1, 2-2; fig. 1-1 (p. 16), fig. 2-1; table 5-1.
 - ARM-M3-TRM-r2p0 — § 4.1 table 4-2, § 4.2 (bit-band), table A-8.
 - STOCK-V1.7.8 — I2S set-up, configuration, rate and DMA-start routines; register-access list.
 - MUNIX@8e4d7b4 — soc/rknanod/i2s/i2s.c, soc/rknanod/i2s/include/munix/rk_i2s.h, services/player/player.c.
-- REC:T10 (2026-12-21), REC:M3b (2026-12-22), REC:M7b, REC:M7c, REC:M7d, REC:T22 (2027-01-01), REC:T0, REC:M3, REC:T35 (2027-01-01).
+- REC:T10 (2026-12-21), REC:M3b (2026-12-22), REC:M7b, REC:M7c, REC:M7d, REC:T22 (2027-01-01), REC:T0, REC:M3 (no MPU on either core), RK-TRM-1.0 (no privilege or access check in any block chapter), REC:T34 (2026-12-31), REC:T35 (2027-01-01).
 - Linux rockchip_i2s driver register layout ([S]).

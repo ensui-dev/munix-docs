@@ -89,14 +89,20 @@ the supply path).
 None at this level: identification errors corrupt documents, not data; R.030002-1 keeps a wrong part's figure from becoming a
 safety limit.
 
-## 8. Open questions
+## 8. Protection and security
+Unidentified parts on an I2C bus (U19?) or on the USB lines (U10, U22) could be unexpected listeners or drivers; none is known
+to be reachable by software. Bytes from any chip are untrusted input:
+C11.03.10 Bytes from the other chips: I2C answers, SD responses, ADC values — every value read
+from a chip is checked before use.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Is U9 a translator? | T.03.001-C | the SCLK path passes through U9 | direct SoC-DAC continuity | A3.00.08, the design-fault report |
 | U22 fitted? | T.03.038-C | fitted (grey body) | empty | parts list |
 | Unknown chips' roles and U19 on a used I2C bus | the tests listed in A3.17.01 | no reachable part | a part on I2C0/I2C1 | A3.17.01, an address reservation |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.01 Board overview](01-board-overview.md) — the map of the board and its block diagram.
 - [A3.17.01 Unidentified chips and the GPIO2_14 line](../17-unidentified-parts/01-unknown-chips-and-gpio2-14.md) — what is known of U9, U10, U14, U19 and the GPIO2_14 line.
 - [A3.17.02 U7 "A80Q": the analog audio switch ahead of the amplifier (candidate WSP6580Q)](../17-unidentified-parts/02-u7-a80q-audio-switch.md) — U7's marking, candidate and what it can do to the sound.
@@ -106,7 +112,7 @@ safety limit.
 - [A3.00.03 Nets](03-nets.md) — how the identified parts connect.
 - [A3.00.05 Power tree](05-power-tree.md) — the power parts (U11-U16, Q1, D1-D3) in their places.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

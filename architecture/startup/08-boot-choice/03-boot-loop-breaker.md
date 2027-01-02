@@ -5,7 +5,7 @@
 > **Not built yet:** this page is a plan, and plans can change.
 
 ## 1. Summary
-Question: a running image that crashes at every boot (a damaged or malformed input, a bad store, a defect found after acceptance) is never left
+Question: a running image that crashes at every boot (a hostile or damaged input, a bad store, a defect found after acceptance) is never left
 by the loader; how does the player get out of the loop, without a clock that survives the reset and without being outrun by a slow loop?
 Answer: the start stage keeps a **breaker count** in its attempt pair: it counts consecutive unclean boots (B6.00.02) with **no healthy run in
 between**. A run is healthy when the kernel has written HEALTHY into the breadcrumb: uptime ≥ T_min **and** the firmware has declared its boot
@@ -81,6 +81,7 @@ depends on it (F.120304-7; C7.09.02) [D].
 | E.120304-1 | a file on the card crashes the library scan at every boot | the 3rd unhealthy unclean boot selects safe mode, which skips card work (B6.00.05); the owner can remove the card | T.12.022-E |
 | E.120304-2 | an update passed acceptance but crashes later at every boot (home: E.120501-3 in C6.10.01) | safe mode offers the roll-back, subject to the floor | T.12.022-E |
 | E.120304-3 | repeated power cuts from a failing battery contact (no crash) | POWER_ON boots are not counted; a cut that keeps SRAM is POWER_ON by the short-cut rule (B6.00.02 Claim 4); residual: a watchdog reset that becomes a power-off (R.B60003-3) | T.01.804-W |
+| E.120304-4 | a hostile native app forges a clean breadcrumb (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | the breaker may be bypassed (availability); native apps from storage do not start today (only VM apps do) | T.B6.006-E |
 | E.B60003-1 | a crash reached 70 s into a library build, at every boot | counted at every boot (no HEALTHY before the scan finished); safe mode at the 3rd | T.12.022-E (extended with a file reached at 70 s) |
 | E.B60003-2 | an internal font, theme or index that crashes its reader at every boot | counted; safe mode uses only image resources (B6.00.05) | T.12.022-E (extended with a crashing internal font) |
 | E.B60003-3 | the kernel itself crashes before the milestone at every boot (a defect, not data) | safe mode crashes too; at count 5 the minimal path; if that fails, the computer path | T.B6.006-E |
@@ -92,19 +93,24 @@ None beyond the thresholds: the breaker costs one PMU-SRAM pair write per boot (
 ## 7. Corruption modes
 | C-id | What is damaged | How | Detection | Recovery | Prevention |
 |---|---|---|---|---|---|
-| C.120304-1 | a store whose content crashes its reader at boot | damaged or malformed data | the loop itself (count) | safe mode skips it; degraded mode of that store (C6.06.07) | total readers (C6.02.04) |
+| C.120304-1 | a store whose content crashes its reader at boot | hostile or damaged data (**MUNIX, not fixed**) | the loop itself (count) | safe mode skips it; degraded mode of that store (C6.06.07) | total readers (C6.02.04) |
 | C.B60003-1 | the attempt pair holding the count | torn write, wild store | magic + CRC per copy | the other copy; both bad → count from 0 (at worst one more round of 3) | two copies in the PMU-SRAM block (2 × 16 B beside the breadcrumbs, B4.00.01 Claim 4) |
 
-## 8. Open questions
+## 8. Protection and security
+The breaker limits a hostile file that crashes a parser (attacker class K1, the card) to a bounded number of boots (**MUNIX, not fixed**): availability, by detection
+and degradation, not prevention. Safe mode's input list (B6.00.05) closes the persistent variants (a kept theme or internal font that crashes at
+every boot). It cannot stop a native-code attacker who forges the breadcrumb (Claim 6; **app from storage: not reachable · native app built into the image: MUNIX, not fixed**).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Breaker in the emulator: a file that faults a service at boot; a file reached at 70 s; a crashing (not hanging) internal font | T.12.022-E (extended) | safe mode at the 3rd unhealthy boot in each case | the loop continues | R.120304-1, R.B60003-1 |
 | Spurious unclean-boot rate on the device | T.B6.005-D: count unclean classes over the device test campaigns without injected faults | p ≤ 10⁻² | higher (raise N_safe) | Claim 3 |
-| Kernel defect loops | T.B6.006-E | minimal path at count 5 | a path that loops without bound | E.B60003-3 |
+| Forged breadcrumb and kernel defect loops | T.B6.006-E | forged: loop continues (accepted); defect: minimal path at count 5 | a path that loops without bound | E.120304-4, E.B60003-3 |
 | Watchdog reset on battery | T.12.008-W | reboots (GPIO2 kept, REC:T40): R.B60003-3 dropped | off: R.B60003-3 built | R.B60003-3 |
 | A manual safe-mode gesture after the start screen | none until a gesture is decided | — | — | open decision (a safe-mode gesture) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B6.00.02 Reading the evidence and classifying the last reset](02-classification.md) — which classes count.
 - [B6.00.04 The start stage's attempt counter and slot switch (with a termination proof)](04-attempt-counter-and-slot-switch.md) — the counter for failures before main is good, and the trial's roll-back.
 - [B6.00.05 Safe-mode entry: when start-up chooses it, and what is skipped](05-safe-mode-entry.md) — what the start stage skips once SAFE_MODE_REQ is set.
@@ -116,7 +122,7 @@ None beyond the thresholds: the breaker costs one PMU-SRAM pair write per boot (
 - D1.00.01 Start cap and wait for Play: the values, and what counts as a start — the firmware policy formerly stated here.
 - [B2.00.05 The recovery path: D-pad Right + Power with USB, and the 8 s cut](../02-loader/05-recovery-path.md) — the way out the minimal path names.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-LOADER-STUDY; TRM-RKNANOD-V1.0 (ch3.7, timers); PCF8563-NXP-Rev11.1 ([S rel], VL bit); TM3F-V1.5 (100 K P/E with ECC);
 MUNIX@8e4d7b4 (products/ap30-player/main.c, soc/rknanod/system/system.c); AP30-RECOVERY-RECORDS (REC:T40).

@@ -43,7 +43,7 @@ the chip facts.
 
 **3.2 Damage radius on this chip.** The sector (certain), the page (read-modify-write inside the controller, size [U]), **no** paired-page
 radius if SLC [D from F.030503-6; U on SLC], the 128 KiB erase group (a merge in progress, F.030501-14), the controller's tables (whole chip).
-Consequence: a **32 KiB ring of settings slots shares one erase group**, so a ring protects against a torn slot, not a lost group; a
+Consequence: the **32 settings slots span 32 KiB and share one erase group**; the ring protects against a torn slot, not a lost group (**MUNIX, not fixed**); a
 second ring in another group does (C-10 settled: mirrored; C6.06.01 The settings store: the kernel's small whole-image store and its instances).
 
 **3.3 Why no warning can save a write.** Hold-up 73 µs ≪ 1-95 ms of busy (F.030503-14) [D]: no power-fail interrupt could finish a write, and
@@ -95,7 +95,14 @@ would prove nothing.
 | C.030503-4 | Data being programmed at an SoC reset | ROM / loader CMD0 | as C.030503-1 | as C.030503-1 | R.030503-3 |
 | C.030503-5 | Whole chip unusable | loss of the controller's tables (the SSD class of failure) | mount / boot failure | loader mode and a full restore from backup (if the controller still answers) | keep writes rare; backups off the device |
 
-## 8. Open questions
+## 8. Protection and security
+Software cannot cause a power cut except by resets: a reset loop during writes multiplies the exposure (K3 native code, or a bug). Defence:
+the reset path itself drains writes (R.030503-3); the boot-loop breaker ([B6.00.03 The boot-loop breaker](../../startup/08-boot-choice/03-boot-loop-breaker.md))
+stops repeated resets. A physical attacker can cut power at will (8 s hold, battery); the design must be safe against that anyway
+(R.030503-1/2). Cost: copies and CRCs. Persistence: a loss of the controller's tables is outside software control and permanent until a
+full restore.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Collateral loss per cut, readable garbage (F.030503-1, -15) | T.03.201-W | 59 cuts during commits, no change outside the target; torn target sectors old, new or unreadable | any foreign change (then no file writing on the internal volume, copies everywhere); a readable sector equal to neither (CRC on every own block mandatory: it is) | p, R.030503-1/2 |
@@ -104,7 +111,7 @@ would prove nothing.
 | Rail capacitance behind the 73 µs (F.030503-14) | T.03.035-C | 10-100 µF | — | § 3.3 (unchanged below 1 ms) |
 | Firmware-slot retention (bit rot, collateral) | T.03.206-W | idle-time CRC sweep of FW1 / FW2 on every boot for a month: 0 mismatches | any mismatch: refresh or reinstall policy | R.030503-7 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.02.10 Torn-write physics: what a power cut or reset does to a write in flight](../../physics/02-memory-physics/10-torn-write-physics.md) — what a cut program pulse leaves in the cells.
 - [A1.09.09 Crash consistency: persistence models and atomicity by copies and logs](../../physics/09-mathematics/09-crash-consistency.md) — the general theory behind § 3.1.
 - [A3.14.02 Hold-up time and the missing brown-out detector](../14-regulators-and-rails/02-hold-up-and-no-bod.md) — no power-fail warning on this SoC.
@@ -122,7 +129,7 @@ would prove nothing.
 - [A3.05.02 TM3F04GUAI: write and read behaviour](02-write-behaviour.md) — the busy times a cut can land in.
 - [A3.06.03 microSD cards: cards from other players](../06-microsd-cards/03-cards-from-other-players.md) — TLC / QLC cards, where paired pages do apply.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

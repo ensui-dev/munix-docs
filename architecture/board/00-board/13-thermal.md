@@ -73,13 +73,18 @@ behaviour. LCD response slows (ghosting) [S]. Crystal ppm shifts matter only to 
 ## 7. Corruption modes
 None specific to heat beyond the margin loss of A3.00.09 (CRC-detected on SD; visible on the panel).
 
-## 8. Open questions
+## 8. Protection and security
+None: heat is not reachable as an attack beyond "run the backlight and the output at full" (bounded by hardware foldback and the
+cell protection; nothing persists). Hearing safety at high output:
+C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit — what software could do to the listener's hearing.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Is PVTM a usable thermometer? | T.03.030-W | a monotonic drift of a few % over 30 min of charging + loud play + full backlight from cold | no change above noise | R.030013-3 |
 | Cell temperature limits (own sheet) | none (no data sheet) | — | — | F.030013-4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.08.05 Heat: sources, thermal resistance, case temperature, no sensor](../../physics/08-energy-storage-and-heat/05-heat.md) — the physics behind D1.
 - [A2.05.06 PVTM: the on-chip ring-oscillator monitor](../../chip/05-pmu/06-pvtm.md) — the ring oscillator of D2.
 - C4.06.03 Energy edge cases (E1-E33) — the power handlers' edge cases.
@@ -89,7 +94,7 @@ None specific to heat beyond the margin loss of A3.00.09 (CRC-detected on SD; vi
 - [A3.12.03 Charger: charge safety lives outside software](../12-charger/03-safety-outside-software.md) — why the charger protects itself.
 - [A3.00.09 Signal integrity](09-signal-integrity.md) — the margins that shrink with heat.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -28,7 +28,7 @@ Facts SETTLED ([V] TRM, [M] REC:M3, REC:T35); order WORKING (C-34).
 | F.020502-10 | The claim "the mailbox with PD_HIGH off hangs past the watchdog" is refuted (one run) **for PD_HIGH off only**: mailbox reads with PD_HIGH off returned 0 (REC:T35). It came from one early image (not rebuildable) read from a steady backlight; later runs found PD_HIGH on at entry, so that image ran with the domain on and `hclk_cal_core` gated, the untested case of F.020502-9: its possible stall stays open, not refuted | [M] [D] · [U] open | REC:T35 2027-01-01 · raw observation |
 | F.020502-11 | PD_HIGH is found **on** at image entry (value 7 = 1): the loader or ROM leaves it powered | [M] | REC:M3 |
 | F.020502-12 | Stock's PD_HIGH routine does a read-modify-write of PWRDN_CON bit 1; the start-up calls it to power PD_HIGH down (core B off at boot), the core-B power-up to power it up **without polling PWRDN_ST, without a delay, without read-back**, then turns the clock gates on; it works because ~5 µs pass before the first HIGHRAM store (a store before the power-up completes would be lost silently, REC:T35; one after power-up but before `hclk_cal_core` is ungated falls in the open case of F.020502-9, a possible stall) | [V] [D] | stock-V1.7.8 |
-| F.020502-13 | MUNIX `coreb.c` (`rk_coreb_power_on/off`): up = resets held, PWRDN_CON RMW, PWRDN_ST polled with a timeout (`wait_reg`), clocks, resets released; down = resets asserted (core B held), clocks gated, PWRDN bit set, poll | [V] | munix@8e4d7b4:soc/rknanod/coreb/coreb.c |
+| F.020502-13 | MUNIX `coreb.c` (`rk_coreb_power_on/off`): up = resets held, PWRDN_CON RMW, PWRDN_ST polled with a timeout (`wait_reg`), clocks, resets released; down = resets asserted (core B held), clocks gated, PWRDN bit set, poll. Missing as rules for callers: parking core B, stopping its DMA and the guard flag (§ 3.1 (a)-(c)) **MUNIX, not fixed** | [V] | munix@8e4d7b4:soc/rknanod/coreb/coreb.c |
 | F.020502-14 | PMU_INT_ST bit 6 `cal_core_sleep_status` exists ("core B in sleep"); its behaviour is untested | [V] [U] | TRM-RKNanoD-1.0 ch5.4 |
 | F.020502-15 | Core B reaches PD_LOGIC and core A reaches PD_HIGH through an async AHB-to-AHB bridge | [V] | TRM-RKNanoD-1.0 fig. 1-1, ch3.7 |
 | F.020502-16 | Core B from reset release to READY: 36 µs after its image is loaded (REC:M3; core-B clock of that run not stated [U]); 84 µs at core-B 48 MHz (REC:M3b, 2026-12-22). These are components of a restart, not its cost; the one reconciled table (power-up, dispatcher copy, release → READY, module load, each with its clock and record) is C3.06.12 | [M] | REC:M3 · REC:M3b |
@@ -110,7 +110,13 @@ Forced by the facts above; no design choices. Each row names the document that a
 | C.020502-1 | HIGHRAM (lost anyway) and any SYSRAM word core B was writing (shared rings) | torn PD_HIGH cut | generation counter mismatch | discard core-B-written regions | R.020502-5; § 3.1 (a)-(c) |
 | C.020502-2 | the in-flight transfer, the bus | PD_HIGH powered off while core B, DMAC2, HIFIACC or a core-A HIGHRAM access is in flight | silent in the measured case (zeros, lost stores: REC:T35); watchdog after a stall [U]; PWRDN_ST mismatch | reset | § 3.1 quiescence; poll with timeout |
 
-## 8. Open questions
+## 8. Protection and security
+Any principal that can store to PMU_PWRDN_CON (K3, a DMA descriptor reaching the PMU bus) can kill core B and make every later
+unguarded access read 0 and lose its stores (or stall, clock-gated case [U]) (availability and integrity) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defence: PMU never mapped for non-kernel code, DMA exclusion ([A2.05.01 PMU registers, owners and status](01-registers.md) R.020501-3), single
+owner (R.020502-6), PWRDN_CON in the idle audit (detection, [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md)). Core B, which runs hostile-file decoders, has no path to its own
+power switch. Cost: zero beyond the kernel-only rule.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Does INT_ST bit 6 follow core B's WFI? | T.02.183-W | core B alternates WFI (woken by mailbox) and a busy loop; core A samples bit 6 1,000 times per phase: 1 in WFI, 0 when busy | constant (it reflects only SLEEPDEEP or the flow) | whether step (a) can confirm "core B parked" in hardware |
@@ -119,12 +125,12 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.01.05 Power gating and retention: domain switch-off, state loss, in-rush; SRAM retention gated vs powered off](../../physics/01-cmos-and-logic/05-power-gating-and-retention.md) (power gating and retention), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains), [A2.05.01 PMU registers, owners and status](01-registers.md) (registers), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) (hang on a gated target).
 - Down: C3.06.09 Power of the second core: the CPU handler owns PD_HIGH; the guard flag (core B power and PD_HIGH), C3.06.12 Starting a core: the kernel's half (control block, READY protocol, the start code on core B) (core-B start sequence), C4.01.06 Quiesce path: what the kernel stops before a domain, a bank or the PLL changes under live masters (quiesce path), C4.05.01 State machine (power states).
 - Sideways: [A2.09.03 Mailbox: interrupt routing, clocks and power dependence](../09-mailbox/03-routing-and-power.md) (mailbox routing and power), [A2.08.02 DMAC2: two channels on the core-B side, HIFIACC use](../08-dmac/02-dmac2.md) (DMAC2), [A2.25.03 HIFIACC failure, reset and residue](../25-hifiacc/03-failure-and-reset.md) (HIFIACC reset), C2.01.04 PMU-SRAM: one allocation (PMU-SRAM allocation), C10.03.01 Stuck bus: the access that never completes
   (stuck bus).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:M3, stock-V1.7.8, munix@8e4d7b4, REC:T35, REC:T22, REC:M3b.

@@ -71,18 +71,23 @@ nothing measurable on a healthy bus.
 | C.021809-2 | the card's state | data phase run after a corrupted CMD25 response (F.021809-9) without a stop | CMD13 state 6 | F1 | R.021809-2 |
 | C.021809-3 | the block being programmed | a missing event read as "card silent" → re-identify → CMD0 under busy | later read-back | none | R.021809-1 + [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) R.021805-3 |
 
-## 8. Open questions
+## 8. Protection and security
+These are reliability faults of the IP. Their security relevance is indirect: a hostile card can trigger the same paths deliberately
+(never answer, hold busy, corrupt a CRC), so the covers double as denial-of-service bounds ([A2.18.07 SDMMC host (0x6002_0000): the microSD slot's controller](07-sdmmc-host.md) § 8) (**app from storage: MUNIX, partly fixed · native app built into the image: MUNIX, partly fixed**). Weakest path and
+persistence: as the host's ([A2.18.08 MSHC stray stores and dangerous commands](08-stray-stores-and-dangerous-commands.md) § 8); a fault here leaves nothing persistent except through C.021809-3.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021809-1 | T.A2.620-H (host-side analysis of device logs, no device write): count software-limit expiries per fault class in the block server's statistics over long playback and copy runs | zero or rare missing-event expiries | frequent missing command-done / data-over → the Rockchip fault is present on the RKNanoD; shorten limits to keep the stall budget | F.021809-13; limits in C6.01.04 Every storage wait is bounded, and waits sleep |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.18.02 MSHC command path (CMD register, start bit, HLE, STATUS, timeouts)](02-command-path.md) — command path, busy, timeouts; [A2.18.05 MSHC interrupts and errors (RINTSTS bits, HTO, FRUN, SBE, recovery state machine)](05-interrupts-and-errors.md) — error bits and recovery; [A2.18.03 MSHC data path (FIFO, DMA interface, block sizes, bus width)](03-data-path.md) — FIFO, HTO.
 - Down: C6.01.04 Every storage wait is bounded, and waits sleep; C6.01.05 Recovery from an uncertain card state; C1.01.15 Storage host for the internal flash (EMMC controller),
   C1.01.16 Storage host for the card slot (SDMMC controller).
 - Sideways: C10.05.01 The SoC fault catalogue — the chip-wide fault list; C6.01.07 The stall budget and the pacing of work that can wait — how long a limit may hold a host.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 — ch10.4 TMOUT, FIFOTH, CMD bit 13; ch10.5.2; "Error Handling" note.

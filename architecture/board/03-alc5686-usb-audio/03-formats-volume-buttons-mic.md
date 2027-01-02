@@ -45,7 +45,7 @@ So no wheel volume without a USB audio class on the RKNanoD itself (the alternat
 | --- | --- | --- | --- | --- | --- |
 | R.030303-1 | In DAC mode no RKNanoD-side action changes the level the ALC5686 outputs: the wheel has nothing to act on (what the product says about it: D1.00.04 USB DAC hearing policy: the computer sets the level, the player keeps the first sound and the new ear; what the keys do: C9.04.04 Keys and wheel in USB DAC mode: no level lever, so the amplifier waits for a key) | D2 | 0 · 0 · 0 · 0 | a wheel that seems broken | WORKING |
 | R.030303-2 | Any statement of DAC-mode rates must come from the chip's declared descriptors (T.03.131-D), never from the data sheet's 8-384 kHz ability | F.030303-1, F.030303-4 | 0 · 0 · 0 · 0 | wrong product statements | WORKING |
-| R.030303-3 | The microphone is reachable only by the computer, and only while GPIO0_14 = 0 (USB DAC mode) ([A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md)) | F.030303-11 | 0 · 0 · 0 · 0 | the microphone present outside USB DAC mode | WORKING |
+| R.030303-3 | The microphone is reachable only by the computer, and only while GPIO0_14 = 0 (USB DAC mode); guarding that switch is the privacy boundary ([A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md); the policy: C11.03.14 The USB switch and the microphone) | F.030303-11 | 0 · 0 · 0 · 0 | a room microphone on the owner's computer without the owner knowing (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | WORKING |
 
 ## 5. Edge cases
 | id | situation | required behaviour | test id |
@@ -59,24 +59,31 @@ None: the chip's behaviour is its firmware's; the RKNanoD has no lever on it (D2
 ## 7. Corruption modes
 None on our side: nothing of ours is stored in or by the chip.
 
-## 8. Open questions
+## 8. Protection and security
+The ALC5686 enumerates HID on its own firmware (headset buttons); that interface is outside MUNIX. The microphone can be made to appear on
+the owner's computer by any code that switches GPIO0_14 (attacker class K3) without the owner entering DAC mode (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); the defence is in
+[A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md) and C11.03.14 The USB switch and the microphone. Persistence: none; the exposure ends
+when GPIO0_14 returns to 1 or at any reset.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Declared rates, HID usages, feature unit | T.03.131-D | save `lsusb -v -d 0bda:4a35` and `/proc/asound/card*/stream0` (serial removed; no flash write): 48 kHz / 24 bit highest | a higher rate → the limit is the host's | R.030303-2, F.030303-9 |
 | DAC-mode level against local playback | T.03.134-B | host full-scale 1 kHz, AC voltmeter at the jack: ≈ 6.6 dB below stock high-gain local full scale | equal level → different gain per input | D1 |
 | Does any U5 pin reach the SoC or the DAC's I2C? | T.03.139-C | no continuity | continuity → a control path may exist | D2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](01-identity-and-role.md) — what the chip is and where its sound goes.
 - [A3.03.06 Could the ALC5686 feed the CS43198? (48 kHz only, not on this board)](06-feeding-the-cs43198.md) — why the 48 kHz-only I2S route is not used on this board.
-- [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md) — the switch that connects the chip to the computer.
+- [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](05-usb-switch-7227.md) — the switch that exposes the chip and its microphone to the computer.
 - [A3.02.01 RT6863: identity, outputs and the level it can deliver](../02-rt6863-amplifier/01-identity-and-outputs.md) — the amplifier after U7, with no gain pin.
 - [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../01-cs43198-dac/02-interfaces.md) — the main DAC's interfaces, for the level comparison.
 - C9.04.04 Keys and wheel in USB DAC mode: no level lever, so the amplifier waits for a key — what the player's keys and wheel do in DAC mode.
 - C9.02.07 A USB audio class on the RKNanoD itself: FIFO layout, endpoint budget, the ≤ 250 µs deadline — the RKNanoD's own USB audio class as the alternative.
+- C11.03.14 The USB switch and the microphone — the privacy rule for the microphone.
 - D1.00.04 USB DAC hearing policy: the computer sets the level, the player keeps the first sound and the new ear — the product's text and hearing rules in DAC mode.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

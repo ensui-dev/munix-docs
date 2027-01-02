@@ -23,8 +23,8 @@ reading the loader and the ROM; the table is WORKING.
 | F.B00002-4 | Loader stage A: clears SHCSR, stops SysTick, disables every NVIC line; APLL 48 MHz (REFDIV 1, FBDIV 32, POSTDIV 4 × 4, VCO 768 MHz), pclk /2, fixed 1 ms, lock bit never read; returns to the ROM | [V AP30-LOADER-STUDY § hardware bring-up] | AP30-LOADER-STUDY |
 | F.B00002-5 | Loader stage C: SAR-ADC started (10 ms); SPI-flash probe (EMMC D4-D7 muxed to the SFC meanwhile); internal card identified at 375 kHz then 24 MHz, 1-bit, interrupt-driven PIO, no clock gates or resets opened, waits without timeout, CMD0 sent without a busy check; POWERHOLD (GPIO2_A6) output high; UART1A TX on GPIO2_C0 with a banner and one line per SD command; the button check; the slot choice; MUNIX's first stage copied one sector per command, its bss zeroed byte by byte; a reset pulse that does not reset the EMMC host | [V AP30-LOADER-STUDY § main flow, § hardware bring-up] | AP30-LOADER-STUDY |
 | F.B00002-6 | Handed to the image by the loader: GPIO2_A6 (POWERHOLD) output high; GPIO2_C0 UART1A TX; the EMMC pins and EMMC_RSTN in their function; no other pin, pull or direction changed from reset; USB untouched; PRIMASK 0; SHCSR 0; SysTick off; every NVIC line disabled, pending bits possibly set; VTOR = the image table; APLL 48 MHz (VCO 768 MHz), pclk /2; REG3 = 0x18DF or 0x18CF (0x18EF after a failed FW2 try); no power-domain, watchdog or LDO register written; no watchdog running | [V AP30-LOADER-STUDY § handed to the image] | AP30-LOADER-STUDY |
-| F.B00002-7 | The loader's RAM during the load: 0x0304A000-0x0304E493 (code, data), 0x03088000-0x030880E7 (variables), ≈ 0x0308F800-0x0308FFFF (stack); in USB mode also 0x030880E8-0x03088173 and a buffer from 0x03088174 that can overflow into PMU-SRAM ⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer (about 62 sectors or more) overwrites its live stack and wedges it. Holding Power for about 8 s restarts the player; send at most 16 sectors per command.; nothing of the loader stays resident: all RAM is free for the image | [V AP30-LOADER-STUDY § handed to the image] | AP30-LOADER-STUDY |
-| F.B00002-8 | SYSRESETREQ is believed to reset neither the CRU nor the peripherals or GPIO0/1 (inferred from a failed reboot and from stock restoring them before its reboot; a canary test is queued); the global soft reset keeps GRF and GPIO; measured across SYSRESETREQ, the global soft reset and the watchdog: the GRF (pin functions), GPIO2's levels and PMU_SYS_REG0-2 are kept; the watchdog's effect on GPIO0/1 and the CRU is unmeasured | [D from REC:M13a; V TRM-RKNANOD-V1.0 fig 3-5; M REC:T40; U] | A2.00.12 |
+| F.B00002-7 | The loader's RAM during the load: 0x0304A000-0x0304E493 (code, data), 0x03088000-0x030880E7 (variables), ≈ 0x0308F800-0x0308FFFF (stack); in USB mode also 0x030880E8-0x03088173 and a buffer from 0x03088174 that can overflow into PMU-SRAM (**original Hidizs firmware**) (⚠ **Can make the player unusable until reset:** a loader USB-mode request longer than the loader's buffer, about 62 sectors or more, overwrites its live stack and wedges it; holding Power for about 8 s restarts the player; send at most 16 sectors per command); nothing of the loader stays resident: all RAM is free for the image | [V AP30-LOADER-STUDY § handed to the image] | AP30-LOADER-STUDY |
+| F.B00002-8 | SYSRESETREQ resets neither the peripheral blocks (GPIO0's interrupt polarity included) nor core B, and a DMAC1 channel runs on (measured, REC:T39); that it leaves the CRU too is inferred from a failed reboot and from stock restoring clocks and soft resets before its reboot (that restore leaves out the USB PHY: stock's reboot into loader USB mode leaves the PHY suspended and the loader invisible on USB, a stock defect; a canary test for the CRU is queued); the global soft reset keeps GRF and GPIO; measured across SYSRESETREQ, the global soft reset and the watchdog: the GRF (pin functions), GPIO2's levels and PMU_SYS_REG0-2 are kept; the watchdog and the global soft reset clear the peripheral blocks and hold core B, keeping the GRF's spare field and GPIO0's interrupt polarity (REC:T39); the watchdog's effect on GPIO0/1 levels and the CRU is unmeasured | [M REC:T39; D from REC:M13a; V TRM-RKNANOD-V1.0 fig 3-5; M REC:T40; V AP30-STOCK-FW + M device V1.8.3, 3 of 3 (stock PHY defect); U] | A2.00.12 |
 | F.B00002-10 | After a power-on the USB PHY's GRF controls read USBPHY_CON0 0x8518, CON1 0xE007, CON2 0x02A7, CON3 0x0200, CON6 0x0005, UOC_CON1 0, UOC_CON2 0x0008 (ID pull-up on); four differ from the TRM's reset values, and the loader's USB needs UOC_CON2 bit 3 = 1 | [M REC:T40] | A2.06.05 |
 | F.B00002-9 | PMU-SRAM survives the watchdog reset and SYSRESETREQ and is lost at power-off; SYSRAM cells keep their contents over every reset but power loss | [M REC:M2, REC:M5b; D] | AP30-RECOVERY-RECORDS |
 | F.B00002-11 | Reset to first-stage entry ≤ 0.42 s in one device run; the 51-run median of a restart gives 0.28-0.38 s | [M; D] | AP30-EMU-TIMELINE-2026-12 |
@@ -87,7 +87,11 @@ contributes nothing MUNIX chooses (B1.00.02) [D].
 | C.B00002-1 | the first stage's bytes in RAM | a DMA channel of the previous run writing while the first stage is loaded | the first stage's self-check | other slot / reboot | the teardown before every reset MUNIX causes (B3.02.11) |
 | C.B00002-2 | an internal-flash block in flight | the loader's CMD0 after a watchdog reset or power loss during a write | store CRCs | store recovery | the teardown waits for busy before every reset MUNIX causes (B3.02.11); only an own loader can add the busy check (B2.00.08) |
 
-## 8. Open questions
+## 8. Protection and security
+The loader prints its banner (build date, version, boot device) into the Bluetooth module's receive line on every boot; the loader area is
+hidden from the file layer only. The ROM authenticates nothing; the only immutable code is the ROM (B1.00.01).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Clock registers at first-stage entry | T.S1-06 | CLKSEL0[3:0] = 0, APLL 48 MHz normal | other | § 3.1 row 1 |
@@ -95,14 +99,14 @@ contributes nothing MUNIX chooses (B1.00.02) [D].
 | SYSRESETREQ really a system reset? (canary; the GRF part answered: kept, REC:T40) | T.B3.019-W (CRU part) | CRU canary kept, core restarted | canary cleared | § 3.1 column 2 |
 | The watchdog and GPIO0/1, CRU (GRF, pin functions, GPIO2 levels, SYS_REG0-2: kept, REC:T40) | T.S1-03 (narrowed) | reset | kept | the watchdog column (not in the table until GPIO0/1 and the CRU are measured) |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B1.00.02 The mask ROM as a start-up place: what it can do, what depending on it costs](../01-mask-rom/02-rom-as-a-place.md) — what the ROM can and cannot contribute.
 - [B2.00.01 The stock loader as a function, and the state it leaves](../02-loader/01-loader-as-a-function.md) — the loader's behaviour in full.
 - [B3.01.07 Bring-up, teardown, power-off, reboot and panic orders with an owner per step](../03-start-stage/07-bring-up-order.md) — the start stage's steps with owners.
 - [B0.00.04 Who sets up what: per resource, today's owner, the proposed first set-up, the door operation, the kernel's decision and operation](04-who-sets-up-what.md) — the resulting split per resource.
 - [A2.00.12 Reset survival matrix](../../chip/00-overview/12-reset-survival-matrix.md) — what survives which reset, per block.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 TRM-RKNANOD-V1.0 (ch3.7, ch4, ch5.4, fig 3-5); DS-RKNANOD-V1.8 [V prelim]; AP30-LOADER-STUDY (main flow, hardware bring-up, handed to the
-image, boot ROM dump); AP30-RECOVERY-RECORDS (REC:R0, REC:M2, REC:M4, REC:M5, REC:M5b, REC:M7a, REC:M7b, REC:M13a, REC:T40); AP30-EMU-TIMELINE-2026-12.
+image, boot ROM dump); AP30-RECOVERY-RECORDS (REC:R0, REC:M2, REC:M4, REC:M5, REC:M5b, REC:M7a, REC:M7b, REC:M13a, REC:T40, REC:T39); AP30-EMU-TIMELINE-2026-12.

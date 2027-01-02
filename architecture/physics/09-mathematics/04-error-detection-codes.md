@@ -114,7 +114,7 @@ any target there is exactly one window value. ∎
 **Consequences.** CRCs (RKCRC32 of images, CRC-32 of settings slots, the monitor's CRC) detect accidents only. A check against a party uses a MAC
 (HMAC-SHA-256/128: forgery ≤ q · 2⁻¹²⁸ + PRF advantage, F.010904-10) or a signature (A1.09.05). Where the question is **identity** ("is this exactly
 the file Hidizs published / we built?") SHA-256 is needed: the official-image list, a signed manifest listing each blob's SHA-256, app containers
-(F.010904-9). Where a device-keyed MAC applies is C-42 (the key's life cycle is open); the algebra here
+(F.010904-9). Whether MUNIX-written files on user-writable volumes also get a device-keyed MAC is C-42 (the key's life cycle is an open decision); the algebra here
 holds either way.
 
 ### 3.8 Costs, and the loader's own check
@@ -141,7 +141,7 @@ The gap is closed from inside by a first-stage self-check (B3.01.04).
 | --- | --- | --- | --- | --- | --- |
 | R.010904-1 | Post-ECC errors are sector-shaped, so only the random escape 2⁻ᵏ matters: every on-flash record needs a ≥ 32-bit check value; 8- and 16-bit checks pass torn blocks 1 in 256 / 65,536. Identity questions need a hash (SHA-256), not a CRC | § 3.2-3.5 | RAM 4 B per record · code: one table-driven CRC (64 B or 1 KiB table) · cycles 11-15 per byte checked · battery: proportional (≈ 2.5 ms of core A per settings open) | 1-in-256 acceptance of torn blocks (stock CRC-8) | SETTLED (forced by F.010904-1 and the § 3.4 error model) · the choice of polynomial: C6.04.02 CRC-32/IEEE choice |
 | R.010904-2 | A CRC cannot tell erased, stale, misplaced or foreign bytes from current ones: every record needs a typed 32-bit magic (≠ 0 / ~0), version, bounded length, a CRC over all of it, and a sequence or place field binding it to its structure | § 3.6 | RAM ≈ 12-16 B per record · code: compares at open · cycles ≈ 10 per record + CRC · battery 0 | stale, misplaced or erased sectors taken as current | SETTLED (forced by F.010904-1 with A1.02.09 § 3.3) · the choice: C6.04.04 self-identifying records |
-| R.010904-3 | A CRC is affine: it is never an authentication; checks against a party need a MAC or a signature, and nothing CRC-checked may be called "verified" | § 3.7 | RAM 0 · code 0 (a wording rule) · cycles 0 · battery 0 | forgery with n chosen bits | SETTLED (forced by § 3.7 proof) · the choice: MAC policy C-42 |
+| R.010904-3 | A CRC is affine: it is never an authentication; checks against a party need a MAC or a signature, and nothing CRC-checked may be called "verified" | § 3.7 | RAM 0 · code 0 (a wording rule) · cycles 0 · battery 0 | forgery with n chosen bits | SETTLED (forced by § 3.7 proof) · the choice: C11.04.07 CRC is not integrity; MAC policy C-42 |
 | R.A10904-1 | Long blobs have only HD 3 under CRC-32/IEEE (vs HD 4 to 2³¹ bits under CRC-32C): if a few-bit residue mechanism is ever found, blob CRCs must change first | § 3.4 "what would break it" | RAM 0 · code +1 KiB table if switched · cycles 0 · battery 0 | HD 3 on long blobs | WORKING ([U] mechanism) · the choice: C6.04.01 Hamming distances |
 
 ## 5. Edge cases
@@ -171,29 +171,38 @@ The gap is closed from inside by a first-stage self-check (B3.01.04).
 | C.010904-2 | any record whose CRC is computed over damaged RAM | end-to-end gap | end-to-end CRC (A1.02.04 § 3.5) | reload from flash | C6.04.05 end to end |
 | C.010904-3 | an image or record deliberately altered with its CRC restored | affine CRC (§ 3.7) | none by CRC | — | MAC/signature; totality |
 
-## 8. Open questions
+## 8. Protection and security
+
+CRCs defend against accidents only (§ 3.7). Against K1 (card-file authors) and K4 (a computer over USB mass storage), MUNIX's own files rely on totality
+and bounds and, if C-42 chooses it, a device MAC. Against K3/K6/K7 nothing stored can be authenticated at boot (no root of trust, C11.04.04); signatures
+help only at install (A1.09.05). The weakest path against any CRC-protected structure is any writer of the medium: it can recompute the CRC. CRC-based
+code scans detect upsets and bugs, never an attacker who can also rewrite the expected value. **Persistence:** a forged record persists until
+overwritten.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Are the computed HD tables reproducible? | T.01.908-H — rerun the weight-3/4/5 search and period computation for all six polynomials with an independent implementation | the table of § 3.2 exactly | any difference → examine both implementations before relying on either | R.010904-1 |
 | A CRC or hash unit on the chip? | none needed (the TRM block list shows none, F.010904-4) | — | — | O.010904-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** coding theory (Peterson & Weldon; Koopman) is textbook, not a document of this tree.
 - **Down:**
   - C6.04.01 Hamming distances of every CRC in the system — HD per record length, applied to the stores.
-  - C6.04.02 One check per use: CRC-32/IEEE for records, SHA-256 only for identity, no MAC assumed — chooses the one polynomial (MACs: C-42).
+  - C6.04.02 One check per use: CRC-32/IEEE for records, SHA-256 only for identity, no MAC assumed — chooses the one polynomial and states "no MAC on flash records" (C-42 position).
   - C6.04.03 RKCRC32, the container's check value — the image trailer CRC and where it is checked.
   - C6.04.04 Records that say what, where, when and for whom they are — magic, version, length, sequence, place.
   - C6.04.06 The undetected-error budget, per store and per year — the 2⁻³² residual summed over a life.
+  - C11.04.07 CRC is not integrity: the affine proof; HMAC or a signature against a party — the affine theorem applied to security claims.
   - [B3.01.04 Start-stage self-check and the manifest build id](../../startup/03-start-stage/04-self-check.md) — the first stage checks its own bytes, closing the loader's gap.
 - **Sideways:**
-  - A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core — hashes, MACs and signatures for checks against a party.
+  - [A1.09.05 Cryptographic primitives: hashes, MACs, signatures and constant time on a cacheless core](05-cryptographic-primitives.md) — hashes, MACs and signatures for checks against a party.
   - [A1.09.09 Crash consistency: persistence models and atomicity by copies and logs](09-crash-consistency.md) — the 2⁻³² residual carried through every crash proof.
   - [A1.02.04 SRAM soft errors](../02-memory-physics/04-sram-soft-errors.md) — the code scan and end-to-end CRC against upsets.
 
-## 10. Sources
+## 11. Sources
 
 - Peterson & Weldon, *Error-Correcting Codes* 2nd ed. 1972; Koopman, DSN 2002; Koopman & Chakravarty, DSN 2004; Stigge et al., HU Berlin 2006;
   Bellare, CRYPTO 2006.

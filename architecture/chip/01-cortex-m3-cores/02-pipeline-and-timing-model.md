@@ -236,7 +236,15 @@ core-B clock → C4.01.03 Core B's clock: the shares of the work placed on it, r
 |---|---|---|---|---|---|
 | C.020102-1 | everything in SRAM | clock above the zero-wait limit with the response bit clear (or cleared by a stray GRF_INTER_CON0 write) | none in hardware (no parity, F.020102-15); software: read back the bit after every clock change; a known-pattern SRAM test after clock changes in debug builds | reset; fix the sequence | one function owns the bit ([A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md)); 1 APB read per clock change |
 
-## 8. Open questions
+## 8. Protection and security
+The timing model has two security faces. (1) **Timing channels:** no cache, no branch-predictor state, no TLB, so the classic
+cache-timing channels do not exist [D from F.020102-16]; what remains is operand-dependent multiply/divide time
+([A2.01.04 Multiply, divide and the arithmetic the core has](04-multiply-divide.md)) and contention on shared RAMs and the APB; the device holds no secret for them to leak
+(C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM). (2) **The response-cycle register is reachable by any native code**
+(no MPU, no peripheral privilege): one store at 200 MHz corrupts all memory silently (C.020102-1); only software confinement keeps
+non-kernel code from forming the address ([A2.06.04 GRF_INTER_CON0: force_jtag, noc_remap, SRAM response cycles, UART0/2 DMA select](../06-grf/04-inter-con0.md), C5.00.01 What the silicon enforces).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Are cycle counts at 144 and 150 MHz without the response cycle the same as at 48 MHz? T10 pages 1 + 5 with response bits 12/13/6 clear | T.02.065-W | every SRAM row within 0.05 cycles of the 48 MHz column; APB rows ≈ 2 pclk (8-9 cycles at 144 MHz with pclk 36) | SRAM rows rise (hidden wait states) or any error | assumption A1; C-3 / the core-clock decision |
@@ -246,7 +254,7 @@ core-B clock → C4.01.03 Core B's clock: the shares of the work placed on it, r
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - **Up:** [A1.02.02 The SRAM response-cycle model](../../physics/02-memory-physics/02-response-cycle-model.md) (response-cycle law),
   [A1.04.02 APB: two pclk per access, PREADY, and the missing byte strobes of APB2/3](../../physics/04-buses-and-signals/02-apb.md) (APB 2-pclk transfer), [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md), [A2.03.02 SRAM response-cycle control](../03-sram-and-boot-rom/02-response-cycle-control.md).
 - **Down:** C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device (WCET cost model), C12.03.01 Why static WCET is tractable on the RKNanoD's Cortex-M3, and the few things that make it hard,
@@ -255,6 +263,6 @@ core-B clock → C4.01.03 Core B's clock: the shares of the work placed on it, r
 - **Sideways:** [A2.01.03 Measured cycle table (T10) and the per-instruction constants](03-measured-cycle-table.md) (all rows), [A2.01.04 Multiply, divide and the arithmetic the core has](04-multiply-divide.md), [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](../02-bus-matrix-and-bridges/04-crossing-cost.md),
   [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](../02-bus-matrix-and-bridges/06-write-buffer.md), C10.02.03 SRAM timing violation (missing response cycle).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): ARM-DDI0337G, ARM-DDI0337H, TRM-RKNanoD-1.0, REC:T31, REC:T32, REC:T0, REC:T10, munix@8e4d7b4, stock-V1.7.8.

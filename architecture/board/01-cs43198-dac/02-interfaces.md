@@ -97,7 +97,17 @@ FM+ needs rise ≤ 120 ns, which unknown pull-ups may not meet [D].
 | C.030102-2 | the DAC's VL rail state | back-powering through I2S/I2C pins while the DAC is off | DAC answers wrongly or not after power-up | GPIO2_2 low with all inputs low, then full set-up | R.030102-1 |
 | C.030102-3 | the SoC I2C controller state | NAK or stuck SDA | timeout | block reset; 9 SCL pulses + STOP (bus clear, [A2.15.03 I2C bus recovery: stuck lines, resets mid-transfer](../../chip/15-i2c/03-bus-recovery.md)) | R.030102-5, R.030102-6 |
 
-## 8. Open questions
+## 8. Protection and security
+Any K3 native code can drive I2C1 and the I2S pins (C11.00.03 Attackers K0-K8, by hardware reach, and the reach matrix). Electrical
+self-harm within its reach: muxing the I2S pins push-pull high into an unpowered DAC (back-powering, R.030102-1) or driving GPIO1_0 (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**).
+Defence: the pin driver refuses directions and functions not listed for a pin in the board file; cost: a table lookup per mux change.
+Residual: K3 can bypass the pin driver by storing to GRF directly (no MPU). The damage is electrical stress, not a persistent change: the
+DAC keeps nothing across a power cycle. Bytes read from the DAC (status, ID) are untrusted input and parsed with bounds, though the DAC is
+not an attacker in any class.
+
+> ⚠ **Can make the player unusable for good:** I2S pins driven high into an unpowered DAC push current through its input clamps into its rail (back-powering), and GPIO1_0 driven against the charger fights its driver; both can damage the chips. Only native code built into the image reaches the pins this way.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Translator between SoC and DAC? | T.03.001-C | open from ball H1 to pin 34, both reach U9 | direct continuity | R.030102-1..3 |
@@ -107,7 +117,7 @@ FM+ needs rise ≤ 120 ns, which unknown pull-ups may not meet [D].
 | Is INT wired to a SoC pin (F.030102-16)? | T.03.032-C (the route continuity extended with pin 27) | not wired | wired: an event line replaces polling | C7.09.04 Electrical quiet: no periodic I2C while music plays |
 | Which input type (Schmitt or not) do the I2C1C pads use (F.030102-14)? | T.03.007-W (the same scope run, with a slow ramp on SDA) | Schmitt: switching near 1.6 V | switching near 1.4 V without hysteresis | D2's margin |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.08 Voltage domains, level translation and back-powering](../00-board/08-voltage-domains.md) — the board's three level cases and the translator test.
 - [A3.00.04 Pin table (board view)](../00-board/04-pin-table.md) — every SoC pin's board role.
 - [A1.04.04 Open drain and I2C: rise time, pull-up sizing, stretching, bus clear](../../physics/04-buses-and-signals/04-open-drain-and-i2c.md) — the physics of the bus levels.
@@ -119,7 +129,7 @@ FM+ needs rise ≤ 120 ns, which unknown pull-ups may not meet [D].
 - [A3.01.05 CS43198: clocking and sample rates](05-clocking-and-rates.md) — clocks and rates.
 - [A3.00.09 Signal integrity](../00-board/09-signal-integrity.md) — edges and traces on the board.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -64,10 +64,10 @@ dropped by a full receive ring. Presses the speaker swallows (about 0.26 s apart
 ## 4. Hardware constraints
 | id | constraint | trace | cost to follow (RAM · code · cycles · battery) | cost of breaking it | design status |
 | --- | --- | --- | --- | --- | --- |
-| R.030402-1 | Software must put only protocol frames on UART1 while GPIO2_7 = 1: no console, no fault dump on that line | D3 | 0 · 0 · 0 · 0 | random commands to the module (e.g. `CC00`) from a fault dump | WORKING |
+| R.030402-1 | Software must put only protocol frames on UART1 while GPIO2_7 = 1: no console, no fault dump on that line (where fault data goes instead: C11.01.02 Serial consoles: UART1 is the Bluetooth module's receive line; the UART0 bypass; no diagnostics into a powered module) | D3 | 0 · 0 · 0 · 0 | random commands to the module (e.g. `CC00`) from a fault dump | WORKING |
 | R.030402-2 | Send only commands measured on `CV13`: never `C 86` / `C 87`; `CY0` byte 0x14 to open and 0x00 to close the output gate; `CC00` only as a counted stream toggle | F.030402-7, F.030402-9, F.030402-11 | 0 · 0 · 0 · 0 | unknown module behaviour | WORKING |
 | R.030402-3 | The module answers each command after 108-110 ms, so a command sent closer than that to the previous one, or into the module's own words, overlaps its answer; the spacing (today 300 ms after a command, 500 ms after a word, one stream change per second) is a protocol choice (C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check); a fixed wait after a word must not match a finger's rhythm (A3.04.06) | D1, F.030402-1 | 0 · 0 · ≤ 300 ms latency per queued action · 0 | answers owed pile up and the driver restarts the module | WORKING |
-| R.030402-4 | The parser works with bounded input: bounded lengths, no length taken as an index unchecked, names sanitised and cut to ≤ 31 bytes on a character boundary | F.030402-13 | ≈ 200 B code [E] · 0 · ≈ 1 k cycles per frame [E] · 0 | wrong names or a wrong state on the page | WORKING |
+| R.030402-4 | The parser is the trust boundary: bounded lengths, no length taken as an index unchecked, names sanitised and cut to ≤ 31 bytes on a character boundary | F.030402-13 | ≈ 200 B code [E] · 0 · ≈ 1 k cycles per frame [E] · 0 | a memory-safety bug reachable from the radio | WORKING |
 | R.A30402-1 | Software that wants the speaker's sound must track the stream gate itself: no word reports it; each `CCOK` / `CPOK` (except the `CPOK` that answers our own `CP00`, F.030402-15) and each `CC00` turns it over, a new connection opens it, and `CY0` alone cannot restart a stream the speaker stopped (D4) | D4, F.A30402-1, F.A30402-2 | 1 B RAM · ≈ 30 B code [E] · 0 · 0 | silence while the page says "runs", and the reverse | WORKING |
 
 ## 5. Edge cases
@@ -92,7 +92,15 @@ dropped by a full receive ring. Presses the speaker swallows (about 0.26 s apart
 | C.030402-1 | the module's state (connection, stream) | a stray byte sequence parsed as a command (a fault dump, the loader's banner while powered) | state reconciliation by polls; the stream gate cannot be read back at all | power-cycle the module (a new connection reopens the stream) | R.030402-1; module off at boot |
 | C.A30402-1 | the driver's count of the stream gate | a lost word, an unprompted report word, a `CC00` not carried out | the sound and the count disagree (only a listener notices) | a new connection resets S to open | R.A30402-1; keep the receive ring from overflowing |
 
-## 8. Open questions
+## 8. Protection and security
+The byte channel is narrow: ≤ 11.5 kB/s on GPIO2_17; a flood costs ≤ 0.07 % of core A at 200 MHz (≈ 0.1 % at 144 MHz)
+(C9.05.01 UART1 to the Bluetooth module: tolerance, deadlines, flood bound and frames by idle). A compromised module can send arbitrary bytes, lie
+about state or stay silent; the parser is the boundary (R.030402-4), tested host-side (`tests/host/test_bt.c` exists at munix@8e4d7b4; no
+fuzz target exists there). Names are attacker-chosen text (any nearby device); the font renderer must take any code point. Because the
+stream gate cannot be read back, a module or speaker that sends extra words can make the player's count wrong: it can pause or resume the
+music, nothing more. Persistence: none on our side.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | `CV13`'s answer to `CT00`; the full list of poll answers | T.03.161-W | `CTOK` (stock knows it) or `CLOK`; `CQO` / `CQS` / `CQL` / `CQI` + `OK` | other words | E.030402-4, poll logic |
@@ -101,7 +109,7 @@ dropped by a full receive ring. Presses the speaker swallows (about 0.26 s apart
 | Start failure handling | T.03.165-W | `CV13` ≈ 1.3 s after power-up with the 100 ms low first | later, or no start without the 100 ms low | E.030402-5 |
 | Does `CC00` still count right when it meets a speaker word? | T.03.150-W | the counting driver keeps sound and page in step | they differ after a collision | E.A30402-2, D4 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.04.01 Bluetooth module: JieLi AC6956C, how it was identified](01-identity.md) — the chip, its firmware lineage and its pins.
 - [A3.04.03 Bluetooth module: what it does with the speaker's keys](03-key-forwarding.md) — the speaker's words and what a driver may read from them.
 - [A3.04.04 Bluetooth profile rules (A2DP, AVDTP, AVRCP) that bind the player](04-profile-rules.md) — why either side may stop the stream.
@@ -113,11 +121,11 @@ dropped by a full receive ring. Presses the speaker swallows (about 0.26 s apart
 - C9.05.02 The module's lag never decreases (under one-frame-per-wake), and a protocol that is correct whatever the lag — with one toggle it cannot check — the protocol rules built on these facts.
 - C9.05.03 The player's state is the source of truth; the stream is counted, module key words are presses with hold-off windows — who holds the play / pause truth.
 - C9.05.05 UART1 carries only protocol frames while the module is powered; no UART1 console in production — UART1 belongs to the Bluetooth link alone.
-- C9.05.06 The Bluetooth parser: the trust boundary and its invariants — the parser as the trust boundary.
+- C9.05.06 The Bluetooth parser is the trust boundary: what a compromised module can reach, and the parser's invariants — the parser as the trust boundary.
 - C9.05.08 What to change in today's Bluetooth service and driver, and what is already right — the steps from today's driver to the design.
 - F1.00.14 Bluetooth playback — the whole journey from pairing to the speaker's sound.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

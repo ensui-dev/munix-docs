@@ -75,7 +75,7 @@ done (in the handler, or before a new START), never by read-modify-write from a 
 **D5. Level line and core B.** With int_en = 1, the NVIC line enabled and the flag never cleared, the handler re-enters forever [D from
 level]. Core B sees line 20 pending whenever the flag is up [F.021301-17], so core B must keep it disabled (the same argument as the
 TIMER lines, A2.11.01). Write-buffer rule: read CTRL back after the clearing store before returning (Cortex-M3 r2p0 erratum 838469 is
-covered by a DSB instead); a handler that tests bit 6 first makes a spurious re-entry harmless [F.021301-30].
+covered by a DSB instead); today's missing read-back is harmless because the handler tests bit 6 first, which makes a spurious re-entry harmless [F.021301-30].
 
 **D6. Energy.** While powered: 0.34 mA typical sum, or ≤ 0.27 mA by the feature-list bound [F.021301-10]. Against the ≈ 105-122 mA
 battery current of screen-off playback (A4.01.03) that is ≈ 0.2-0.3 % [D]; against the rail-side SoC budget it is larger (A4.00.01
@@ -99,7 +99,7 @@ emergency power-off) [D]. Hence a single owner and a per-request channel tag.
 | R.021301-5 | What START does while STAS = 1, and what a channel change does mid-conversion, is undefined: START only while STAS = 0; the channel field written only while idle | E.021301-1/2 | 1 APB load per start | undefined restart / mid-conversion channel switch [U] | WORKING | C1.01.12 |
 | R.021301-6 | The flag can be lost (stray clear) and the converter can hang; every wait needs a timeout, and a timeout is "no value", never a value (DATA 0 is the Right key's code) | F.021301-29 | ~24 B · a clock read per poll step | a stale or zero DATA trusted = phantom Right press | SETTLED (forced by F.021301-16 and the ladder's Right code 0, A2.13.03) | C1.01.12; C8.03.02 ladder decoding |
 | R.021301-7 | An access with pclk gated returns the old value and drops writes without a fault [M REC:T22 on I2C0]; teardown order is: wait STAS = 0, CTRL = 0, gate clk, gate pclk; no access after gating, and a set-up after ungating is proven only by a read-back that differs from the old value | F.021301-27, A2.02.07 | 1 APB load per set-up | a stale value trusted as a fresh conversion (a battery or key decision on old data) | WORKING | C1.01.12; B5.01.15 planned-reboot teardown |
-| R.021301-8 | The block and its alias (0x400D0000-0x400D0008, 0x43A00000-0x43A0017F) have no hardware access protection; only the converter's owner may touch them | F.021301-19 | 0 at run time (checker range) | two users of one converter | SETTLED (forced by the absent MPU) | C5.03.01 the checker; C8.03 input service (apps get events only) |
+| R.021301-8 | The block and its alias (0x400D0000-0x400D0008, 0x43A00000-0x43A0017F) can be read by any code (no hardware access protection): ch1 leaks every key press with 10 ms timing (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**); only address checks keep apps away, and only the converter's owner may touch them | § 8; F.021301-19 | 0 at run time (checker range) | key-press side channel, forged keys / battery; two users of one converter | SETTLED (forced by the absent MPU) | C5.03.01 the checker; C8.03 input service (apps get events only) |
 
 ## 5. Edge cases
 | E-id | Situation | Required behaviour | Test |
@@ -134,7 +134,18 @@ emergency power-off) [D]. Hence a single owner and a per-request channel tag.
 | C.021301-7 | converter held in reset (`CRU_SOFTRST1` bit 6) | stray store | timeouts | re-init | DATA = 0 must not be trusted |
 | C.021301-8 | reference fields | stray GRF store | see A2.13.02 § 7 | — | — |
 
-## 8. Open questions
+## 8. Protection and security
+- Reading is not harmless: code reading ch1 sees every key press with 10 ms timing (a future lock-screen PIN, navigation patterns);
+  ch0 reveals battery level and load (a weak side channel on activity) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Containment: the checker refuses the block and its alias
+  (C5.03.01); apps get key events through the input service only. Cost: none at run time.
+- Writing CTRL can fake key presses (channel mix-up, DATA 0) or fake a dying battery (forced shutdown, denial of service) **app from storage: not reachable · native app built into the image: MUNIX, not fixed**. Defence as
+  above plus the plausibility rules of A2.13.03 and the battery service (C4.04.01).
+- The loader's D-pad-Right check at boot is a physical-access feature (A3.10.03, B2.00.04); this block gives software no way to
+  influence it.
+- Weakest path: kernel bugs and core-B code (trusted, and line 20 is routed to core B). Persistence: none (no state survives a
+  watchdog reset; the reference fields live in the GRF, A2.13.02).
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Q.021301-1 | T.A2.507-D (device, read-only image): time 1000 polled conversions with TIMER1 | 11-13 µs each | different: fix D2 | D2 |
@@ -144,13 +155,13 @@ emergency power-off) [D]. Hence a single owner and a per-request channel tag.
 | Q.021301-5 | T.02.010-W (reset-survival run): read CTRL and CLKSEL6 after SYSRESETREQ and after a watchdog reset | kept / CTRL reset, CLKSEL6 [U] | otherwise | E.021301-6/-7, F.021301-31, A2.00.12 |
 | Q.A21301-1 | T.A4.001-B (meter): battery current with the ADC powered vs powered down, idle | 0.27-0.34 mA difference (divided by the converter efficiency) | < 0.2 or > 0.5 mA | F.021301-10 (FC-39), O.021301-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.05 Clock domains, by consumer](../00-overview/05-clock-domains.md) — the converter clock comes from the crystal; [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) — CLKGATE0/9, SOFTRST1; [A2.02.05 APB access cost and byte lanes](../02-bus-matrix-and-bridges/05-apb-access-cost.md) — ≈ 2 pclk per access; [A2.02.07 Gated or unpowered target: silent loss or a possible stall](../02-bus-matrix-and-bridges/07-hang-on-gated-target.md) — why no access after gating; [A2.00.06 Interrupt lines: all 41, source, type, reach, owner](../00-overview/06-interrupt-lines.md) — line 20 and its routing to core B; [A2.00.12 Reset survival matrix](../00-overview/12-reset-survival-matrix.md) — what survives which reset.
 - Up (physics): [A1.06.07 SAR ADCs: sampling capacitor, settling vs source impedance, reference and ratiometry](../../physics/06-analog-and-audio-physics/07-sar-adcs.md) — sample-and-hold, noise and power of a SAR converter.
 - Down: [A2.13.02 SARADC reference: what the converter measures against](02-reference.md) — what the converter measures against; [A2.13.03 SARADC channels: battery, key ladder, spare inputs](03-channels.md) — ladder, battery, spare inputs; C1.01.12 Converter (SARADC) — the driver contract; C8.03.03 Ladder polling and wake: 1 ms with the screen on, 20 ms or none with it off, never a sleep-mode wake source — poll rates; C4.02.05 ADC power — the burst-power lever; C4.04.01 Battery cut-off and the write fence — what the battery reading decides; A4.01.01 Energy per operation: from a register access to a second of backlight — energy per conversion.
 - Sideways: [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](../11-timers/01-block.md) — the same level-line rule; [A2.04.08 CRU guard facts: who can write the CRU, and what can catch a stray write](../04-cru/08-guard-facts.md) — the divider's guard.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources
 - RK-TRM-1.0 ch17 (pp. 312-315), ch3 (CLKGATE0, CLKGATE9, CLKSEL6, SOFTRST1, fig. 3-3, fig. 3-5, § 3.8), table 2-1, table 2-2, table 5-1.

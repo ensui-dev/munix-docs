@@ -35,7 +35,7 @@ inside (start-stage self-check, per-blob CRC-32, manifest). Status: SETTLED (unp
 | blobs | — | — | CRC-32 per store entry; build id | CRC-32 + SHA-256 per manifest entry |
 | RKCRC32 trailer | no | no | no | yes (official and MUNIX files) |
 | vendor / model | no | no | — | yes (identity, C6.10.03) |
-| date / version | no | About screen | no | no (the floor is in the manifest) |
+| date / version | no | About screen | no | no (the floor is in the manifest, C11.04.06) |
 
 **Claim 2: the length rule.** File length = ((header.size + 0x104000) & ~0xFFFFF) + 4; with header.size 0x1CFC000 that is 30 MiB + 4 (B2.00.03).
 The zero padding between content and copy is never read by the loader (it reads header, copy, table, records), so the install service writes
@@ -68,22 +68,27 @@ on a computer or a card), not on the device [D].
 | C.120401-1 | an update file | a copy error, truncation, rot on a card | length, RKCRC32 (2⁻³² for random damage), SHA-256 / manifest | refuse; ask for a new copy | R.120401-2 |
 | C.120401-2 | a slot's header or copy | a torn write | loader: header ≠ copy → invalid | the other slot | B7.00.03 |
 
-## 8. Open questions
+## 8. Protection and security
+RKCRC32 is affine over GF(2): anyone can change a file and restore any CRC (C11.04.07); it is never an authenticity check. Authenticity is
+checked at install time only (C11.04.05).
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Truncated and mislabelled files are refused by the tools and the install service | T.B7.001-H: host test with a truncated file whose header copy survived, a wrong RKCRC32, a foreign vendor/model | all refused with a reason | any accepted | R.120401-2/3 |
 | The 30 MiB total is accepted by stock | T.12.003-E (B2.00.03) | yes | no | B2.00.03 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B2.00.03 The header.size rule: 0x1CFC000, so the first FW2 probe is FW2](../02-loader/03-header-size-rule.md) — the header.size every MUNIX image carries.
 - [B3.01.04 Start-stage self-check and the manifest build id](../03-start-stage/04-self-check.md) — the start stage's own check.
 - [B7.00.03 Slot write order](03-slot-write-order.md) — how a slot is written safely.
 - [B7.00.07 ap30-recovery: seven guarantees, seven gaps](07-ap30-recovery.md) — the tool's file checks.
 - C6.04.03 RKCRC32, the container's check value — the CRC's mathematics.
 - C6.10.03 The update envelope and the one manifest — identity and per-blob checks.
+- C11.04.07 CRC is not integrity: the affine proof; HMAC or a signature against a party — why the trailer proves nothing against a party.
 - C13.03.02 The packers and the loader's patch step — the builder side of the store.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 AP30-STOCK-FW (container format § 1-2, update flow); AP30-LOADER-STUDY (slot try); AP30-RECOVERY-RECORDS (steps 11-12); AP30-RECOVERY-TOOL
 (official hashes); MUNIX@8e4d7b4 (tools/mkimage.py, soc/rknanod/soc.toml).

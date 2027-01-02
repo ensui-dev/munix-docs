@@ -220,7 +220,16 @@ setting, so no bit changes at run time; the law binds on the way back (T-200) an
 | C.010202-1 | random wrong values on **reads** (instructions and data) from the affected RAM; writes unaffected | clock at ≥ ~150 MHz without the bit; bit set after the clock rose; PLL glitch during a switch; supply droop; slow-corner part when hot | none in hardware (F.010202-14); crashes, or a mismatch in the integrity monitor's code CRC | reset; data computed from wrong reads and written is wrong for good | R.010202-1; a build check of the clock table; switch only from the crystal |
 | C.010202-2 | same, on HIGHRAM with core B fast | stock-style thresholds (HIGHRAM bits only at ≥ 300 MHz) | imprecise bus faults seen on core A's HIGHRAM stores [S F.010202-15] | restart | bits 14/15 at 150 MHz (E.010202-5) |
 
-## 8. Open questions
+## 8. Protection and security
+
+The clock, divider and response-cycle fields are the most dangerous single register writes on the chip: a stray or hostile write
+produces silent corruption that no later check can attribute. Any native code can write the CRU and GRF (no MPU, no firewall), so the
+weakest path is any native code on either core: attacker class K3 can induce CLKSCREW-style timing faults in software (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: one
+owner writes these fields through one checked path and a monitor re-reads them (C11.01.06 fault injection); this defends against bugs,
+not against hostile native code, which needs confinement (C5.00.01). Glitch countermeasures are not justified: there is no root of
+trust to bypass. Persistence: none; the bits reset with the chip.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -232,7 +241,7 @@ setting, so no bit changes at run time; the law binds on the way back (T-200) an
 | Do SEQ beats skip the cycle for DMA too? | T.02.107-W — DMAC1 4 KiB copies SYSRAM0 → SYSRAM0 and PMU-SRAM → SYSRAM0 at MSIZE 1/4/8/16, masters 1/2, at 48 and 200 MHz | MSIZE 16 ≈ 2.3 cycles/word; 200 MHz ≈ same cycles per word | ≥ 3 cycles at MSIZE 16 → per-burst overhead is not the cost; keep MSIZE 4 | § 3.2 for DMA; A1.02.03 O.010203-2 |
 | Does a 16-bit ALU instruction cost 1 cycle at 200 MHz + response, and what does a not-taken branch cost in each regime? | T.02.067-W — REC:T10 rows: 8 × `ADDS r0, #1` per pass; 8 not-taken conditional branches per pass, at 48 and 200 MHz | ADDS ≈ 1.0; not-taken ≈ 1 in both regimes | ADDS ≈ 2.0: the fetch unit does not use both halfwords per fetch; not-taken ≥ 2 → § 3.4 table moves | § 3.3 16-bit row; § 3.4 break-even; O.010202-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:**
   - [A1.02.01 SRAM cell and array](01-sram-cell-and-array.md) — why a read waits for a weak cell and a write does not.
@@ -248,14 +257,13 @@ setting, so no bit changes at run time; the law binds on the way back (T-200) an
   - [A2.01.03 Measured cycle table (T10) and the per-instruction constants](../../chip/01-cortex-m3-cores/03-measured-cycle-table.md) — the full REC:T10 table per row and clock.
   - C12.03.02 The WCET cost model: per bank, per clock regime, calibrated on the device — WCET parameters per regime built from § 3.6.
   - C10.02.03 SRAM timing violation (missing response cycle) — what the kernel does when a late read is suspected.
-  - R4.02.01 Findings register: overview and index — records the old 180 MHz threshold and its fix to 150 MHz.
   - R1.01.03 C-3 Core clock: 144-150 MHz without the SRAM response cycle, or 200 MHz with it — the clock conflict (design around T-144, device tests confirm).
 - **Sideways:**
   - [A1.02.03 Single-port arbitration: what two masters on one RAM cost](03-single-port-arbitration.md) — the code-RAM penalty uses the same port slot as the extra response cycle.
   - [A1.01.03 Fixed VDD, no DVFS: energy per unit of work is constant; fewer cycles = less energy](../01-cmos-and-logic/03-fixed-vdd-no-dvfs.md) — at fixed VDD cycles are energy, so fewer cycles save battery.
   - [A1.09.10 Worst-case execution time on a cacheless in-order core](../09-mathematics/10-wcet.md) — why a cacheless, per-regime model makes WCET tractable.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 ch1 p. 12, § 3.5, § 3.10, ch4 (GRF_INTER_CON0), § 12.1-12.3.1 p. 261.
 - RKNanoD datasheet V1.8 t3-1, t3-2, t3-5 (preliminary).

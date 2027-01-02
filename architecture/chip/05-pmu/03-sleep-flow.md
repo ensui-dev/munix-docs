@@ -10,9 +10,11 @@ counter by default: 1 ms each only while PD_PMU runs on 24 MHz, up to ≈ 0.51 s
 Because VD_LOGIC is cut, core A restarts from the boot ROM: it is "off with a fast wake and PD_PMU kept", not a sleep that resumes. It cannot
 play (everything that plays is in VD_LOGIC), the wake path runs the whole ROM + loader (~1.7 s with the stock loader), and the PMU output that would command the external switch is most
 plausibly the POWERHOLD pad function itself (the board regulator enable), so a VD_LOGIC cut would switch the whole player off unless VBUS or
-PLAYON holds it; PMU_ST2/ST3 sit on the AP30's backlight PWM and DAC supply pins. The flow's
-registers have no writer until a sleep manager exists, because a wrong setting needs the 8 s cut to recover. Status: facts SETTLED ([V] TRM); "not usable on the AP30"
+PLAYON holds it; PMU_ST2/ST3 sit on the AP30's backlight PWM and DAC supply pins. Writing the
+flow's bits outside a sleep manager can **freeze the chip until the 8 s cut** **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**, so they have no writer until a sleep manager exists. Status: facts SETTLED ([V] TRM); "not usable on the AP30"
 WORKING [D/U] until the power tree is traced; never-touch rule WORKING.
+
+> ⚠ **Can make the player unusable until reset:** with the flow's bits set wrongly nothing wakes the chip and the watchdog does not end it. Holding Power for about 8 s cuts the power and restarts the player.
 
 ## 2. Facts
 | F-id | Statement | Mark | Source key |
@@ -51,16 +53,19 @@ itself (GPIO2_A6, `pmu_st0`), i.e. the board regulator enable: a LOGIC_PWRDN thr
 holds the supply [D]. The level of PMU_IDLE in each state is untested (no test id yet). Without a switch the flow degenerates to "PLL off + oscillator off + clocks gated with VD_LOGIC still
 powered" (PD_LOGIC leakage remains, ~0.1-0.3 mW [D]). That state is reachable without the flow (PLL and gates from the CRU, WFI).
 
-**3.4 Why the bits have no writer** [D]: a wrong combination of the flow's bits can leave the chip with nothing that wakes it, and then
-only the external 8 s cut (which cuts power) ends it. Whether the flow starts on the write alone or waits for the cores' sleep is not
-documented (T.02.181-W); whether SOFT_CON's oscillator power-down acts in normal mode is T.02.182-W.
+**3.4 Why the bits are a freeze hazard** [D]: power_mode_en with PLL/OSC power-down or VD_LOGIC power-down enabled, with bit 1
+disabling interrupts globally and no GPIO2 wake source configured, leaves nothing that can wake the chip; only the external 8 s cut (which cuts
+power) ends it. Whether the flow starts on the write alone or waits for the cores' sleep is not documented (T.02.181-W). SOFT_CON bit 2
+`osc_pd_en`, if it acts in normal mode, stops the crystal: the PLL loses its reference and every clock dies (class C, T.02.182-W) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**.
+
+> ⚠ **Can make the player unusable until reset:** with the flow's bits set wrongly nothing wakes the chip and the watchdog does not end it. Holding Power for about 8 s cuts the power and restarts the player.
 
 ## 4. Hardware constraints
 Forced by the facts above; no design choices. Each row names the document that applies it (column "applied in").
 
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.020503-1 | A wrong value in the flow's registers can freeze the chip until the 8 s cut or stretch a wake to seconds, and the AP30 probably cannot use the flow: PWRMODE_CON, SOFT_CON, the OSC/PLLLOCK/VD_LOGIC counters, WAKEUP_CFG0-2, GPIO_*_INT_CON and GRF PVTM_CON2 have no writer until a sleep manager exists | § 3.4; F.020503-10 | RAM 0 · code 0 · cycles 0 · battery: forgoes the flow (unusable anyway, § 3.3) [D] | freeze until the 8 s cut; wake taking seconds | SETTLED (forced by § 3.3, § 3.4) | [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](../../startup/06-setup-door/03-register-ownership-table.md); C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable |
+| R.020503-1 | One store to the flow's registers can freeze the chip until the 8 s cut, stop the crystal (class C) or stretch a wake to seconds, and the AP30 probably cannot use the flow: PWRMODE_CON, SOFT_CON, the OSC/PLLLOCK/VD_LOGIC counters, WAKEUP_CFG0-2, GPIO_*_INT_CON and GRF PVTM_CON2 are safe only with no writer until a sleep manager exists | § 3.4; F.020503-10 | RAM 0 · code 0 · cycles 0 · battery: forgoes the flow (unusable anyway, § 3.3) [D] | freeze until the 8 s cut; crystal stop (class C); wake taking seconds (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) ⚠ **Can make the player unusable until reset:** with the flow's bits set wrongly nothing wakes the chip and the watchdog does not end it. Holding Power for about 8 s cuts the power and restarts the player. | SETTLED (forced by § 3.3, § 3.4) | [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](../../startup/06-setup-door/03-register-ownership-table.md); C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable |
 | R.020503-2 | The flow wakes only on a configured GPIO2 edge held ≥ 200 µs and restarts the crystal and PLL only as long as its counters allow (counted in PMU-clock units): a flow entry can wake only if the wake pin edge is configured in WAKEUP_CFG1/2 (Power key = GPIO2_5 PLAYON), the counters hold validated values for the chosen PMU clock and PD_HIGH is off, before power_mode_en and then WFI on both cores (TRM 5.6.3) | F.020503-2..-5 | RAM 0 · code ≈ 60-100 B · cycles once per entry · battery: the flow's saving if a switch exists [D] | no wake; unstable crystal/PLL on wake | PENDING the power-tree trace (§ 3.3) | C4.05.01 State machine; C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable |
 
 E-SUSPEND (the deepest reachable idle without the flow: PLL off, oscillator on or off, PD_HIGH off, all gates off, core A in WFI, panel asleep,
@@ -91,21 +96,27 @@ DAC and amp unpowered, SD clocks stopped) is a power-state rule with its home in
 | C.020503-1 | everything in VD_LOGIC (RAM, CRU, peripherals) | a real VD_LOGIC cut by the flow | boot sees PMU wake bits in INT_ST ([A2.05.01 PMU registers, owners and status](01-registers.md) F.020501-17) | reboot | R.020503-1 |
 | C.020503-2 | wake stability | counters 0 or huge: crash on wake or very long wake | - | - | validated values (R.020503-2) |
 
-## 8. Open questions
+## 8. Protection and security
+PWRMODE_CON bit 0 and SOFT_CON bit 2 are one-store freezes (class C) for any K3 principal or DMA descriptor that reaches the PMU; the
+only recovery is an 8 s hold of Power (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). Defence: never-mapped, DMA exclusion ([A2.05.01 PMU registers, owners and status](01-registers.md) R.020501-3), no writer (R.020503-1). Cost: zero.
+
+> ⚠ **Can make the player unusable until reset:** with the flow's bits set wrongly nothing wakes the chip and the watchdog does not end it. Holding Power for about 8 s cuts the power and restarts the player.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
-| Does writing power_mode_en act at once or wait for the cores' sleep? | T.02.181-W | with wake on Power (GPIO2_5 negedge) and counters at reset, PWRMODE_CON = 0x01 only (no PD, no clock switch), core A toggling a GPIO: toggling continues (the flow waits for WFI/SLEEPDEEP, or passes through its states without effect) | toggling stops at the write (then the bit alone starts the flow: never-touch mandatory) | R.020503-1's strictness; a future sleep manager's entry sequence |
+| Does writing power_mode_en act at once or wait for the cores' sleep? | T.02.181-W | with wake on Power (GPIO2_5 negedge) and counters at reset, PWRMODE_CON = 0x01 only (no PD, no clock switch), core A toggling a GPIO: toggling continues (the flow waits for WFI/SLEEPDEEP, or passes through its states without effect) | toggling stops at the write (then the bit alone starts the flow and is a freeze trigger: never-touch mandatory) | R.020503-1's strictness; a future sleep manager's entry sequence |
 | Does SOFT_CON bit 2 stop the crystal outside the flow? | T.02.182-W | with core A in slow mode toggling a GPIO, setting the bit stops the toggling (crystal off) | toggling continues (the bit matters only in the flow) | class C membership of SOFT_CON bit 2 ([A2.04.05 Clock death and the other dangerous CRU fields](../04-cru/05-clock-death-ids.md) sideways list) |
 | Can the PMU cut VD_LOGIC on this board? | board trace ([A3.00.05 Power tree](../../board/00-board/05-power-tree.md)) and the T-E9 current measurement (energy figures) | no separate path (PMU_ST pins reused; POWERHOLD cuts the whole board) | a separate VD_LOGIC switch exists | O.020503-1 |
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains), [A2.05.01 PMU registers, owners and status](01-registers.md) (registers), [A1.01.05 Power gating and retention: domain switch-off, state loss, in-rush; SRAM retention gated vs powered off](../../physics/01-cmos-and-logic/05-power-gating-and-retention.md) (power gating).
 - Down: C4.05.01 State machine (power-state machine), C3.04.03 Deep states: sleep-on-exit, SLEEPDEEP, and why the chip's sleep mode is unavailable (deep states), C4.03.03 Paused and standby (paused and standby budgets).
 - Sideways: [A2.01.08 Sleep hardware of the core: WFI, WFE, SLEEPDEEP, sleep-on-exit](../01-cortex-m3-cores/08-sleep-hardware.md) (WFI / SLEEPDEEP), [A2.07.03 GPIO: pin interrupts, the debounce that is not contact debouncing, and GPIO2 as the only wake source](../07-gpio/03-interrupts-debounce-wake.md) (GPIO2 wake), [A2.05.06 PVTM: the on-chip ring-oscillator monitor](06-pvtm.md) (PVTM as low clock), [A3.00.05 Power tree](../../board/00-board/05-power-tree.md) (power tree), [B1.00.01 Boot ROM paths, markers, and why the remap bit is never a boot path](../../startup/01-mask-rom/01-rom-paths.md)
   (ROM paths on wake).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
 Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, DS-RKNanoD-1.8, stock-V1.7.8, munix@8e4d7b4, ARM-DDI0337H.

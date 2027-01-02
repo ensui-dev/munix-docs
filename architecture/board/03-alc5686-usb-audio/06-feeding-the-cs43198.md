@@ -50,13 +50,17 @@ None: the route is not present; the path to the CS43198's sound in DAC mode is t
 ## 7. Corruption modes
 None: nothing is stored on either side of this route.
 
-## 8. Open questions
+## 8. Protection and security
+If a route existed, a compromised ALC5686 firmware could configure the CS43198 over its own I2C (including the level registers) from the
+computer's side; on the inferred board it cannot [D]. T.03.139-C confirms. No persistence either way (the DAC keeps nothing across power).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Do U5 pins 25, 26, 28-31 or GPIO8-11 reach U4 or the DAC's I2C? | T.03.139-C | no continuity to U4 pins 1, 39, 34, 38, 2 | continuity → the route exists | R.030306-1, D2 |
 | Sound in DAC mode with the CS43198 off | T.03.130-D | the tone is audible while the DAC NAKs | the tone needs GPIO2_2 = 1 | the route question from the signal side |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.03.01 ALC5686: identity and role (USB DAC mode, microphone)](01-identity-and-role.md) — the four pieces of evidence that the sound is the ALC5686's own.
 - [A3.03.03 ALC5686: formats, rates, volume, HID buttons and the microphone](03-formats-volume-buttons-mic.md) — the reviewers' 24/48 limit and the chip's declared formats.
 - [A3.01.02 CS43198: interfaces (I2C, I2S, RESET, supplies, pin limits)](../01-cs43198-dac/02-interfaces.md) — the DAC pins a hidden route would reach.
@@ -65,7 +69,7 @@ None: nothing is stored on either side of this route.
 - C9.04.01 USB DAC mode: handing the USB lines and the analog source to the Realtek ALC5686 and back — the entry sequence that stops I2S1 and powers the DAC down.
 - C9.02.07 A USB audio class on the RKNanoD itself: FIFO layout, endpoint budget, the ≤ 250 µs deadline — the RKNanoD's own USB audio class.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

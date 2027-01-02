@@ -136,7 +136,13 @@ steps", i.e. the safe direction; the clamp protects only against a corrupted cou
 | C.010702-3 | volume (jump) | counter corrupted by a stray write (no MPU) | value outside plausibility | clamp ≤ 6 dB per 100 ms | R.010702-6 |
 | C.010702-4 | wheel input | a floating phase (cracked pull-up) | high invalid rate with no user and no PLAYON | disable the wheel after N invalid samples per second without motion; warn | — |
 
-## 8. Open questions
+## 8. Protection and security
+
+The wheel is the volume control, i.e. hearing safety. A hostile program must not inject wheel steps into the volume path nor raise the level
+beyond the cap: steps come only from the input service and level requests from programs only through the limit mechanism (C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit).
+Cost: none beyond R.010702-6.
+
+## 9. Open questions
 
 | Q | Test id | Expected | Refuting | What it decides |
 |---|---|---|---|---|
@@ -144,17 +150,17 @@ steps", i.e. the safe direction; the clamp protects only against a corrupted cou
 | Accidental rotation on press | **T.03.236-W**: 50 presses, the × 4 position logged ± 300 ms around each PLAYON edge | ≤ 1 state mostly, 2 in a few, all within 150 ms | movement later than 300 ms | the mask length (C-55) |
 | Pull-up value and rest current | **T.01.710-B**: battery current at a 00 vs 11 rest | 0.1-0.7 mA difference | none | § 3.7 |
 
-## 9. Cross-links
+## 10. Cross-links
 
 - **Up:** [A1.07.01 Contact bounce: the physics, the m-of-m sampler theorem, and why GPIO hardware debounce does not help](01-contact-bounce.md) — contact bounce and why decisions come from samples; [A1.04.08 IO pads: thresholds, pulls, no drive control, floating inputs and pull fights](../04-buses-and-signals/08-io-pads.md) — pads, pulls and floating inputs; Gray code
   (textbook).
 - **Down:** C8.05.01 Wheel decoding: a Gray-table ×4 decoder on sampled levels, never a wrong-direction count — the Gray-table decoder; C8.05.02 Wheel sampling: rate from the sampling theorem, only while moving, and which timer does it — sampling rate and edge-started bursts; C8.05.03 Detents and plausibility: hysteresis, signed sums, a clamp above any human spin, and the faulty wheel — detents and
   plausibility; C8.05.05 Volume safety at the wheel: three independent bounds between a fault and the ear — the volume-safety clamp in dB; [A3.09.01 ALPS wheel: mechanics and states](../../board/09-alps-wheel/01-mechanics-and-states.md) — the wheel's mechanics and states; [A3.09.02 ALPS wheel: contact bounce](../../board/09-alps-wheel/02-bounce.md) — its measured
   bounce.
-- **Sideways:** [A1.07.06 Perception: lightness, the 100 ms rule, and the latency floors of key → photons and wheel → sound](06-perception.md) — the wheel → sound latency — hearing harm and its defences; [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](../06-analog-and-audio-physics/05-spl-and-hearing.md) — what a dB per
+- **Sideways:** [A1.07.06 Perception: lightness, the 100 ms rule, and the latency floors of key → photons and wheel → sound](06-perception.md) — the wheel → sound latency; C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit — hearing harm and its defences; [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](../06-analog-and-audio-physics/05-spl-and-hearing.md) — what a dB per
   100 ms means for the ear.
 
-## 10. Sources
+## 11. Sources
 
 - RKNanoD TRM V1.0 §§ 19.3-19.4.1, § 5.5.2; Arm DDI 0337G § 5.5-5.6; encoder datasheets of the class (chatter); munix@8e4d7b4
   services/input/input.c, services/input/include/munix/input.h, services/player/include/munix/player_vol.h, sdk/include/munix/svc_player.h;

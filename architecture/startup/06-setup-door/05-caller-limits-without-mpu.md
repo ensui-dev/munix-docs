@@ -18,7 +18,7 @@ copy or the registers directly. An SVC-based door would add ≈ 44 cycles per ca
 | F-id | Statement | Mark | Source key |
 |---|---|---|---|
 | F.B50005-1 | Without an MPU, unprivileged thread mode restricts only the System Control Space and a few instructions (MSR/MRS of special registers, CPS); memory and peripheral space stay open | [V ARMV7M-ARM-DDI0403E B1.3.1, B3.5 absence] | ARMV7M-ARM-DDI0403E |
-| F.B50005-2 | No per-block privilege or access check is documented for any RKNanoD block (unprivileged access faults only in the PPB), and DMA masters reach peripheral space | [V absence; V] | TRM-RKNANOD-V1.0 (no privilege or access check in any block chapter; ch8 DMA) · ARMV7M-ARM-DDI0403E B3.1.1 · CM3-TRM-r2p0-DDI0337 § 3.2.3 |
+| F.B50005-2 | No per-block privilege or access check is documented for any RKNanoD block (unprivileged access faults only in the PPB), and DMA masters reach peripheral space; no block refused an unprivileged read on the device [M REC:T34] (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | [V absence; V; M REC:T34] | TRM-RKNANOD-V1.0 (no privilege or access check in any block chapter; ch8 DMA) · ARMV7M-ARM-DDI0403E B3.1.1 · CM3-TRM-r2p0-DDI0337 § 3.2.3 · REC:T34 |
 | F.B50005-3 | The app checker (native apps from storage) refuses any program that can form an address or branch target outside its confinement; VM apps reach hardware only through the kernel's system calls | [D design; checker proven on its instruction table] | C5.00.01 |
 | F.B50005-4 | Exception entry plus exit on Cortex-M3 ≈ 12 + 10-12 cycles with zero wait states | [V CM3-TRM-r2p0-DDI0337 § 5.5 pre-emption, § 5.8 exit] | CM3-TRM-r2p0-DDI0337 |
 | F.B50005-5 | Code inside an exception handler at or above the SVC priority cannot itself take an SVC (it would escalate to HardFault) | [V ARMV7M-ARM-DDI0403E B1.5.4] | ARMV7M-ARM-DDI0403E |
@@ -71,19 +71,24 @@ None: the measures cost nothing at run time except the argument checks (B5.00.08
 |---|---|---|---|---|---|
 | C.B50005-1 | a door-owned register | a direct write by trusted code | read-back audit | rewrite from derived state or reboot | builder scan for register addresses outside the door |
 
-## 8. Open questions
+## 8. Protection and security
+This page states the limit honestly: against trusted-image bugs the door gives detection; against apps it relies on the checker and
+the VM; against DMA it relies on the kernel's DMA window checks (C1.01.06), which are not built yet (**MUNIX, not fixed**). Attacker classes and boundaries: C11.00.06 Boundaries: separate chips, the 8 s circuit, the ROM, software, privilege — and why privilege is none.
+
+## 9. Open questions
 | Q | Test id | Expected | Refuting | Decides |
 |---|---|---|---|---|
 | Builder refuses a non-kernel reference to the door | T.B5.006-H | build fails | passes | R.B50005-2 |
 | Wrong owner refused | T.B5.007-E | DENIED | performed | R.B50005-3 |
 | Direct write found by the audit | T.B5.008-E | mismatch reported within one audit period | unnoticed | Claim 5 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [B5.00.01 The set-up door: one checked interface for every hardware set-up, first and again](01-door-overview.md) — structure, not isolation.
 - [B5.00.03 The register-ownership table: one writer per set-up register, checked by the build, the emulator and the idle audit](03-register-ownership-table.md) — the registers the audit compares.
 - C5.00.01 What the silicon enforces — no MPU, no bus privilege.
+- C11.00.06 Boundaries: separate chips, the 8 s circuit, the ROM, software, privilege — and why privilege is none — the real boundaries of the device.
 - C1.01.06 Invariant I and the DMAC1 service: every descriptor kernel-built and range-checked — the DMA window checks that keep masters off the door.
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-ARMV7M-ARM-DDI0403E (B1.3.1, B1.5.4, B3.5); CM3-TRM-r2p0-DDI0337 § 5.5, § 5.8; ARMV7M-ARM-DDI0403E B3.1.1; CM3-TRM-r2p0-DDI0337 § 3.2.3.
+ARMV7M-ARM-DDI0403E (B1.3.1, B1.5.4, B3.5); CM3-TRM-r2p0-DDI0337 § 5.5, § 5.8; ARMV7M-ARM-DDI0403E B3.1.1; CM3-TRM-r2p0-DDI0337 § 3.2.3; REC:T34 (device record T34 "T34: what can an app reach without privilege?", run 2026-12-31; munix docs/t34.md @21eced8, public).

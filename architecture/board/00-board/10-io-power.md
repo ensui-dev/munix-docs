@@ -117,14 +117,20 @@ not measurable per pin by software [D].
 |---|---|---|---|---|---|
 | C.030010-1 | an SD transaction | the clock stopped / started mid-command | command error | retry | change the clock only between commands (F.030010-10) |
 
-## 8. Open questions
+## 8. Protection and security
+Free-running clocks are emission: a nearby receiver or a probe sees bus activity patterns (when the card is read, not what); nothing
+persists. Whether this side channel matters:
+C11.01.07 Side channels: every data-dependent timing source; constant-time rules; tables constant-time in one RAM — what emissions reveal. No security lever
+otherwise.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | What do running SD clocks and the MCLK pin cost? | T.03.010-B | 4-8 mA total saved | < 1 mA: capacitances far smaller; the constraints stay, lower priority | R.030010-1 / -2 priority |
 | IO domain voltages | T.03.004-B | 3.3 V | 1.8 V somewhere (switching power × 0.30; the D4 pull currents × 0.24) | every figure here |
 | Actual line capacitances | T.03.010-B (inferred from the current) | 15-25 pF | — | scale of D1-D2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.04.10 Dynamic IO power: P = C·V²·f on pins (SD clocks, MCLK, LCD bus, I2S)](../../physics/04-buses-and-signals/10-dynamic-io-power.md) — the law behind D1-D3.
 - [A2.18.04 MSHC clocking and low power (CRU source, even ratio, CLKDIV, CLKENA low-power bit)](../../chip/18-mshc/04-clocking-and-low-power.md) — the card clock and its low-power bit.
 - [A2.20.02 USB PHY, clocks, resets and suspend](../../chip/20-usb-otg/02-phy-and-suspend.md) — the PHY's suspend.
@@ -137,7 +143,7 @@ not measurable per pin by software [D].
 - [A3.00.07 Clocks and crystals](07-clocks-and-crystals.md) — the same clocks as Bluetooth emitters.
 - [A3.00.11 ESD, connectors and EMC](11-esd-connectors-emc.md) — emission.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

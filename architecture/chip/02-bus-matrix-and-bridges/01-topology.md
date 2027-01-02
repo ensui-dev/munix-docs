@@ -34,7 +34,7 @@ placement are **SETTLED** [V TRM fig. 1-1, 2-1, 12-1; M]; the internal wiring be
 | F.020201-15 | Core B sees a HIGHRAM0 alias at 0x0000_0000-0x0001_FFFF; core A sees the boot ROM (remap 0) or a 64 KiB PMU-SRAM alias (remap 1) at 0 (homes: [A2.00.03 Address map, core B](../00-overview/03-address-map-core-b.md), [A2.03.04 Boot ROM and the remap bit](../03-sram-and-boot-rom/04-boot-rom-and-remap.md)) | [V] | TRM-RKNanoD-1.0 fig. 2-1 |
 | F.020201-16 | Each peripheral window is 64 KiB; reserved gaps answer with a bus fault on core A (0x0200_0000; boot ROM beyond 16 KiB); stores to the boot ROM are ignored without a fault (home: [A2.00.08 Holes, aliases and false "accesses" in the map](../00-overview/08-holes-and-aliases.md)) | [V] [M] | TRM-RKNanoD-1.0 fig. 2-1 · REC:T31 · REC:T32 |
 | F.020201-17 | No MPU on either core; no bus firewall, TrustZone, IOMMU or per-master filter documented | [M] [V] | REC:T0 · REC:M3 · TRM-RKNanoD-1.0 ch1-8 absence |
-| F.020201-18 | Every core sees every peripheral at the same address (no address decoder gives a block to one core); the mailbox and the interrupt wiring are the only per-core differences | [V] [M] | TRM-RKNanoD-1.0 ch2 absence · REC:M3b |
+| F.020201-18 | Every core sees every peripheral at the same address (no address decoder gives a block to one core); the mailbox and the interrupt wiring are the only per-core differences (**missing check: hardware (no software can fix it) · app from storage: not reachable today · native app built into the image: MUNIX, not fixed**) | [V] [M] | TRM-RKNanoD-1.0 ch2 absence · REC:T34 · REC:M3b |
 | F.020201-19 | The AHB peripherals at 0x6000_0000 lie in the default map's Normal (write-back, executable) region, not Device (ordering consequences: [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md), [A2.02.06 The write buffer: when a store is done, drains, barriers, imprecise faults](06-write-buffer.md)) | [V] | v7M B3.1 table B3-1 |
 
 Picture (reconstructed; [V] elements, [U] internal routing):
@@ -122,7 +122,14 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020201-1 | the whole system's progress (if the fabric stalls [U]), or every access behind the gate (silently lost: reads 0 or the old value) | gating a bus-fabric clock or resetting a fabric block (F.020201-7) | a stall: the watchdog (it counts pclk, which these gates don't stop if `pclk_logic` and `pclk_wdt` stay on) [D from TRM ch20, fig. 3-4]; a loss: read-back of a known non-zero value | watchdog reset; re-set-up | CRU access only through the kernel's function with a deny-list of fabric bits (one mask test per write) |
 
-## 8. Open questions
+## 8. Protection and security
+The topology gives no separation: every master in both domains reaches every slave through the matrices and the one bridge
+(F.020201-17/18, matrix in [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md)). The only hardware-private units are each core's PPB (NVIC, SCB, SysTick, DWT, FPB).
+Hidden masters (SFC, EBC) exist on the PD_LOGIC matrix and can write memory outside any DMA check: held in reset from the first
+instructions (C1.01.21 Unused blocks: the keep-off policy and the reasons, [B3.01.02 Entry hygiene: the first ≈ 100 instructions after every reset](../../startup/03-start-stage/02-entry-hygiene.md)). A compromised core B reaches SYSRAM, the APB (CRU, PMU, GRF) and DMAC1 through the bridge:
+whatever runs on core B reaches the whole system: a core-B compromise is a whole-system compromise (C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention; **app from storage: not reachable today · native app built into the image: MUNIX, not fixed · reachable from a file (through a decoder fault on core B; decoders are not confined: MUNIX, not fixed)**). Residual: none of this can be closed in hardware.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | Opposite-direction crossings at once (core A 10^7 loads/stores on HIGHRAM1, core B 10^7 on SYSRAM0, WDT + step mark) | T.02.106-W ([A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](04-crossing-cost.md)) | completes; each side ≤ alone + 30 % | a hang → serialise cross-domain traffic in the kernel | E.020201-1 |
@@ -131,11 +138,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A1.04.01 AHB-Lite: transfers, wait states, NONSEQ/SEQ, and why a gated target hangs for ever](../../physics/04-buses-and-signals/01-ahb-lite.md) (AHB-Lite), [A1.04.02 APB: two pclk per access, PREADY, and the missing byte strobes of APB2/3](../../physics/04-buses-and-signals/02-apb.md) (APB), [A1.02.03 Single-port arbitration: what two masters on one RAM cost](../../physics/02-memory-physics/03-single-port-arbitration.md) (single-port arbitration), [A2.00.01 SoC overview: the RKNanoD-G in the AP30](../00-overview/01-soc-overview.md) (SoC overview), [A2.00.04 Power domains: VD_PMU, PD_LOGIC, PD_HIGH](../00-overview/04-power-domains.md) (power domains), [A2.00.05 Clock domains, by consumer](../00-overview/05-clock-domains.md) (clock domains).
-- Down: A0.00.02 SoC and board at a glance: one line per chip and per block (SoC at a glance), C2.00.03 Code and data separation on core A (C-4) (code and data separation), C2.01.05 Core A's vector table (vector table), C13.02.06 The builder's hot/cold split (hot/cold split).
+- Down: A0.00.02 SoC and board at a glance: one line per chip and per block (SoC at a glance), C2.00.03 Code and data separation on core A (C-4) (code and data separation), C2.01.05 Core A's vector table (vector table), C13.02.06 The builder's hot/cold split (hot/cold split), C11.03.12 DMA controllers and core B as write gadgets: repair, not prevention (gadgets).
 - Sideways: [A2.02.02 Masters and slaves: who can reach what](02-masters-and-slaves.md) (masters × slaves), [A2.02.03 Arbitration and contention: slots, wait bounds, DMA hold time](03-arbitration-and-contention.md) (arbitration), [A2.02.04 Crossing cost: the asynchronous bridge between PD_LOGIC and PD_HIGH](04-crossing-cost.md) (crossing cost), [A2.02.05 APB access cost and byte lanes](05-apb-access-cost.md) (APB cost), [A2.02.07 Gated or unpowered target: silent loss or a possible stall](07-hang-on-gated-target.md) (hang on gated target), [A2.03.01 The five RAMs and their ports](../03-sram-and-boot-rom/01-five-rams-and-ports.md) (the five RAMs), [A2.04.04 Clock gates and soft resets: every id with its block, and the order to use them](../04-cru/04-gates-and-soft-resets.md) (gate and reset ids), [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) (memory model), R1.01.04 C-4 Code and data in the same RAM (C-4).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, REC:M4D, ARM-DDI0337H, REC:T31, REC:T32, REC:T0, REC:M3, REC:M3b, munix@8e4d7b4, ARM-DDI0337G, REC:T35 2027-01-01, REC:T22 2027-01-01, NOTES:hardware, NOTES:specs.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, REC:T10, REC:M4D, ARM-DDI0337H, REC:T31, REC:T32, REC:T0, REC:M3, REC:T34, REC:M3b, munix@8e4d7b4, ARM-DDI0337G, REC:T35 2027-01-01, REC:T22 2027-01-01, NOTES:hardware, NOTES:specs.

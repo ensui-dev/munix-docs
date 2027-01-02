@@ -115,7 +115,12 @@ amplifier is off costs nothing audible (D3).
 ## 7. Corruption modes
 None: sequencing errors make sound (pops), not damaged state; the DAC-side lock-up case is in [A3.01.04 CS43198: power-up and power-down sequences](../01-cs43198-dac/04-power-sequences.md).
 
-## 8. Open questions
+## 8. Protection and security
+K3 code can pop on purpose (toggle GPIO1_4 or GPIO0_12 with audio live). Level of harm: steps up to ~1 V at the jack (≈ 105-123 dB SPL
+peak, D1) (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). No hardware prevents it; the pins service and the read-compare at events detect stray states. Nothing persists. K1/K2 cannot
+reach the pins without an escape.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | First-play wait 500 / 100 / 50 ms | T.03.120-W | silent track then music: no difference in the headphones | a thump at a shorter time → next longer one | R.030203-5 |
@@ -124,7 +129,7 @@ None: sequencing errors make sound (pops), not damaged state; the DAC-side lock-
 | Silence through a SoC reset | T.03.123-W | silence until entry hygiene | sound or pop | E.030203-3 |
 | Mute location (C-2) | T.03.032-C | the mute after the amplifier | the mute ahead of it | whether the mute covers the amplifier's transient |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](../../physics/06-analog-and-audio-physics/03-steps-clicks-pops.md) — the physics behind D1.
 - [A1.06.06 Analog switches and mute: switch transients, mute FETs, charge injection, break-before-make](../../physics/06-analog-and-audio-physics/06-analog-switches-and-mute.md) — mutes and their transients.
 - [A3.02.02 RT6863: the enable line and the disputed mute line](02-enable-and-mute-lines.md) — the lines this page orders.
@@ -138,7 +143,7 @@ None: sequencing errors make sound (pops), not damaged state; the DAC-side lock-
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../00-board/15-analog-audio-chain.md) — the board chain.
 - [A3.03.05 The USB data path: which chip owns D± (GPIO0_14)](../03-alc5686-usb-audio/05-usb-switch-7227.md) — the USB side of the hand-over.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

@@ -69,14 +69,19 @@ part's timing is measured (R.A31702-3).
 |---|---|---|---|---|---|
 | C.A31702-1 | the silence state | a stray write to GPIO0_12 / GPIO2_1 or their mux selects the other source or releases the mute | read-compare of the GPIO data, direction and mux registers | re-assert the levels | R.A31702-4, one owner for the pins |
 
-## 8. Open questions
+## 8. Protection and security
+Attacker class K3 (native code without the MPU) can drive GPIO0_12 / GPIO2_1 or remux them: the other source reaches the jacks, or a
+mute releases (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**). U7 itself holds no state that survives a reset (no persistence). Containment is only detection (read-compare) and one
+owner of the pins; the weakest path is any code that can write the GPIO block.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | What is U7 (second marking line under magnification; pin count and which pins reach VBUS, GPIO0_12, GPIO2_1, HPO, the RT6863)? | T.03.032-C (= T.01.612-C) | a SPDT audio switch: two stereo inputs (HPO, DAC), select on GPIO0_12, outputs to the RT6863 | a mic-path part, or GPIO0_12 elsewhere | F.031701-2, C-2 |
 | Is GPIO2_1 U7's MUTE, and where does the Bluetooth module listen? | T.03.032-C (= T.01.612-C) | GPIO2_1 reaches a mute after the amplifier, or the module taps ahead of U7 | GPIO2_1 = U7 MUTE and the tap behind the amplifier | C-2, R.A31702-1 |
 | How long is the real unmute ramp? | T.03.032-C, then a scope shot of the jack at GPIO2_1 1 → 0 | 0.1-0.2 s | instant (no timed mute) | R.A31702-3 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.00.15 Analog audio chain (DAC → switch → output stage → jacks)](../00-board/15-analog-audio-chain.md) — the route DAC / USB audio → U7 → RT6863 → both jacks, and its pop sources.
 - [A3.02.02 RT6863: the enable line and the disputed mute line](../02-rt6863-amplifier/02-enable-and-mute-lines.md) — what GPIO1_4 and GPIO2_1 silence, measured.
 - [A3.00.02 Parts and identification](../00-board/02-parts-and-identification.md) — U7's parts-list row and the other unidentified parts.
@@ -86,7 +91,7 @@ part's timing is measured (R.A31702-3).
 - R1.01.02 C-2 GPIO2_1 as the mute line, and GPIO1_4 on the Bluetooth path — the open conflict and its closing test.
 - C1.01.23 Amplifier, mute and source lines (RT6863 and the source switch U7) — the kernel contract that drives these lines.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

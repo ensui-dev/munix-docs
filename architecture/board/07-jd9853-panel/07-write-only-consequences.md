@@ -24,7 +24,7 @@ brown-out, or a "repair screen" action. No panel failure here is permanent; each
 | F.030707-6 | Vendor registers (gamma, power) are restored only by the full init | [D] | `NOTES:research` |
 | F.030707-7 | The panel keeps registers and picture across an SoC reset (powered; reset pin pulled up) | [D from A3.07.04 F.030704-4; M REC:M13a 2026-12-21] | `REC:M13a` |
 | F.030707-8 | GPIO_SWPORT_DR is readable: the kernel's GPIO shadow can be compared with the register (GPIO2_15, GPIO2_4 mux) | [V TRM:RKNANOD-1.0 ch. 19.4.1] | `TRM:RKNANOD-1.0` |
-| F.A30707-2 | Today's driver: MADCTL 00 once at display start, COLMOD 05 and the rest in the start table | [V munix@8e4d7b4:services/display/disp.c (disp_init), boards/ap30/panel/panel.c (init_seq, panel_sleep)] | `CODE:munix@8e4d7b4` |
+| F.A30707-2 | Today's driver: MADCTL 00 once at display start, COLMOD 05 and the rest in the start table; the wake path sends SLPOUT and DISPON only; nothing is re-sent periodically (**MUNIX, not fixed**) | [V munix@8e4d7b4:services/display/disp.c (disp_init), boards/ap30/panel/panel.c (init_seq, panel_sleep)] | `CODE:munix@8e4d7b4` |
 
 ## 3. Derivation
 **3.1 Shadow as the only truth.** Let S be the set of registers the driver wrote. With no read path, the panel's true state P is unknown; the best
@@ -69,12 +69,17 @@ reset) is cured by a full re-init within ≤ 250 ms; only image retention is las
 | C.030707-2 | Rectangle content | byte slip / aborted DMA | the driver knows it aborted | mark dirty again | A3.07.02 R.030702-3 |
 | C.030707-3 | Panel held in reset | a stray GPIO2_15 write, or force_jtag set again | GPIO shadow against the register | rewrite + full re-init | A3.07.04 R.030704-5 |
 
-## 8. Open questions
+## 8. Protection and security
+A write-only panel cannot leak anything back to the SoC; the only threats are a program drawing spoofed screens
+(C8.07.02 Trusted path: the Function key as the secure attention key, and what no program can draw over) or corrupting the shadow (no MPU: trusted code
+only). Defence: single owner, scrub. Cost: ≤ 1 µs per re-assert. No persistence.
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Re-assert cost and effect | T.03.227-W | an image corrupting MADCTL every 30 s recovers within 2 s; no flicker on the re-assert itself; no artefact in a soak with a re-init every 1 s | a visible flash when MADCTL is re-sent unchanged | R.030707-2, O.030707-1 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A3.07.01 JD9853 panel: identity and glass](01-identity-and-glass.md) — the controller and its default orientation.
 - [A2.21.01 VOP in MCU mode: the i8080 display controller](../../chip/21-vop/01-mcu-mode.md) — the VOP has no read strobe.
 - C10.05.03 Configuration scrubbing — periodic re-writes of chip configuration.
@@ -83,7 +88,7 @@ reset) is cured by a full re-init within ≤ 250 ms; only image retention is las
 - [A3.07.04 JD9853 panel: hardware reset and the shared JTAG pin](04-reset.md) — the reset pulse of a full re-init.
 - [A3.07.02 JD9853 panel: commands used and commands forbidden](02-commands-used-and-forbidden.md) — the commands a re-assert may use.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

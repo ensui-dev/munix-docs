@@ -118,7 +118,7 @@ the DAC rejects them on VP by 100 dB; the op amp's PSRR is [U]. MCLK on GPIO1_0 
 non-linearities; removing it removes the question [D].
 
 **D7 — the volume as a safety register.** I2C carries no error detection: one flipped bit in a volume write can raise the level by up to
-64 steps × 0.5 dB = **32 dB** (bit 6), bit 7 by 64 dB; 0x78 → 0x00 is +60 dB. A stray write that reaches the DAC's I2C
+64 steps × 0.5 dB = **32 dB** (bit 6), bit 7 by 64 dB; 0x78 → 0x00 is +60 dB. Code that reaches the DAC's I2C (no MPU: any native code)
 can set 0 dB, high gain and +1 dB = the full 2.0 Vrms → up to ≈ 121 dB SPL on a 100 dB/mW 32 Ω headphone through the balanced output
 (137 mW: S + 10·log10(137) = S + 21.4 dB) [D from the vendor figure]. The mechanism (one writer, start clamp, read-back) is the
 kernel's (C7.09.01 The volume path: one writer, clamped and rate-limited in the driver, after the ring, read back — the one path to the DAC's
@@ -160,10 +160,20 @@ the values (the start cap, waiting for Play) are product policy
 ## 7. Corruption modes
 | id | what is damaged | how | detection | recovery | prevention |
 |---|---|---|---|---|---|
-| C.030015-1 | DAC level / gain registers | a flipped I2C bit, ESD, a buggy write | read-back at the write and at the event points (C-16) | silent + rewrite | R.030015-4 |
+| C.030015-1 | DAC level / gain registers | a flipped I2C bit, ESD, a buggy or hostile write | read-back at the write and at the event points (C-16) | silent + rewrite | R.030015-4 |
 | C.030015-2 | DAC register state after a VD dip | the DAC's POR | NAK, ASP error, read-back | full power-up | — (safe direction) |
 
-## 8. Open questions
+## 8. Protection and security
+Hearing is the one lasting harm software can cause through this chain (D7): up to ≈ 121 dB SPL from a hostile or buggy write. Defence:
+a single-owner driver with read-back and caps in the kernel, only checked code runs natively
+(C5.00.01 What the silicon enforces — why only
+checked code runs natively); residual: an attacker of class K3 or above with the case open, or a kernel bug. Threat document:
+C11.05.01 Hearing: SPL math; volume as a safety function; start cap; upward rate limit — harm to the listener. The microphone path (MK1 →
+ALC5686) is reachable by a computer only through the USB switch
+(C11.03.14 The USB switch and the microphone — when a host
+can hear the microphone).
+
+## 9. Open questions
 | Q | test id (R2) | expected | refuting | what it decides |
 |---|---|---|---|---|
 | Route and mute position | T.03.032-C | ALC5686 HPO → U7; GPIO0_12 → U7 select; U7 → RT6863; mute found | another topology | C-2, D1 |
@@ -175,7 +185,7 @@ the values (the start cap, waiting for Play) are product policy
 | 4.5 s silence cause | T.03.020-B | a line held by the ALC5686 | a supply dip + ramp | A3.00.12 |
 | VP on VSYS? | T.03.014-C | yes | a fixed rail | E.030015-2 |
 
-## 9. Cross-links
+## 10. Cross-links
 - [A1.06.03 Steps, clicks and pops: the spectrum of a step, ramps, and the SPL of a step at the ear](../../physics/06-analog-and-audio-physics/03-steps-clicks-pops.md) — the law behind D3.
 - [A1.06.04 Headphone amplifiers and Class H: the DAC's rails, the VP condition, and the op-amp stage after it](../../physics/06-analog-and-audio-physics/04-headphone-amplifiers-class-h.md) — the output stage physics.
 - [A1.06.05 SPL and hearing: volts to dB SPL, the daily dose, and why volume is a safety quantity](../../physics/06-analog-and-audio-physics/05-spl-and-hearing.md) — SPL arithmetic.
@@ -195,7 +205,7 @@ the values (the start cap, waiting for Play) are product policy
 - [A3.00.14 Control surface (every electrical lever)](14-control-surface.md) — the audio levers among all levers.
 - [A3.16.01 Headphone detect: the circuit](../16-headphone-detect/01-detect-circuit.md) — the 3.5 mm detect.
 
-## 10. Sources
+## 11. Sources
 
 ### Public sources (source keys; titles, revisions and sha256 in R3.00.15)
 | key | document |

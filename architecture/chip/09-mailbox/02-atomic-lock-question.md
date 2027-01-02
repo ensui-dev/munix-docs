@@ -18,7 +18,7 @@ one writer per word, SPSC rings, barriers; Peterson's two-party lock exists only
 | F.020902-2 | Sister-chip Rockchip mailboxes have 32 lock registers: Linux patch 2015 `MAILBOX_ATOMIC_LOCK(x) (0x100 + (x)*8)`, "32 lock registers for software to use to indicate whether mailbox is occupied"; the rk3399 register crate lists 0x100 + 4n | [S] | Linux patch 2015 · rk3399-rs 0.1.2 |
 | F.020902-3 | Whether the RKNanoD's instance has them is unknown; nothing of 0x50-0xFF is known either | [U] | — |
 | F.020902-4 | LDREX/STREX between cores are not atomic: the core only offers EXREQ/EXRESP pins; the chip must add the monitor, and ours doesn't | [V] [S] | ARM-DDI0337H ch12, A.7, A.8 · NOTES:hardware (device test 2026-11-25; no kernel record) |
-| F.020902-5 | A bit-band write is turned by the core into read + write with **HMASTLOCKS** asserted ("a transaction that must be atomic on the bus … only for bit-band writes"); usable only in 0x4000_0000-0x400F_FFFF (no RAM: RAM is in the Code region, whose DCode bus has no lock signal); whether the RKNanoD matrix obeys HMASTLOCKS is undocumented | [V] [U] | ARM-DDI0337E (r1p1) tables A-7, A-8 (the r2p0 TRM DDI 0337H has no signal appendix: applicability to r2p0 [D]) · TRM-RKNanoD-1.0 fig. 2-1 · matrix |
+| F.020902-5 | A bit-band write is turned by the core into read + write with **HMASTLOCKS** asserted ("a transaction that must be atomic on the bus … only for bit-band writes"); usable only in 0x4000_0000-0x400F_FFFF (no RAM: RAM is in the Code region, whose DCode bus has no lock signal); whether the RKNanoD matrix obeys HMASTLOCKS is undocumented | [V] [U] [M] | ARM-DDI0337E (r1p1) tables A-7, A-8 (the r2p0 TRM DDI 0337H has no signal appendix: applicability to r2p0 [D]) · TRM-RKNanoD-1.0 fig. 2-1 · matrix · REC:T34 |
 | F.020902-6 | CRU/GRF writes from both cores are safe for *different* bits (bits 31:16 write mask); not a test-and-set | [V] | TRM-RKNanoD-1.0 ch3.7, ch4 |
 | F.020902-7 | Peterson's two-party lock works in plain RAM with single-copy atomic word stores and a barrier between the store and the load of the other flag: `flag[me] = 1; turn = other; DMB; while (flag[other] && turn == other);` … `DMB; flag[me] = 0`; used between an M4 and an M0 elsewhere | [D] [S] | NXP LPC4370 forum thread |
 | F.020902-8 | The bridge between the domains does not seem to post writes: a store across it costs almost as much as a load at 48 MHz (core A 7.76 vs 8.37 cycles, core B 8.65 vs 9.41); at 100/200 MHz the gap widens (core B 5.76 vs 7.26 at 100 MHz; 8.66 vs 10.40 at 200 MHz with the response cycle), which weakens "not posted"; T10 row table in A2.02.04 | [M] [D, weak] | REC:T10 2026-12-21/22 |
@@ -72,7 +72,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.020902-1 | mutual exclusion | LDREX/STREX used across cores (not atomic) | none | none | never use exclusives across cores (F.020902-4) |
 
-## 8. Open questions
+## 8. Protection and security
+A hardware lock region, if it exists, is writable by any native code on either core (no privilege check on SoC blocks): a hostile core B
+could seize every lock. Lock-free design (R.020902-1) leaves no such lever.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | MB1: core A, PD_HIGH on, fault handler armed: read 0x4011_0100 twice, write 0, read twice; same at 0x104 and 0x108 | T.02.280-D | bus fault / constant 0 (no locks), or a test-and-set pattern (first read 0, second 1; write releases) | anything else: document as found | whether a real inter-core lock exists (replaces Peterson) |
@@ -80,11 +84,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.09.01 Mailbox: registers and semantics](01-registers-and-semantics.md), [A2.02.09 Bit-band: no RAM region, peripheral alias = read-modify-write of the whole register](../02-bus-matrix-and-bridges/09-bit-band.md) (bit-band), [A2.01.13 The ARMv7-M memory model as it applies to these cores](../01-cortex-m3-cores/13-armv7m-memory-model.md) (exclusives are local).
 - Down: C3.07.02 Theorem: the cross-core consensus number is 1 (consensus number 1), C3.07.11 P8: Peterson's two-party lock (fallback, no user) (Peterson fallback), R1.05.01 Fact-level corrections (fact-level corrections register).
-- Sideways: A2.28.01 Protection features the chip does and doesn't have (absent hardware).
+- Sideways: [A2.28.01 What the chip lacks for security](../28-absent-security-hardware/01-what-the-chip-lacks.md) (absent hardware).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, ARM-DDI0337H, REC:M3, REC:T10, NOTES:hardware.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, ARM-DDI0337H, REC:M3, REC:T34, REC:T10, NOTES:hardware.

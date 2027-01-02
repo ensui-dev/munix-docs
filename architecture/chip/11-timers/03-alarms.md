@@ -21,9 +21,9 @@ delay **[U]** (T-TM3).
 | F.021103-3 | `d = when − now` can be close to 2^64 for a far-future `when`: harmless (the counter takes 24,356 years); `now` is read before the five stores, so the deadline can only be late, never early | [D] | — |
 | F.021103-4 | Lateness terms: t_prog = read `now` to the enabling store = 5 APB stores + call overhead ≈ 5 × 15.5 + ~20 ≈ 100 cycles = 0.5 µs at 200 MHz; t_sync = enable crossing into the timer_clk domain ≈ 2-3 counter clocks = 0.08-0.13 µs [U: typical two-flop synchroniser]; t_irq = exception entry 12 cycles + bus wait, measured 21-26 cycles entry + return; t_mask = longest time line 19 is masked (unbounded by hardware) | [D from M T10 H8] [U] [M] | REC:T10 |
 | F.021103-5 | Measured end to end including scheduling: max 20.8 µs over 200 wake-ups of a 10 ms timer; the hardware entry + exit alone is 21.0 cycles at 48 MHz and 26.0 at 200 MHz (T10), the DDI 0337H figure 12 cycles only with zero-wait memory | [M] [V] | REC:M2 · REC:T10 2026-12-21/22 · ARM-DDI0337H (interrupt latency) |
-| F.021103-6 | Whether a period is LOAD or LOAD + 1 ticks (and whether LOAD = 0 gives 0 or 1 tick) is not documented | [U] | — |
+| F.021103-6 | Whether a period is LOAD or LOAD + 1 ticks is not documented. Measured for a channel started with a given count, in both modes: **0 never expires** (not within 1 ms), **1 expires at once** (before the first poll), 2400 (100 µs at 24 MHz) rang 101.3 to 101.8 µs after the start | [U] (period) / [M REC:T43, one unit] | REC:T43 |
 | F.021103-7 | In mode 0 a handler delayed longer than the period finds the counter reloaded and counting again; INTSTATUS stays set (one bit): the number of expiries cannot be counted | [V] [D] | TRM-RKNanoD-1.0 ch18.3 |
-| F.021103-8 | A tiny LOAD in mode 0 gives a 24 MHz/(N+1) interrupt storm (N = 0 or 1: 12-24 M interrupts/s) | [D] | — |
+| F.021103-8 | A tiny LOAD in mode 0 gives a 24 MHz/(N+1) interrupt storm (N = 1: ≈ 12 M interrupts/s; LOAD 0 never expires, F.021103-6) | [D] | — |
 | F.021103-9 | The block gates its counter clock while disabled, so ch0 between deadlines costs only leakage; no energy figure for the block exists | [V] [U] | TRM-RKNanoD-1.0 ch18.5 |
 | F.021103-10 | Stock's 5 kHz ch0 wheel poll costs 5000 × ~50 cycles = 250 k cycles/s ≈ 0.125 % of 200 MHz, plus wake-ups that defeat WFI; MUNIX samples only while the wheel moves (low-wake mode) | [D] [V] | munix@8e4d7b4 (code) |
 
@@ -51,11 +51,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 | R-id | Constraint | Trace | Cost to follow | Cost of breaking it | Design status | Applied in |
 | --- | --- | --- | --- | --- | --- | --- |
-| R.021103-1 | ch0 counts down from LOAD; an enable with a stale INTSTATUS raises at once, LOAD 0 is a 0/1-tick period, and a handler that does not clear and read back sees the level again (spurious re-entry) | D1, D3; [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](01-block.md) R.021101-1 | ≈ 6 APB accesses per arm and per interrupt [D] | early/spurious/lost alarms | SETTLED (forced by F.021103-1..-8, D1-D4) | C1.01.10 timer contract |
+| R.021103-1 | ch0 counts down from LOAD; an enable with a stale INTSTATUS raises at once, LOAD 0 never expires (measured, F.021103-6), and a handler that does not clear and read back sees the level again (spurious re-entry) | D1, D3; [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](01-block.md) R.021101-1 | ≈ 6 APB accesses per arm and per interrupt [D] | early/spurious/lost alarms | SETTLED (forced by F.021103-1..-8, D1-D4) | C1.01.10 timer contract |
 | R.021103-2 | There is one alarm channel (ch1 is the clock): every deadline in the system shares it | D3 | one queue insert per timer (≈ 20-50 cycles) [D] | interrupt load | SETTLED (forced by F.021103-1..-8, D1-D4) | C3.03 time (timer queue) |
 | R.021103-3 | A lost or stale ch0 interrupt leaves every later deadline waiting silently; nothing in hardware notices | D4 | one compare per kernel entry [D] | silent hang the watchdog misses | SETTLED (forced by F.021103-1..-8, D1-D4) | C3.03; C10.04.03 |
 | R.021103-4 | In reload mode INTSTATUS is one bit: expiries between two reads are not counted | F.021103-7 | 0 [D] | lost periods | SETTLED (forced by F.021103-1..-8, D1-D4) | C1.01.10 |
-| R.021103-5 | A tiny LOAD in reload mode storms line 19 at its priority and starves everything below, so LOAD has a minimum | F.021103-8 | one counter increment per interrupt [D] | undiagnosed reset loops | SETTLED (forced by F.021103-1..-8, D1-D4) | C10.05.05 interrupt storms |
+| R.021103-5 | A tiny LOAD in reload mode from any code storms line 19 at its priority and starves everything below (**app from storage: not reachable today · native app built into the image: MUNIX, not fixed**), so LOAD has a minimum | F.021103-8 | one counter increment per interrupt [D] | undiagnosed reset loops | SETTLED (forced by F.021103-1..-8, D1-D4) | C10.05.05 interrupt storms |
 
 
 
@@ -66,7 +66,7 @@ Forced by the facts above; no design choices. Each row names the document that a
 | E.021103-2 | Two deadlines in the same tick | the queue holds both; the handler runs all due timers | T.02.322-H |
 | E.021103-3 | Handler delayed longer than the period in mode 0 | disable first, then clear; do not count expiries | — |
 | E.021103-4 | ch0 disabled/masked by a stray write | overdue check re-arms (R.021103-3) | — |
-| E.021103-5 | LOAD = 0 | never programmed (minimum 1) | T.02.317-D |
+| E.021103-5 | LOAD = 0 | never programmed (minimum 1): a channel started with 0 never rings, so the deadline would be lost (measured, F.021103-6) | T.02.317-D · REC:T43 |
 
 
 
@@ -84,7 +84,14 @@ Forced by the facts above; no design choices. Each row names the document that a
 |---|---|---|---|---|---|
 | C.021103-1 | the deadline queue's progress | a lost ch0 interrupt | overdue check at kernel entry | re-arm | R.021103-3 |
 
-## 8. Open questions
+## 8. Protection and security
+A tiny LOAD in mode 0 from any native code storms line 19 at its priority (0x90 in the v1 table: USB 0x60, TIMER 0x90, UART1 0xA0, SARADC 0xB0; C-14) → everything below starves → watchdog reset (a denial of
+service, class I); disabling ch0 freezes every sleeping task while idle still kicks the watchdog (class S) **app from storage: not reachable today · native app built into the image: MUNIX, not fixed**. Defences: kernel-only access,
+R.021103-3, R.021103-5. See [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](01-block.md) § 8.
+
+> ⚠ **Can make the player unusable until reset:** with TIMER ch0 disabled every sleeping task stays asleep while the idle task still kicks the watchdog, so no watchdog restart comes. Holding Power for about 8 s cuts the power and restarts the player.
+
+## 9. Open questions
 | Q | Test id (R2) | Expected | Refuting | What it decides |
 |---|---|---|---|---|
 | T-TM3: LOAD off-by-one — ch0 mode 0 LOAD = 239, count 100,000 interrupts against ch1 | T.02.317-D | 100,000 × 240 ticks (± a few) if the period is LOAD + 1; 100,000 × 239 if LOAD | neither: synchronisation adds ticks per period | exact LOAD formula (sub-µs precision) |
@@ -92,11 +99,11 @@ Forced by the facts above; no design choices. Each row names the document that a
 
 
 
-## 9. Cross-links
+## 10. Cross-links
 - Up: [A2.11.01 TIMER block: two 64-bit channels, registers, interrupts](01-block.md) (block), [A2.11.02 TIMER ch1 as the time base: facts and the 64-bit read](02-time-base-facts.md) (time base).
 - Down: C3.03.02 Alarms and tickless operation; the timer interrupt's worst case (alarms and tickless), C3.01.02 Ceilings: from the linked ELF and the call graph to BASEPRI values (ceilings), C3.02.03 Event-to-thread latency: ~1-2.5 µs plus masking; faster needs run in handlers (event-to-thread latency).
-- Sideways: [A2.11.04 TIMER: stock quirks](04-stock-quirks.md) (stock quirks), A2.00.10 Registers with whole-chip effects (class I/S rows).
+- Sideways: [A2.11.04 TIMER: stock quirks](04-stock-quirks.md) (stock quirks), [A2.00.10 Dangerous registers: the whole-chip catalogue](../00-overview/10-dangerous-registers.md) (class I/S rows).
 
-## 10. Sources
+## 11. Sources
 ### Public sources
-Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, munix@8e4d7b4, REC:T10, REC:M2.
+Source keys used in this document (titles, revisions and checksums in R3.00.15 source keys): TRM-RKNanoD-1.0, munix@8e4d7b4, REC:T10, REC:M2, REC:T43.
