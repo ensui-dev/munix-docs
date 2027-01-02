@@ -478,7 +478,10 @@ re-enters at once [TRM ch2.3].
   USB PHY's GRF controls (`GRF_UOC_CON1/2`, `GRF_USBPHY_CON6`) must be back at their reset values first: a reset
   request does not reset the CRU or the GRF, and a reboot with the USB block gated, held in reset or its PHY suspended
   from the GRF leaves the loader invisible on USB [munix M13a R1 and R2, 2026-12-21/22: the player detached and
-  nothing enumerated, with or without a re-plug; the stock path restores them]. Turn the backlight off
+  nothing enumerated, with or without a re-plug]. **The official firmware leaves the PHY suspended on its way to the loader:** it suspends the PHY
+  when it shuts its USB service down, and wakes it only on the branch to MaskROM USB [AP30 code, V1.7.8]. That fits what its loader command
+  does on the device: a black screen and no loader on USB, 3 of 3 [AP30, device, V1.8.3, 2027-01-02]. That the loader runs there but stays
+  invisible is the likely explanation, inferred, not proven. Turn the backlight off
   first: the panel keeps its last picture through the reset, and a black screen is the cue.
 * **Reboot into MaskROM USB:** ROM-at-0, VTOR = 0, jump to the address stored at ROM 0x8C (stock; not
   yet tried by MUNIX on the device). Never through marker 0x18BF and the loader: the ROM then stops the PLL the CPU runs on [AP30
